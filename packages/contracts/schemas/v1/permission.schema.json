@@ -20,6 +20,7 @@
         "user.manage",
         "role.manage",
         "network.manage",
+        "execution.limits.manage",
         "environment.production_mutation",
         "ai.provider.manage",
         "project.read",

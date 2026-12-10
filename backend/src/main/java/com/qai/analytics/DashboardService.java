@@ -335,7 +335,8 @@ public class DashboardService {
     private ResultCounts results(Collection<UUID> ids, Instant since) {
         Map<String, Long> byStatus = new HashMap<>();
         jdbc.query(
-            "SELECT status, COUNT(*) n FROM execution_results WHERE project_id IN (:ids) AND started_at >= :since GROUP BY status",
+            "SELECT IF(outcome = 'INTERRUPTED', 'ERROR', outcome) status, COUNT(*) n FROM execution_tests WHERE project_id IN (:ids) " +
+                "AND created_at >= :since AND outcome <> 'NOT_RUN' GROUP BY status",
             ids(ids).addValue("since", Timestamp.from(since)),
             rs -> {
                 byStatus.put(rs.getString("status"), rs.getLong("n"));
@@ -347,8 +348,8 @@ public class DashboardService {
     private List<BrowserResults> browsers(Collection<UUID> ids, Instant since) {
         Map<String, Map<String, Long>> byBrowser = new LinkedHashMap<>();
         jdbc.query(
-            "SELECT COALESCE(browser, 'UNKNOWN') b, status, COUNT(*) n FROM execution_results " +
-                "WHERE project_id IN (:ids) AND started_at >= :since GROUP BY b, status ORDER BY b",
+            "SELECT COALESCE(engine, 'UNKNOWN') b, IF(outcome = 'INTERRUPTED', 'ERROR', outcome) status, COUNT(*) n FROM execution_tests " +
+                "WHERE project_id IN (:ids) AND created_at >= :since AND outcome <> 'NOT_RUN' GROUP BY b, status ORDER BY b",
             ids(ids).addValue("since", Timestamp.from(since)),
             rs -> {
                 byBrowser
@@ -485,7 +486,8 @@ public class DashboardService {
 
         Map<LocalDate, Map<String, Long>> results = new HashMap<>();
         jdbc.query(
-            "SELECT DATE(started_at) d, status, COUNT(*) n FROM execution_results WHERE project_id = :p AND started_at >= :since GROUP BY d, status",
+            "SELECT DATE(created_at) d, IF(outcome = 'INTERRUPTED', 'ERROR', outcome) status, COUNT(*) n FROM execution_tests WHERE project_id = :p " +
+                "AND created_at >= :since AND outcome <> 'NOT_RUN' GROUP BY d, status",
             p,
             rs -> {
                 results

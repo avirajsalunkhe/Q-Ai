@@ -31,9 +31,15 @@ export interface AuthOutcome {
   header?: { name: string; value: string };
 }
 
+/** What signing in needs from the backend (discovery and execution clients both provide it). */
+export type AuthClient = Pick<
+  DiscoveryClient,
+  "reveal" | "requestInteraction" | "interaction" | "storeSession"
+>;
+
 export interface AuthDeps {
   pool: BrowserPool;
-  client: DiscoveryClient;
+  client: AuthClient;
   engine: EngineName;
   device: DeviceName;
   startUrl: string;

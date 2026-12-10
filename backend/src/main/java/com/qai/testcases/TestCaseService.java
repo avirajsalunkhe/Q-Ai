@@ -632,6 +632,82 @@ public class TestCaseService {
         );
     }
 
+    /**
+     * Called by the execution runtime after a run has finalized (never through the API): READY_FOR_AUTOMATION cases
+     * whose tests passed in that run (final outcome PASSED or FLAKY on every browser) become AUTOMATED. Cases in any
+     * other state, or that no longer meet the automation requirements, are left as they are.
+     *
+     * @return the number of cases marked AUTOMATED
+     */
+    @Transactional
+    public int markAutomated(
+        UUID projectId,
+        java.util.Collection<UUID> caseIds,
+        UUID runId
+    ) {
+        if (caseIds.isEmpty()) return 0;
+        store.lock(projectId);
+        int marked = 0;
+        for (UUID id : caseIds) {
+            Existing e = store.find(projectId, id).orElse(null);
+            if (e == null || !"READY_FOR_AUTOMATION".equals(e.status())) continue;
+            Content c = store.content(projectId, id, null).orElse(null);
+            if (
+                c == null ||
+                !TestCaseRules.transition(
+                    e.status(),
+                    "AUTOMATED",
+                    c,
+                    store.scriptCount(projectId, id),
+                    null
+                ).isEmpty()
+            ) continue;
+            store.setStatus(projectId, id, "AUTOMATED", null);
+            audit.record(
+                Actor.system("execution:" + runId),
+                "testcase.status",
+                "test_case",
+                id.toString(),
+                projectId,
+                Outcome.SUCCESS,
+                Map.of(
+                    "from",
+                    e.status(),
+                    "to",
+                    "AUTOMATED",
+                    "runId",
+                    runId.toString()
+                )
+            );
+            events.append(
+                EventDraft.of(
+                    "testcase.status_changed",
+                    projectId,
+                    EventStage.TEST_DESIGN,
+                    EventSeverity.INFO,
+                    "Test case " +
+                        e.key() +
+                        ": " +
+                        e.status() +
+                        " → AUTOMATED (its script passed in a run)"
+                )
+                    .withRun(runId)
+                    .withMetadata(
+                        Map.of(
+                            "testCaseId",
+                            id.toString(),
+                            "from",
+                            e.status(),
+                            "to",
+                            "AUTOMATED"
+                        )
+                    )
+            );
+            marked++;
+        }
+        return marked;
+    }
+
     /** Applies one action to many cases; each case succeeds or fails on its own (all-or-nothing per case). */
     @Transactional
     public BulkResult bulk(UUID projectId, BulkAction a) {

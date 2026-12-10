@@ -14,7 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Execution history (execution_runs, whose state and timing live in the shared jobs row, and execution_results).
+ * Execution history in its Phase 1 shape (execution_runs and the per-attempt execution_results).
  * Requires execution.read.
  */
 @Service
@@ -84,11 +84,10 @@ public class ExecutionQueryService {
         );
         String where = " WHERE r.project_id = :p";
         if (state != null) {
-            where += " AND j.state = :st";
+            where += " AND r.state = :st";
             p.addValue("st", state);
         }
-        String from =
-            " FROM execution_runs r JOIN jobs j ON j.project_id = r.project_id AND j.id = r.id";
+        String from = " FROM execution_runs r";
         Long total = jdbc.queryForObject(
             "SELECT COUNT(*)" + from + where,
             p,
@@ -96,8 +95,8 @@ public class ExecutionQueryService {
         );
         p.addValue("limit", s).addValue("offset", (long) pg * s);
         List<ExecutionRunSummary> items = jdbc.query(
-            "SELECT r.id, r.environment_id, r.schedule_id, j.state, r.trigger_type, r.total_count, r.passed_count, r.failed_count, " +
-                "r.skipped_count, r.flaky_count, r.created_at, j.started_at, j.finished_at" +
+            "SELECT r.id, r.environment_id, r.schedule_id, r.state, r.trigger_type, r.total_count, r.passed_count, r.failed_count, " +
+                "r.skipped_count, r.flaky_count, r.created_at, r.started_at, r.finished_at" +
                 from +
                 where +
                 " ORDER BY r.created_at DESC, r.id LIMIT :limit OFFSET :offset",

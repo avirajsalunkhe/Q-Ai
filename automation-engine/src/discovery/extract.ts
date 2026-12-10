@@ -468,7 +468,10 @@ export function extractPage(
     );
     return {
       title: clean(document.title, 500),
+      // Only headings shown on load: those inside closed dialogs, collapsed sections and inactive tabs are not
+      // part of the page as a visitor first sees it (they are recorded as revealed elements instead).
       headings: Array.from(document.querySelectorAll("h1, h2, h3"))
+        .filter(visible)
         .map((h) => clean(h.textContent))
         .filter(Boolean)
         .slice(0, 30),

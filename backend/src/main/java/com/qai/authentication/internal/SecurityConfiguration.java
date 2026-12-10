@@ -46,6 +46,8 @@ public class SecurityConfiguration {
         "/api/v1/auth/password-reset/confirm",
         "/api/v1/system/info",
         "/api/v1/system/stream",
+        // CI pipelines authenticate with X-Qai-Ci-Token, checked by the CI controller (never a bearer JWT).
+        "/api/v1/ci/**",
     };
 
     @Bean

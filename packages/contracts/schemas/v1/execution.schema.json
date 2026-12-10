@@ -1,0 +1,1585 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.q-ai.internal/v1/execution.schema.json",
+  "title": "ExecutionContracts",
+  "description": "Phase 8 test execution: requests, configuration, limits, run/test/attempt views, summaries, CI tokens and the execution worker protocol (job types execution.run and execution.report on queue automation). Tests come from a published repository version; nothing outside it is executed.",
+  "$defs": {
+    "Engine": {
+      "title": "Engine",
+      "description": "Browser engine or installed channel. WEBKIT is Playwright's WebKit build, not Safari; CHROME and EDGE run only where the channel is installed on the worker (verified before every run).",
+      "type": "string",
+      "enum": ["CHROMIUM", "FIREFOX", "WEBKIT", "CHROME", "EDGE"]
+    },
+    "Device": {
+      "title": "Device",
+      "description": "DESKTOP viewport, or MOBILE / TABLET emulation (Playwright device descriptors; not real devices).",
+      "type": "string",
+      "enum": ["DESKTOP", "MOBILE", "TABLET"]
+    },
+    "BrowserTarget": {
+      "title": "BrowserTarget",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["engine", "device"],
+      "properties": {
+        "engine": {
+          "$ref": "#/$defs/Engine"
+        },
+        "device": {
+          "$ref": "#/$defs/Device"
+        }
+      }
+    },
+    "ExecutionMode": {
+      "title": "ExecutionMode",
+      "type": "string",
+      "enum": [
+        "CASES",
+        "SCRIPTS",
+        "MODULES",
+        "CATEGORY",
+        "PROJECT",
+        "SMOKE",
+        "REGRESSION",
+        "TAGS",
+        "RERUN_FAILED"
+      ]
+    },
+    "ExecutionTrigger": {
+      "title": "ExecutionTrigger",
+      "type": "string",
+      "enum": ["MANUAL", "SCHEDULE", "API", "CI"]
+    },
+    "ExecutionSelection": {
+      "title": "ExecutionSelection",
+      "description": "What to run, resolved on the server against the published repository (manifest + case mappings) and then confirmed by Playwright discovery on the worker. SMOKE: cases tagged 'smoke' or priority P0. REGRESSION: cases tagged 'regression', or the whole repository when no case carries that tag.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mode"],
+      "properties": {
+        "mode": {
+          "$ref": "#/$defs/ExecutionMode"
+        },
+        "caseIds": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/$defs/Uuid"
+          },
+          "maxItems": 500
+        },
+        "scriptIds": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/$defs/Uuid"
+          },
+          "maxItems": 500
+        },
+        "moduleIds": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/$defs/Uuid"
+          },
+          "maxItems": 100
+        },
+        "categories": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z]{2,24}$"
+          },
+          "maxItems": 30
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "maxItems": 50
+        },
+        "rerunOf": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        }
+      }
+    },
+    "ArtifactMode": {
+      "title": "ArtifactMode",
+      "type": "string",
+      "enum": ["OFF", "ON", "ON_FAILURE"]
+    },
+    "FailureBehavior": {
+      "title": "FailureBehavior",
+      "description": "CONTINUE runs everything; STOP_AFTER_FAILURES stops scheduling new tests once maxFailures final failures were recorded (running tests finish).",
+      "type": "string",
+      "enum": ["CONTINUE", "STOP_AFTER_FAILURES"]
+    },
+    "Isolation": {
+      "title": "Isolation",
+      "description": "PROCESS: sandboxed local process (development; no CPU/memory limits or user switch). CONTAINER: ephemeral non-root container with read-only mounts, CPU/memory/PID limits, no capabilities and an internal network whose only way out is the allowlisting proxy.",
+      "type": "string",
+      "enum": ["PROCESS", "CONTAINER"]
+    },
+    "ExecutionConfig": {
+      "title": "ExecutionConfig",
+      "description": "The run's configuration; omitted fields take the defaults, and every value is checked against the administrator's ExecutionLimits. Stored as an immutable snapshot on the run.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "browsers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/BrowserTarget"
+          },
+          "minItems": 1,
+          "maxItems": 30,
+          "description": "At most 10 distinct targets (server-enforced)."
+        },
+        "workers": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 32
+        },
+        "shards": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 32
+        },
+        "retries": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5
+        },
+        "testTimeoutMs": {
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 600000
+        },
+        "runTimeoutMinutes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1440
+        },
+        "headless": {
+          "type": "boolean"
+        },
+        "screenshots": {
+          "$ref": "#/$defs/ArtifactMode"
+        },
+        "video": {
+          "$ref": "#/$defs/ArtifactMode"
+        },
+        "trace": {
+          "$ref": "#/$defs/ArtifactMode"
+        },
+        "failureBehavior": {
+          "$ref": "#/$defs/FailureBehavior"
+        },
+        "maxFailures": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000
+        },
+        "role": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,64}$",
+          "description": "Run only the tests of this application role."
+        },
+        "testDataProfile": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,64}$",
+          "description": "Passed to tests as QAI_TEST_DATA_PROFILE; required (isolated data) when mutation tests run."
+        },
+        "includeMutations": {
+          "type": "boolean",
+          "description": "Run create/update/delete scenarios. Only honoured in environments approved for mutation, with a test data profile."
+        }
+      }
+    },
+    "ExecutionRequest": {
+      "title": "ExecutionRequest",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["environmentId", "selection"],
+      "properties": {
+        "environmentId": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "selection": {
+          "$ref": "#/$defs/ExecutionSelection"
+        },
+        "config": {
+          "$ref": "#/$defs/ExecutionConfig"
+        },
+        "publicationNumber": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Repository version to run; defaults to the current head."
+        }
+      }
+    },
+    "ExecutionLimits": {
+      "title": "ExecutionLimits",
+      "description": "Administrator-defined resource limits (one row for the platform).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "maxWorkers",
+        "maxShards",
+        "maxRetries",
+        "maxTestTimeoutMs",
+        "maxRunMinutes",
+        "maxConcurrentRuns",
+        "allowedEngines",
+        "allowHeaded",
+        "allowVideo",
+        "isolation",
+        "containerCpus",
+        "containerMemoryMb",
+        "artifactRetentionDays"
+      ],
+      "properties": {
+        "maxWorkers": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 32
+        },
+        "maxShards": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 32
+        },
+        "maxRetries": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5
+        },
+        "maxTestTimeoutMs": {
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 600000
+        },
+        "maxRunMinutes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1440
+        },
+        "maxConcurrentRuns": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200
+        },
+        "allowedEngines": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Engine"
+          },
+          "minItems": 1,
+          "maxItems": 30
+        },
+        "allowHeaded": {
+          "type": "boolean"
+        },
+        "allowVideo": {
+          "type": "boolean"
+        },
+        "isolation": {
+          "$ref": "#/$defs/Isolation"
+        },
+        "containerCpus": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 32
+        },
+        "containerMemoryMb": {
+          "type": "integer",
+          "minimum": 512,
+          "maximum": 65536
+        },
+        "artifactRetentionDays": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3650
+        },
+        "updatedAt": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        }
+      }
+    },
+    "RunState": {
+      "title": "ExecutionRunState",
+      "description": "COMPLETED: every selected test ran (test failures do not fail a run). PARTIALLY_COMPLETED: some tests did not run (unavailable browser, failed shard, stop after failures). FAILED: nothing could run.",
+      "type": "string",
+      "enum": [
+        "QUEUED",
+        "PREPARING",
+        "RUNNING",
+        "CANCELLING",
+        "CANCELLED",
+        "COMPLETED",
+        "PARTIALLY_COMPLETED",
+        "FAILED"
+      ]
+    },
+    "ShardState": {
+      "title": "ShardState",
+      "type": "string",
+      "enum": [
+        "QUEUED",
+        "PREPARING",
+        "RUNNING",
+        "CANCELLING",
+        "CANCELLED",
+        "COMPLETED",
+        "FAILED"
+      ]
+    },
+    "TestOutcome": {
+      "title": "TestOutcome",
+      "description": "Final outcome of one test on one browser target, after its retries. FLAKY: failed first, passed on a retry.",
+      "type": "string",
+      "enum": [
+        "PASSED",
+        "FAILED",
+        "SKIPPED",
+        "TIMED_OUT",
+        "INTERRUPTED",
+        "FLAKY",
+        "NOT_RUN"
+      ]
+    },
+    "AttemptStatus": {
+      "title": "AttemptStatus",
+      "type": "string",
+      "enum": ["PASSED", "FAILED", "SKIPPED", "TIMED_OUT", "INTERRUPTED"]
+    },
+    "RunCounts": {
+      "title": "RunCounts",
+      "description": "Final outcomes (one per test and browser target); retries counts the extra attempts and never changes the outcome counts.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "selected",
+        "executed",
+        "passed",
+        "failed",
+        "skipped",
+        "timedOut",
+        "interrupted",
+        "flaky",
+        "notRun",
+        "retries"
+      ],
+      "properties": {
+        "selected": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "executed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "passed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "failed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "skipped": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "timedOut": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "interrupted": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "flaky": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "notRun": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "retries": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "BrowserCheck": {
+      "title": "BrowserCheck",
+      "description": "Result of launching the browser on the worker before the run (never assumed).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["project", "engine", "device", "available"],
+      "properties": {
+        "project": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "engine": {
+          "$ref": "#/$defs/Engine"
+        },
+        "device": {
+          "$ref": "#/$defs/Device"
+        },
+        "available": {
+          "type": "boolean"
+        },
+        "version": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "reason": {
+          "type": "string",
+          "maxLength": 500
+        }
+      }
+    },
+    "ShardView": {
+      "title": "ExecutionShardView",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["index", "total", "state", "attempt"],
+      "properties": {
+        "index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "state": {
+          "$ref": "#/$defs/ShardState"
+        },
+        "attempt": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "jobId": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "workerId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "heartbeatAt": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        },
+        "tests": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "error": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "startedAt": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        },
+        "finishedAt": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        }
+      }
+    },
+    "ExecutionRunView": {
+      "title": "ExecutionRunView",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "projectId",
+        "environmentId",
+        "trigger",
+        "mode",
+        "state",
+        "selection",
+        "config",
+        "publicationNumber",
+        "counts",
+        "createdAt",
+        "updatedAt"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "projectId": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "environmentId": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "environmentName": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "scheduleId": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "rerunOf": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "trigger": {
+          "$ref": "#/$defs/ExecutionTrigger"
+        },
+        "mode": {
+          "$ref": "#/$defs/ExecutionMode"
+        },
+        "state": {
+          "$ref": "#/$defs/RunState"
+        },
+        "selection": {
+          "$ref": "#/$defs/ExecutionSelection"
+        },
+        "config": {
+          "$ref": "#/$defs/ExecutionConfig"
+        },
+        "isolation": {
+          "$ref": "#/$defs/Isolation"
+        },
+        "publicationNumber": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "manifestSha256": {
+          "$ref": "common.schema.json#/$defs/Sha256"
+        },
+        "counts": {
+          "$ref": "#/$defs/RunCounts"
+        },
+        "browsers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/BrowserCheck"
+          }
+        },
+        "shards": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ShardView"
+          }
+        },
+        "reportState": {
+          "type": "string",
+          "enum": ["PENDING", "READY", "FAILED", "NONE"]
+        },
+        "blocked": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "maxItems": 50,
+          "description": "Why selected tests were excluded (mutation not approved, role session unavailable, ...)."
+        },
+        "durationMs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "error": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "requestedBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        },
+        "updatedAt": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        },
+        "startedAt": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        },
+        "finishedAt": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        }
+      }
+    },
+    "TestError": {
+      "title": "TestError",
+      "description": "Sanitized failure: ANSI codes stripped, secrets redacted, bounded.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["message"],
+      "properties": {
+        "message": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "stack": {
+          "type": "string",
+          "maxLength": 8000
+        },
+        "location": {
+          "type": "string",
+          "maxLength": 400
+        }
+      }
+    },
+    "ExecutionTestView": {
+      "title": "ExecutionTestView",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "testKey",
+        "path",
+        "title",
+        "project",
+        "outcome",
+        "attempts"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "testKey": {
+          "$ref": "common.schema.json#/$defs/Sha256"
+        },
+        "testCaseId": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "testCaseKey": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "testScriptId": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "path": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "project": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "engine": {
+          "$ref": "#/$defs/Engine"
+        },
+        "device": {
+          "$ref": "#/$defs/Device"
+        },
+        "module": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "outcome": {
+          "$ref": "#/$defs/TestOutcome"
+        },
+        "attempts": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "durationMs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "error": {
+          "$ref": "#/$defs/TestError"
+        },
+        "shard": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "startedAt": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        },
+        "finishedAt": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        }
+      }
+    },
+    "ExecutionAttemptView": {
+      "title": "ExecutionAttemptView",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "retry", "status"],
+      "properties": {
+        "id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "retry": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "status": {
+          "$ref": "#/$defs/AttemptStatus"
+        },
+        "durationMs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "error": {
+          "$ref": "#/$defs/TestError"
+        },
+        "startedAt": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        },
+        "artifacts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ExecutionArtifactView"
+          }
+        }
+      }
+    },
+    "ExecutionTestDetail": {
+      "title": "ExecutionTestDetail",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["test", "attempts"],
+      "properties": {
+        "test": {
+          "$ref": "#/$defs/ExecutionTestView"
+        },
+        "attempts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ExecutionAttemptView"
+          }
+        }
+      }
+    },
+    "ArtifactKind": {
+      "title": "ExecutionArtifactKind",
+      "type": "string",
+      "enum": [
+        "SCREENSHOT",
+        "VIDEO",
+        "TRACE",
+        "LOG",
+        "REPORT_HTML",
+        "REPORT_JSON",
+        "REPORT_JUNIT",
+        "BLOB",
+        "OTHER"
+      ]
+    },
+    "ExecutionArtifactView": {
+      "title": "ExecutionArtifactView",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind",
+        "name",
+        "contentType",
+        "sizeBytes",
+        "createdAt"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "kind": {
+          "$ref": "#/$defs/ArtifactKind"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "contentType": {
+          "type": "string",
+          "maxLength": 127
+        },
+        "sizeBytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sha256": {
+          "$ref": "common.schema.json#/$defs/Sha256"
+        },
+        "testId": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "attemptId": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "createdAt": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        },
+        "expiresAt": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        }
+      }
+    },
+    "GroupSummary": {
+      "title": "ExecutionGroupSummary",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "counts"],
+      "properties": {
+        "key": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "counts": {
+          "$ref": "#/$defs/RunCounts"
+        },
+        "durationMs": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "ExecutionSummary": {
+      "title": "ExecutionSummary",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["counts", "browsers", "modules", "categories"],
+      "properties": {
+        "counts": {
+          "$ref": "#/$defs/RunCounts"
+        },
+        "browsers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GroupSummary"
+          }
+        },
+        "modules": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GroupSummary"
+          }
+        },
+        "categories": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GroupSummary"
+          }
+        }
+      }
+    },
+    "TrendPoint": {
+      "title": "ExecutionTrendPoint",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["runId", "createdAt", "state", "counts"],
+      "properties": {
+        "runId": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "createdAt": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        },
+        "state": {
+          "$ref": "#/$defs/RunState"
+        },
+        "counts": {
+          "$ref": "#/$defs/RunCounts"
+        },
+        "durationMs": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "ScheduleInput": {
+      "title": "ScheduleInput",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "environmentId",
+        "cronExpression",
+        "timezone",
+        "selection"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "environmentId": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "cronExpression": {
+          "type": "string",
+          "minLength": 9,
+          "maxLength": 120,
+          "description": "Cron in the schedule's time zone: 5 fields (minute hour day-of-month month day-of-week) or Spring's 6 (with seconds); at most one run every 5 minutes."
+        },
+        "timezone": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "selection": {
+          "$ref": "#/$defs/ExecutionSelection"
+        },
+        "config": {
+          "$ref": "#/$defs/ExecutionConfig"
+        }
+      }
+    },
+    "CiTokenView": {
+      "title": "CiTokenView",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "prefix", "createdAt"],
+      "properties": {
+        "id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "prefix": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "createdBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        },
+        "lastUsedAt": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        },
+        "expiresAt": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        },
+        "revokedAt": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        }
+      }
+    },
+    "WorkerTarget": {
+      "title": "ExecutionWorkerTarget",
+      "description": "A Playwright project the worker creates: name, engine/channel and device.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["project", "engine", "device"],
+      "properties": {
+        "project": {
+          "type": "string",
+          "pattern": "^[a-z]+-(desktop|mobile|tablet)$"
+        },
+        "engine": {
+          "$ref": "#/$defs/Engine"
+        },
+        "device": {
+          "$ref": "#/$defs/Device"
+        }
+      }
+    },
+    "WorkerRole": {
+      "title": "ExecutionWorkerRole",
+      "description": "A role the selected tests need: the worker signs in with this auth profile and writes {authDir}/{role}.json; tests only ever see the storage state.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["role", "caseIds"],
+      "properties": {
+        "role": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,64}$"
+        },
+        "authProfile": {
+          "type": "object"
+        },
+        "caseIds": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/$defs/Uuid"
+          }
+        }
+      }
+    },
+    "ExecutionContext": {
+      "title": "ExecutionContext",
+      "description": "What one execution.run shard job runs (GET /internal/v1/executions/jobs/{jobId}/context).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "runId",
+        "shard",
+        "shards",
+        "attempt",
+        "publicationNumber",
+        "environment",
+        "origins",
+        "files",
+        "grep",
+        "serialGrep",
+        "targets",
+        "config",
+        "isolation",
+        "roles",
+        "durations"
+      ],
+      "properties": {
+        "runId": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "shard": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "shards": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "attempt": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "publicationNumber": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "manifestSha256": {
+          "$ref": "common.schema.json#/$defs/Sha256"
+        },
+        "environment": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "kind", "baseUrl"],
+          "properties": {
+            "name": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "kind": {
+              "type": "string",
+              "maxLength": 32
+            },
+            "baseUrl": {
+              "type": "string",
+              "maxLength": 2000
+            },
+            "apiBaseUrl": {
+              "type": "string",
+              "maxLength": 2000
+            },
+            "denyPaths": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 100
+              }
+            }
+          }
+        },
+        "origins": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "description": "Origins the run may reach (environment base/API URLs and allowed origins); each is re-checked against the network policy and pinned by the worker's proxy."
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 300
+          },
+          "description": "Spec files of the selection; empty means none."
+        },
+        "grep": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "description": "Case tags (@TC-n) restricting the parallel phase; empty = every test of the files."
+        },
+        "excludeGrep": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "description": "Case tags never run in this run (blocked)."
+        },
+        "serialGrep": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "description": "Case tags run after the parallel phase with one worker on shard 0 only (approved mutation scenarios and dependent cases)."
+        },
+        "titles": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "description": "RERUN_FAILED: exact test titles (project-qualified keys are matched by the worker)."
+        },
+        "rerunKeys": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/$defs/Sha256"
+          }
+        },
+        "targets": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WorkerTarget"
+          }
+        },
+        "config": {
+          "$ref": "#/$defs/ExecutionConfig"
+        },
+        "isolation": {
+          "$ref": "#/$defs/Isolation"
+        },
+        "container": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["cpus", "memoryMb"],
+          "properties": {
+            "cpus": {
+              "type": "number"
+            },
+            "memoryMb": {
+              "type": "integer"
+            }
+          }
+        },
+        "roles": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WorkerRole"
+          }
+        },
+        "durations": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "description": "Average duration in ms by '{project}|{path}' from earlier runs, for shard balancing."
+        },
+        "deadline": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        }
+      }
+    },
+    "SnapshotFile": {
+      "title": "ExecutionSnapshotFile",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "sha256", "content"],
+      "properties": {
+        "path": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "sha256": {
+          "$ref": "common.schema.json#/$defs/Sha256"
+        },
+        "content": {
+          "type": "string"
+        }
+      }
+    },
+    "ExecutionSnapshot": {
+      "title": "ExecutionSnapshot",
+      "description": "Every file of the published repository version (the manifest excluded); the worker verifies each hash.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["publicationNumber", "files"],
+      "properties": {
+        "publicationNumber": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SnapshotFile"
+          }
+        }
+      }
+    },
+    "InventoryTest": {
+      "title": "InventoryTest",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["testKey", "path", "title", "project"],
+      "properties": {
+        "testKey": {
+          "$ref": "common.schema.json#/$defs/Sha256"
+        },
+        "path": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "project": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "line": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "caseId": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "serial": {
+          "type": "boolean"
+        }
+      }
+    },
+    "InventoryReport": {
+      "title": "ExecutionInventoryReport",
+      "description": "The shard's tests as Playwright discovered them, the browser checks and the tests excluded before running.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tests", "browsers", "notRun"],
+      "properties": {
+        "tests": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/InventoryTest"
+          },
+          "maxItems": 20000
+        },
+        "browsers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/BrowserCheck"
+          }
+        },
+        "notRun": {
+          "type": "array",
+          "maxItems": 20000,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["test", "reason"],
+            "properties": {
+              "test": {
+                "$ref": "#/$defs/InventoryTest"
+              },
+              "reason": {
+                "type": "string",
+                "maxLength": 500
+              }
+            }
+          }
+        },
+        "blocked": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "maxItems": 50
+        }
+      }
+    },
+    "AttemptReport": {
+      "title": "ExecutionAttemptReport",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["retry", "status", "durationMs", "startedAt"],
+      "properties": {
+        "retry": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "status": {
+          "$ref": "#/$defs/AttemptStatus"
+        },
+        "durationMs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "error": {
+          "$ref": "#/$defs/TestError"
+        },
+        "startedAt": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        }
+      }
+    },
+    "TestReport": {
+      "title": "ExecutionTestReport",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["test", "outcome", "attempts"],
+      "properties": {
+        "test": {
+          "$ref": "#/$defs/InventoryTest"
+        },
+        "outcome": {
+          "$ref": "#/$defs/TestOutcome"
+        },
+        "attempts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AttemptReport"
+          },
+          "maxItems": 30
+        }
+      }
+    },
+    "ResultBatch": {
+      "title": "ExecutionResultBatch",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tests"],
+      "properties": {
+        "tests": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TestReport"
+          },
+          "maxItems": 500
+        }
+      }
+    },
+    "ArtifactReceipt": {
+      "title": "ExecutionArtifactReceipt",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "sizeBytes", "sha256"],
+      "properties": {
+        "id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "sizeBytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sha256": {
+          "$ref": "common.schema.json#/$defs/Sha256"
+        }
+      }
+    },
+    "ShardFinish": {
+      "title": "ExecutionShardFinish",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "durationMs"],
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": ["COMPLETED", "FAILED", "CANCELLED"]
+        },
+        "durationMs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "stoppedEarly": {
+          "type": "boolean",
+          "description": "Scheduling stopped (failure limit or cancellation); tests not started are NOT_RUN."
+        },
+        "error": {
+          "type": "string",
+          "maxLength": 2000
+        }
+      }
+    },
+    "ReportContext": {
+      "title": "ExecutionReportContext",
+      "description": "execution.report: blob reports to merge into the HTML, JSON and JUnit reports.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["runId", "blobs"],
+      "properties": {
+        "runId": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "blobs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ExecutionArtifactView"
+          }
+        }
+      }
+    },
+    "ScheduleView": {
+      "title": "ScheduleView",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "environmentId",
+        "name",
+        "cronExpression",
+        "timezone",
+        "enabled",
+        "selection",
+        "config",
+        "createdAt"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "environmentId": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "cronExpression": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "timezone": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "selection": {
+          "$ref": "#/$defs/ExecutionSelection"
+        },
+        "config": {
+          "$ref": "#/$defs/ExecutionConfig"
+        },
+        "nextRunAt": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        },
+        "lastRunAt": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        },
+        "lastRunId": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "lastError": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "createdBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        }
+      }
+    },
+    "CiTokenCreated": {
+      "title": "CiTokenCreated",
+      "description": "Creation response: the token is shown once, stored only as a SHA-256 hash.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["view", "token"],
+      "properties": {
+        "view": {
+          "$ref": "#/$defs/CiTokenView"
+        },
+        "token": {
+          "type": "string",
+          "pattern": "^qci_[A-Za-z0-9_-]{43}$"
+        }
+      }
+    },
+    "ExecutionPreview": {
+      "title": "ExecutionPreview",
+      "description": "What a request would run, resolved against the published repository; nothing is queued.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "publicationNumber",
+        "files",
+        "cases",
+        "serialTags",
+        "blockedTests",
+        "blocked",
+        "roles",
+        "rolesWithoutProfile"
+      ],
+      "properties": {
+        "publicationNumber": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "files": {
+          "type": "array",
+          "maxItems": 5000,
+          "items": {
+            "type": "string",
+            "maxLength": 512
+          }
+        },
+        "cases": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "serialTags": {
+          "type": "array",
+          "maxItems": 5000,
+          "items": {
+            "type": "string",
+            "maxLength": 64
+          }
+        },
+        "blockedTests": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "blocked": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "roles": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "type": "string",
+            "maxLength": 64
+          }
+        },
+        "rolesWithoutProfile": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "type": "string",
+            "maxLength": 64
+          }
+        }
+      }
+    }
+  }
+}

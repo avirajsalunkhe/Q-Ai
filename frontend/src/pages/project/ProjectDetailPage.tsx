@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { AiPolicyTab } from "./AiPolicyTab";
 import { AuditTab } from "./AuditTab";
 import { AuthProfilesTab } from "./AuthProfilesTab";
+import { CiTokensTab } from "./CiTokensTab";
 import { CredentialsTab } from "./CredentialsTab";
 import { EnvironmentsTab } from "./EnvironmentsTab";
 import { MembersTab } from "./MembersTab";
@@ -84,6 +85,7 @@ export function ProjectDetailPage() {
       {active === "credentials" && <CredentialsTab {...props} />}
       {active === "auth-profiles" && <AuthProfilesTab {...props} />}
       {active === "ai" && <AiPolicyTab {...props} />}
+      {active === "ci" && <CiTokensTab {...props} />}
       {active === "audit" && <AuditTab {...props} />}
     </>
   );

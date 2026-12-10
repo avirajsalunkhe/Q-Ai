@@ -15,6 +15,7 @@ import {
 import {
   checkBody,
   render,
+  renderCase,
   targetOf,
   type CaseInput,
 } from "../src/scripts/render.js";
@@ -159,6 +160,44 @@ describe("repository paths", () => {
 });
 
 describe("renderer", () => {
+  it("opens the dialog that hides a field before asserting it, and never asserts a hidden field blind", () => {
+    const inDialog = {
+      ...field,
+      revealedBy: "getByRole('button', { name: 'New item' })",
+    };
+    const shown = renderCase(
+      base(30, {
+        category: "BOUNDARY",
+        intent: "boundaries Item name",
+        evidence: { pages: [page], elements: [inDialog], endpoints: [] },
+      }),
+    );
+    expect(shown).toHaveProperty("lines");
+    if (!("lines" in shown)) return;
+    expect(shown.data["reveal"]).toEqual({
+      by: "role",
+      role: "button",
+      name: "New item",
+    });
+    expect(shown.lines.indexOf("await locate(page, d.reveal).click();")).toBe(
+      1,
+    );
+    const blind = renderCase(
+      base(31, {
+        category: "FUNCTIONAL",
+        intent: "required Item name",
+        evidence: {
+          pages: [page],
+          elements: [
+            { ...field, attributes: { required: true, hidden: true } },
+          ],
+          endpoints: [],
+        },
+      }),
+    );
+    expect(blind).toMatchObject({ code: "NO_RENDERER" });
+  });
+
   it("prefers semantic targets and refuses positional CSS", () => {
     expect(targetOf(field)).toEqual({
       by: "role",
@@ -387,7 +426,11 @@ describe("build pipeline", () => {
       expect(result.checks.every((c) => c.status === "PASSED")).toBe(true);
       expect(result.listedTests).toBe(6);
       // What the worker posts must satisfy the contract the backend reads.
-      const check = new ContractValidator().validate("test-script.schema.json", result, "ScriptBuildResult");
+      const check = new ContractValidator().validate(
+        "test-script.schema.json",
+        result,
+        "ScriptBuildResult",
+      );
       expect(check.ok ? [] : check.issues).toEqual([]);
       expect(result.tests.map((t) => t.caseId).sort()).toEqual(
         [1, 2, 3, 4, 5, 6].map(ids).sort(),

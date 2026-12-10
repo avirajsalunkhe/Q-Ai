@@ -907,6 +907,103 @@ if (ADMIN_EMAIL && ADMIN_PASSWORD) {
             s2.state === "NO_CHANGES",
             `regenerating unchanged scripts: ${s2.state} ${JSON.stringify(s2.totals)}`,
           );
+          // Phase 8: the published scripts run in a real browser against the sample app, through a CI token.
+          const ci = await http(
+            "POST",
+            `/api/v1/projects/${projectId}/ci-tokens`,
+            { body: { name: "smoke", expiresInDays: 1 }, headers: bearer() },
+          );
+          assert(
+            ci.status === 201 && /^qci_/.test(ci.json.token),
+            `CI token HTTP ${ci.status}`,
+          );
+          const ciHeaders = { "X-Qai-Ci-Token": ci.json.token };
+          const started = await http("POST", "/api/v1/ci/executions", {
+            body: {
+              environmentId: env.json.id,
+              selection: { mode: "PROJECT" },
+              config: {
+                browsers: [{ engine: "CHROMIUM", device: "DESKTOP" }],
+                retries: 1,
+              },
+            },
+            headers: { ...ciHeaders, "Idempotency-Key": randomUUID() },
+          });
+          assert(
+            started.status === 202 && started.json.trigger === "CI",
+            `CI execution HTTP ${started.status}: ${JSON.stringify(started.json)}`,
+          );
+          const runId = started.json.id;
+          const execDeadline = Date.now() + 600_000;
+          let run;
+          for (;;) {
+            run = (
+              await http("GET", `/api/v1/ci/executions/${runId}`, {
+                headers: ciHeaders,
+              })
+            ).json;
+            if (
+              ["COMPLETED", "PARTIALLY_COMPLETED", "FAILED", "CANCELLED"].includes(
+                run.state,
+              ) &&
+              run.reportState !== "PENDING"
+            )
+              break;
+            assert(
+              Date.now() < execDeadline,
+              `execution stuck in ${run.state} (report ${run.reportState})`,
+            );
+            await new Promise((done) => setTimeout(done, 2000));
+          }
+          // Every executed test passes; tests not run are only the create/update/delete scenarios, which are
+          // blocked without an approved environment and data profile (the run is then PARTIALLY_COMPLETED).
+          const blockedMutations = (run.blocked ?? []).every((b) =>
+            b.includes("create/update/delete"),
+          );
+          assert(
+            run.counts.executed > 0 &&
+              run.counts.passed + run.counts.flaky === run.counts.executed &&
+              run.counts.executed + run.counts.notRun === run.counts.selected &&
+              (run.counts.notRun === 0
+                ? run.state === "COMPLETED"
+                : run.state === "PARTIALLY_COMPLETED" && blockedMutations),
+            `execution: ${run.state} ${JSON.stringify({ counts: run.counts, error: run.error, blocked: run.blocked, browsers: run.browsers })}`,
+          );
+          assert(
+            run.browsers.every((b) => b.available),
+            `browsers: ${JSON.stringify(run.browsers)}`,
+          );
+          assert(
+            run.reportState === "READY",
+            `merged report: ${run.reportState}`,
+          );
+          const junit = await http(
+            "GET",
+            `/api/v1/ci/executions/${runId}/junit.xml`,
+            { headers: { ...ciHeaders, Accept: "application/xml" } },
+          );
+          assert(
+            junit.status === 200 &&
+              typeof junit.json === "string" &&
+              junit.json.includes("<testsuites"),
+            `JUnit export HTTP ${junit.status}`,
+          );
+          const tests = await http(
+            "GET",
+            `/api/v1/projects/${projectId}/executions/${runId}/tests`,
+            { headers: bearer() },
+          );
+          assert(
+            tests.status === 200 &&
+              tests.json.total === run.counts.selected &&
+              tests.json.items.every((t) => t.testCaseId),
+            `run tests: ${JSON.stringify(tests.json).slice(0, 400)}`,
+          );
+          await http(
+            "DELETE",
+            `/api/v1/projects/${projectId}/ci-tokens/${ci.json.view.id}`,
+            { headers: bearer() },
+          );
         } finally {
           if (allowId)
             await http("DELETE", `/api/v1/admin/network-allowlist/${allowId}`, {

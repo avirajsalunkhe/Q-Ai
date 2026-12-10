@@ -142,6 +142,12 @@ qai:
     maintenance-batch-size: 100
     maintenance-interval: 5s
     max-payload-bytes: 262144
+  # Phase 8: shard/run reconciliation (lease recovery, finalization, overdue runs) and artifact retention.
+  executions:
+    reconcile-interval: PT10S
+    retention-interval: PT1H
+  schedules:
+    tick-interval: PT30S
   outbox:
     relay-enabled: true
     relay-interval: 500ms

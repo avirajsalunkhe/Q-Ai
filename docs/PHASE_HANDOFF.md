@@ -1,6 +1,78 @@
-# Phase handoff: Phase 7 → Phase 8
+# Phase handoff: Phase 8 → Phase 9
 
-## What Phase 8 can rely on
+## What Phase 9 can rely on
+
+* **Execution runs** (backend `execution`, contract `execution.schema.json`): every run records its publication number
+  and manifest hash, selection, config, browsers and final outcomes per test and browser target
+  (`execution_tests`, unique by `test_key` = sha256 of project, path and title path) with every attempt
+  (`execution_results`, sanitized errors with location) and artifacts (screenshots, videos, traces per attempt). Use
+  final outcomes for health and FLAKY (failed then passed) plus `retries` for flakiness; never count retries as
+  outcomes (D52).
+* **History for flakiness and failure analysis**: query `execution_tests` by `test_key` or `test_case_id` across runs
+  (indexes on project + created_at + outcome); `ExecutionReadService.trends` gives run-level series.
+* **Selective re-runs**: `POST /executions` with mode CASES / SCRIPTS / MODULES / TAGS, or `rerun-failed`; runs are
+  reproducible by publication number.
+* **Worker**: automation-engine `src/execution/` runs any published version in isolation; `plan.ts` helpers
+  (`testKey`, `finalOutcome`) and the custom reporter are reusable for repair validation runs.
+* **Lifecycle hook**: `TestCaseService.markAutomated` (system, after a passing run) and modules'
+  `last_executed_at` / `last_execution_status`.
+
+## Required next (Phase 9)
+
+1. Change detection between explorations (module ids, content hashes, DOM structure, semantics, navigation, API
+   routes/schemas, rules, validation, permissions, visual baselines) with classification; missing evidence is never
+   removal.
+2. Selective regeneration through the traceability graph (preserve stable ids and unaffected files; skip when nothing
+   changed); module ownership maintenance.
+3. Locator recovery from evidence (validated, never weakening assertions, policy-gated auto-publish); AI failure
+   analysis over `execution_tests` + attempts + artifacts with evidence and confidence; flaky management
+   (history, quarantine, controlled retries, restoration).
+4. Repository reconciliation (filesystem / DB / manifests / artifacts) and optional Git integration.
+5. Carried over: visual baselines on the first approved run, remote browser providers, DNS pinning for discovery,
+   per-role comparison views, semantic similarity, PDF/DOCX requirements.
+
+## Rules to keep (Phase 8 additions)
+
+* Run only published versions; never execute files outside a snapshot whose hashes match the publication.
+* Never substitute a browser: an unavailable target is reported and its tests are NOT_RUN.
+* Unapproved create/update/delete scenarios never run; approved ones run serially, one mutation run per environment.
+* Tests never receive credentials, only storage states; every origin goes through the network policy and the egress
+  proxy; container isolation is the security boundary, process mode is defence in depth.
+* Final outcomes and retries stay separate everywhere (API, UI, analytics).
+
+## Upgrade notes (Phase 7 → 8)
+
+1. New optional variables: `QAI_EXECUTION_WORKSPACE`, `QAI_EXECUTION_DOCKER_IMAGE`, `QAI_EXECUTION_CANCEL_GRACE_MS`
+   (automation-engine); backend `qai.executions.reconcile-interval`, `qai.executions.retention-interval`,
+   `qai.schedules.tick-interval`. No new secrets. Install browsers on automation workers; pull the Playwright image
+   where container isolation is used.
+2. Deploy order: backend first (Flyway V15; new permission `execution.limits.manage` for SUPER_ADMIN), then the
+   automation-engine (registers `execution.run` and `execution.report`), then the frontend. Without the worker, runs
+   stay QUEUED.
+3. V15 extends existing tables (defaulted columns) and adds new ones; `fk_execution_tests_case` has no ON DELETE
+   action. Rollback: redeploy the Phase 7 builds; the V15 schema stays (applied migrations are immutable) and the
+   Phase 7 code ignores the new tables and columns.
+4. CI: create project CI tokens and follow docs/CI.md.
+
+## Phase 8 verification record (2026-12-11, Windows 11, Docker 29.9, JDK 21.0.13, Node 26.13)
+
+Real execution: automation-engine `execution.test.ts` (5) runs generated-style specs in Chromium, Firefox and
+WebKit (desktop, mobile, tablet) against `samples/demo-app` on a private address, in process isolation and in the
+hardened container (Chrome reported unavailable there), with pass, fail with retry, flaky, egress blocked for the
+browser and the request fixture, failure artifacts, two disjoint shards, graceful cancel and the report merge;
+`execution-plan.test.ts` (15: selection, balancing, waves, outcomes, config, proxy). Backend: `ExecutionIT` (2:
+sharded run, lease-expiry recovery, aggregation, artifact authorization across projects, report zip, re-run failed →
+AUTOMATED, cancel, idempotency, capacity, mutation gate, CI tokens, schedule tick, limits) and every other IT against
+real MySQL/Redis, `ExecutionConfigTest`, `ScheduleCronTest`, ArchUnit and contract tests (282 backend tests). Node:
+contracts 15, worker-runtime 16, ai-engine 61 (+1 live-provider skipped), automation-engine 60, frontend 64;
+typecheck and build. Smoke test 21/21 against the host stack on 8081: discovery → generation → scripts PUBLISHED →
+CI-token run of the published repository in Chromium: 19 executed, 19 passed, 2 mutation scenarios blocked, report
+READY, JUnit exported. Not run: the full container stack (`-Containers`), remote browser providers, Linux scripts.
+
+## Phase 7 → 8 handoff (history)
+
+
+### What Phase 8 could rely on
 
 * **Script repository** (`QAI_REPOSITORIES_ROOT/{project}/tests`, backend `testrepository`): a self-contained
   `@playwright/test` 1.65.2 project (package.json, playwright.config.ts with retries 0 and forbidOnly, tsconfig,
@@ -16,7 +88,7 @@
 * **Runs and events**: `script_runs` state machine, `script.*` / `repository.*` events, audit, quarantine.
 * **UI**: Script repository page (tree, viewer, compare, edit, runs, publications/rollback, quarantine).
 
-## Required next (Phase 8)
+### Required next (Phase 8)
 
 1. **Execution engine**: run published scripts (by publication number, so a run is reproducible) on the Phase 5
    browser manager in isolated contexts, with auth states produced from project auth profiles into `QAI_AUTH_DIR`,

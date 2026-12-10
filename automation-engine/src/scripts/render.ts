@@ -271,6 +271,39 @@ function renderPage(c: CaseInput): Outcome {
   return r;
 }
 
+/**
+ * Opens what hides a field (dialog, collapsed section, tab) before it is asserted: discovery recorded the control
+ * that revealed it. A field hidden on load with no known semantic control is not rendered (never asserted blind).
+ */
+function revealFirst(
+  e: CaseElement,
+  r: Rendering,
+): { code: UnrenderedCode; reason: string } | null {
+  if (e.revealedBy) {
+    const control = targetOf({
+      id: "",
+      pageId: e.pageId,
+      kind: "BUTTON",
+      name: "",
+      locator: e.revealedBy,
+    });
+    if (!control)
+      return {
+        code: "NO_RENDERER",
+        reason: `only a positional locator is known for the control that shows ${e.name.slice(0, 80)}`,
+      };
+    r.data["reveal"] = control;
+    r.lines.push("await locate(page, d.reveal).click();");
+    return null;
+  }
+  if (attr(e, "hidden") !== undefined)
+    return {
+      code: "NO_RENDERER",
+      reason: `${e.name.slice(0, 80)} is hidden on load and no control is known to show it`,
+    };
+  return null;
+}
+
 function fieldOf(
   c: CaseInput,
   test: (e: CaseElement) => boolean,
@@ -307,8 +340,10 @@ function renderRequired(c: CaseInput): Outcome {
   const aria = attr(e, "required") === undefined;
   r.data = { route: p.routeKey, field: target };
   r.helpers.add("locate");
+  r.lines.push("await page.goto(d.route);");
+  const hiddenReq = revealFirst(e, r);
+  if (hiddenReq) return hiddenReq;
   r.lines.push(
-    "await page.goto(d.route);",
     "const field = locate(page, d.field);",
     "await expect(field).toBeVisible();",
     aria
@@ -350,8 +385,10 @@ function renderBoundaries(c: CaseInput): Outcome {
   const r = rendering();
   r.data = { route: p.routeKey, field: target, limits };
   r.helpers.add("locate");
+  r.lines.push("await page.goto(d.route);");
+  const hiddenLim = revealFirst(e, r);
+  if (hiddenLim) return hiddenLim;
   r.lines.push(
-    "await page.goto(d.route);",
     "const field = locate(page, d.field);",
     "await expect(field).toBeVisible();",
     "for (const [name, value] of Object.entries(d.limits)) {",

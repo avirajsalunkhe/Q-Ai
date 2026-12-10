@@ -196,6 +196,21 @@ file's path, hash, kind, source and cases), manifest hash and counts. **test_scr
 file holds a case's test (V14 backfills it from `test_scripts.test_case_id`). **script_quarantine**: cases or files
 that stayed invalid after repair, with stage, diagnostics and the rejected content's key; dismissed by setting
 `resolved_at`.
+## Key tables (Phase 8, V15)
+
+**execution_runs** gained the run's own state (QUEUED / PREPARING / RUNNING / CANCELLING / CANCELLED / COMPLETED /
+PARTIALLY_COMPLETED / FAILED), mode, selection, config snapshot, isolation, publication number and manifest hash,
+counts (JSON + the legacy count columns), browser checks, blocked reasons, report state and job, rerun-of, deadline,
+cancel request, requested-by and duration. **execution_shards** (PK run + index): job, state, attempt, worker,
+heartbeat, tests, stopped-early flag, error. **execution_tests** (UNIQUE run + test key): one final outcome per test
+and browser target (PASSED / FAILED / SKIPPED / TIMED_OUT / INTERRUPTED / FLAKY / NOT_RUN), case, script, path, title,
+project, engine, device, module, category, attempts, duration, error, shard. **execution_results** gained
+`execution_test_id` (one row per attempt, status INTERRUPTED allowed). **execution_artifacts**: kind (SCREENSHOT /
+VIDEO / TRACE / LOG / BLOB / REPORT_HTML / REPORT_JSON / REPORT_JUNIT / OTHER), test and attempt, storage area and key,
+size, SHA-256, `expires_at`. **execution_limits**: one row of administrator limits. **ci_tokens**: name, 12-character
+prefix, SHA-256 of the token, creator, last use, expiry, revocation. **schedules** gained selection, config, last
+run, last error and a version.
+
 ## Test database
 
 `qai_it` (created by `infrastructure/mysql/init/01-test-database.sh`) is rebuilt by the integration tests with

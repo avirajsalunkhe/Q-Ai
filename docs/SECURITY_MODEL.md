@@ -173,6 +173,39 @@ sandbox under Node's permission model with a stripped environment and a timeout;
 platform in this phase. Viewing needs `script.read`; generating, editing, rolling back and dismissing quarantine need
 `script.edit`. Diagnostics are sanitized before they are stored or sent to the AI provider.
 
+## Test execution (Phase 8)
+
+Published scripts are still untrusted code; the platform now runs them.
+
+* **What runs:** only the files of one published repository version (snapshot hash-checked against the publication
+  plan before writing it to a fresh per-shard workspace); selections are resolved on the server.
+* **Container isolation (`CONTAINER`, recommended):** `mcr.microsoft.com/playwright` image as non-root `pwuser`,
+  `--read-only` root with a `/tmp` tmpfs, `--cap-drop ALL`, `--security-opt no-new-privileges`, `--cpus`, `--memory`,
+  `--pids-limit`, the snapshot, support files and auth states mounted read-only, only the output folder writable, no
+  Docker socket and no host paths beyond these. The container sits on an `--internal` Docker network whose only peer is
+  the egress proxy sidecar. Branded Chrome/Edge are not in the image and are reported unavailable.
+* **Process isolation (`PROCESS`):** Node's permission model (`--permission`; reads limited to the workspace, the
+  platform's `node_modules` and the browser folders; writes limited to the output and temp folders; child processes for
+  the browsers), a stripped environment (no platform secrets) and a process-tree kill on timeout or cancel. The model
+  cannot limit sockets per host, so test code could open connections that bypass the proxy: process mode is defence in
+  depth for hosts without Docker, not a sandbox.
+* **Egress:** every origin a run may reach (the environment's base/API URLs and allowed origins) is checked with the
+  backend's network policy and pinned to one resolved address; the per-run egress proxy forwards only those origins to
+  the pinned addresses and answers everything else with 403 (logged as `execution.egress_blocked`). Loopback,
+  link-local and metadata addresses are never allowed. Browsers, Playwright's request fixture and Node HTTP
+  (`NODE_USE_ENV_PROXY`) go through it. For HTTPS the proxy sees only host and port (CONNECT), not methods.
+* **Secrets:** tests never see credentials. The worker signs each needed role in with its auth profile (form sign-in or
+  stored session, `execution-sign-in` reveal purpose, audited) and passes only Playwright storage-state files.
+  Errors, logs and step titles are sanitized (ANSI stripped, workspace paths and secret-like values redacted).
+* **Mutations:** see D54: unapproved create/update/delete scenarios are never executed.
+* **Limits:** administrators set workers, shards, retries, timeouts, run duration, concurrent runs, engines, headed and
+  video permission, isolation and container resources (`execution.limits.manage`); requests beyond them are refused.
+* **Artifacts and reports:** stored under the run's project, served only to members with `execution.read` of that
+  project (another project's id is indistinguishable from a missing artifact), as attachments with `nosniff` and
+  `no-store`; size-limited (256 MiB per file, 8 GiB per run) and deleted after `min(admin retention, project retention)`.
+* **CI tokens:** D57. **Schedules:** creating or changing one needs `schedule.manage` and `execution.run`; scheduled
+  runs are attributed to the schedule and still pass every limit.
+
 ## Containers
 
 Non-root users in all images; JRE-only runtime image; nginx sets `nosniff`, `X-Frame-Options: DENY`,

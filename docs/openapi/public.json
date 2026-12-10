@@ -237,6 +237,140 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/schedules/{scheduleId}": {
+      "get": {
+        "tags": [
+          "Schedules"
+        ],
+        "operationId": "get_1",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "scheduleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduleView"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Schedules"
+        ],
+        "operationId": "update_1",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "scheduleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScheduleInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduleView"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Schedules"
+        ],
+        "operationId": "delete",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "scheduleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/repository/files/{scriptId}": {
       "get": {
         "tags": [
@@ -614,6 +748,65 @@
             "description": "OK"
           }
         }
+      }
+    },
+    "/api/v1/admin/execution-limits": {
+      "get": {
+        "tags": [
+          "Execution"
+        ],
+        "operationId": "limits",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Limits"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Execution"
+        ],
+        "summary": "Set the platform's execution resource limits (execution.limits.manage)",
+        "operationId": "updateLimits",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Limits"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Limits"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
       }
     },
     "/api/v1/admin/ai/providers/{providerKey}": {
@@ -1762,6 +1955,105 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/schedules": {
+      "get": {
+        "tags": [
+          "Schedules"
+        ],
+        "operationId": "list_5",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResponseScheduleSummary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Schedules"
+        ],
+        "summary": "Schedule runs (cron in an IANA time zone; at most every 5 minutes)",
+        "operationId": "create_4",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScheduleInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduleView"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/restore": {
       "post": {
         "tags": [
@@ -2312,12 +2604,268 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/executions": {
+      "get": {
+        "tags": [
+          "Execution"
+        ],
+        "operationId": "list_6",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "QUEUED|PREPARING|RUNNING|CANCELLING|CANCELLED|COMPLETED|PARTIALLY_COMPLETED|FAILED"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResponseRunView"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Execution"
+        ],
+        "summary": "Start a run of published tests (shard jobs execution.run; Idempotency-Key makes retries safe)",
+        "operationId": "start",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "[A-Za-z0-9._:-]{1,128}"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Request"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunView"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/executions/{runId}/rerun-failed": {
+      "post": {
+        "tags": [
+          "Execution"
+        ],
+        "summary": "New run of the tests that failed, timed out or were interrupted (same configuration)",
+        "operationId": "rerunFailed",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunView"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/executions/{runId}/cancel": {
+      "post": {
+        "tags": [
+          "Execution"
+        ],
+        "summary": "Stop scheduling new tests; running tests finish (graceful)",
+        "operationId": "cancel_2",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunView"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/executions/preview": {
+      "post": {
+        "tags": [
+          "Execution"
+        ],
+        "summary": "What a selection would run: spec files, cases, serial and blocked tests, roles",
+        "operationId": "preview",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Request"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preview"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/environments": {
       "get": {
         "tags": [
           "Environments"
         ],
-        "operationId": "list_5",
+        "operationId": "list_7",
         "parameters": [
           {
             "name": "projectId",
@@ -2355,7 +2903,7 @@
           "Environments"
         ],
         "summary": "Create an environment; URLs must match the project's allowed domains and network policy",
-        "operationId": "create_4",
+        "operationId": "create_5",
         "parameters": [
           {
             "name": "projectId",
@@ -2522,7 +3070,7 @@
           "Credentials"
         ],
         "summary": "List credentials (metadata and masked secret only)",
-        "operationId": "list_6",
+        "operationId": "list_8",
         "parameters": [
           {
             "name": "projectId",
@@ -2560,7 +3108,7 @@
           "Credentials"
         ],
         "summary": "Store a credential; the secret is encrypted and never returned",
-        "operationId": "create_5",
+        "operationId": "create_6",
         "parameters": [
           {
             "name": "projectId",
@@ -2703,6 +3251,90 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/ci-tokens": {
+      "get": {
+        "tags": [
+          "Execution"
+        ],
+        "operationId": "ciTokens",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CiTokenView"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Execution"
+        ],
+        "summary": "Create a CI token (start and read executions only); the value is shown once",
+        "operationId": "createCiToken",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Created"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/auth-profiles": {
       "get": {
         "tags": [
@@ -2829,6 +3461,56 @@
             "bearer": []
           }
         ]
+      }
+    },
+    "/api/v1/ci/executions": {
+      "post": {
+        "tags": [
+          "CI"
+        ],
+        "summary": "Start a run in the token's project (trigger CI)",
+        "operationId": "start_1",
+        "parameters": [
+          {
+            "name": "X-Qai-Ci-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "[A-Za-z0-9._:-]{1,128}"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Request"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunView"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/auth/refresh": {
@@ -3026,7 +3708,7 @@
         "tags": [
           "Network policy"
         ],
-        "operationId": "list_7",
+        "operationId": "list_9",
         "responses": {
           "200": {
             "description": "OK",
@@ -3134,7 +3816,7 @@
         "tags": [
           "Users"
         ],
-        "operationId": "get_1",
+        "operationId": "get_2",
         "parameters": [
           {
             "name": "userId",
@@ -3168,7 +3850,7 @@
         "tags": [
           "Users"
         ],
-        "operationId": "update_1",
+        "operationId": "update_2",
         "parameters": [
           {
             "name": "userId",
@@ -3214,7 +3896,7 @@
         "tags": [
           "Projects"
         ],
-        "operationId": "get_2",
+        "operationId": "get_3",
         "parameters": [
           {
             "name": "projectId",
@@ -3249,7 +3931,7 @@
           "Projects"
         ],
         "summary": "Change project settings and policies. AI limits: send -1 to remove a limit.",
-        "operationId": "update_2",
+        "operationId": "update_3",
         "parameters": [
           {
             "name": "projectId",
@@ -3351,7 +4033,7 @@
         "tags": [
           "Environments"
         ],
-        "operationId": "get_3",
+        "operationId": "get_4",
         "parameters": [
           {
             "name": "projectId",
@@ -3394,7 +4076,7 @@
         "tags": [
           "Environments"
         ],
-        "operationId": "update_3",
+        "operationId": "update_4",
         "parameters": [
           {
             "name": "projectId",
@@ -3449,7 +4131,7 @@
         "tags": [
           "Credentials"
         ],
-        "operationId": "get_4",
+        "operationId": "get_5",
         "parameters": [
           {
             "name": "projectId",
@@ -3493,7 +4175,7 @@
           "Credentials"
         ],
         "summary": "Change credential metadata (not the secret)",
-        "operationId": "update_4",
+        "operationId": "update_5",
         "parameters": [
           {
             "name": "projectId",
@@ -4379,7 +5061,7 @@
           "Script generation"
         ],
         "summary": "A run with its validation checks and diagnostics (script.read)",
-        "operationId": "get_5",
+        "operationId": "get_6",
         "parameters": [
           {
             "name": "projectId",
@@ -4407,60 +5089,6 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/RunView"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ]
-      }
-    },
-    "/api/v1/projects/{projectId}/schedules": {
-      "get": {
-        "tags": [
-          "Schedules"
-        ],
-        "operationId": "list_8",
-        "parameters": [
-          {
-            "name": "projectId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "page",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "format": "int32"
-            }
-          },
-          {
-            "name": "size",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "format": "int32"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "*/*": {
-                "schema": {
-                  "$ref": "#/components/schemas/PageResponseScheduleSummary"
                 }
               }
             }
@@ -5032,7 +5660,7 @@
           "Project jobs"
         ],
         "summary": "Project jobs, newest first (family = exploration, generation, execution, …)",
-        "operationId": "list_9",
+        "operationId": "list_10",
         "parameters": [
           {
             "name": "projectId",
@@ -5117,7 +5745,7 @@
         "tags": [
           "Project jobs"
         ],
-        "operationId": "get_6",
+        "operationId": "get_7",
         "parameters": [
           {
             "name": "projectId",
@@ -5230,6 +5858,449 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/executions/{runId}": {
+      "get": {
+        "tags": [
+          "Execution"
+        ],
+        "operationId": "get_8",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunView"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/executions/{runId}/tests": {
+      "get": {
+        "tags": [
+          "Execution"
+        ],
+        "operationId": "tests",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "outcome",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "PASSED|FAILED|SKIPPED|TIMED_OUT|INTERRUPTED|FLAKY|NOT_RUN"
+            }
+          },
+          {
+            "name": "project",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "[a-z]+-(desktop|mobile|tablet)"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": ".{0,200}"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResponseTestView"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/executions/{runId}/tests/{testId}": {
+      "get": {
+        "tags": [
+          "Execution"
+        ],
+        "summary": "A test with every attempt (retries) and its screenshots, videos and traces",
+        "operationId": "test",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "testId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/executions/{runId}/summary": {
+      "get": {
+        "tags": [
+          "Execution"
+        ],
+        "summary": "Final outcomes overall and per browser, module and category",
+        "operationId": "summary",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Summary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/executions/{runId}/report.zip": {
+      "get": {
+        "tags": [
+          "Execution"
+        ],
+        "summary": "The merged Playwright HTML report as a zip",
+        "operationId": "report",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/StreamingResponseBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/executions/{runId}/artifacts": {
+      "get": {
+        "tags": [
+          "Execution"
+        ],
+        "operationId": "artifacts",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "SCREENSHOT|VIDEO|TRACE|LOG|REPORT_HTML|REPORT_JSON|REPORT_JUNIT|OTHER"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ArtifactView"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/executions/{runId}/artifacts/{artifactId}": {
+      "get": {
+        "tags": [
+          "Execution"
+        ],
+        "summary": "Download an artifact (always as an attachment)",
+        "operationId": "artifact",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "artifactId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/StreamingResponseBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/executions/trends": {
+      "get": {
+        "tags": [
+          "Execution"
+        ],
+        "summary": "Final outcomes of the latest finished runs, oldest first",
+        "operationId": "trends",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TrendPoint"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/execution-runs": {
       "get": {
         "tags": [
@@ -5252,7 +6323,7 @@
             "required": false,
             "schema": {
               "type": "string",
-              "pattern": "QUEUED|RUNNING|PAUSED|CANCELLING|CANCELLED|SUCCEEDED|PARTIALLY_SUCCEEDED|FAILED"
+              "pattern": "QUEUED|PREPARING|RUNNING|CANCELLING|CANCELLED|COMPLETED|PARTIALLY_COMPLETED|FAILED"
             }
           },
           {
@@ -5324,7 +6395,7 @@
             "required": false,
             "schema": {
               "type": "string",
-              "pattern": "PASSED|FAILED|SKIPPED|FLAKY|ERROR|TIMED_OUT"
+              "pattern": "PASSED|FAILED|SKIPPED|FLAKY|ERROR|TIMED_OUT|INTERRUPTED"
             }
           },
           {
@@ -5765,7 +6836,7 @@
           "Audit"
         ],
         "summary": "Project audit trail, newest first (filter by action prefix, e.g. credential.)",
-        "operationId": "list_10",
+        "operationId": "list_11",
         "parameters": [
           {
             "name": "projectId",
@@ -5830,7 +6901,7 @@
           "Dashboard"
         ],
         "summary": "Daily results, jobs and AI usage (UTC days, zero-filled)",
-        "operationId": "trends",
+        "operationId": "trends_1",
         "parameters": [
           {
             "name": "projectId",
@@ -6008,6 +7079,85 @@
         ]
       }
     },
+    "/api/v1/ci/executions/{runId}": {
+      "get": {
+        "tags": [
+          "CI"
+        ],
+        "operationId": "get_9",
+        "parameters": [
+          {
+            "name": "X-Qai-Ci-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ci/executions/{runId}/junit.xml": {
+      "get": {
+        "tags": [
+          "CI"
+        ],
+        "summary": "The run's merged JUnit report (once the report is READY)",
+        "operationId": "junit",
+        "parameters": [
+          {
+            "name": "X-Qai-Ci-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/StreamingResponseBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/sessions": {
       "get": {
         "tags": [
@@ -6071,7 +7221,7 @@
         "tags": [
           "Roles"
         ],
-        "operationId": "delete",
+        "operationId": "delete_1",
         "parameters": [
           {
             "name": "code",
@@ -6079,6 +7229,44 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/ci-tokens/{tokenId}": {
+      "delete": {
+        "tags": [
+          "Execution"
+        ],
+        "operationId": "revokeCiToken",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "tokenId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -6493,6 +7681,203 @@
           }
         }
       },
+      "BrowserTarget": {
+        "type": "object",
+        "properties": {
+          "engine": {
+            "type": "string"
+          },
+          "device": {
+            "type": "string"
+          }
+        }
+      },
+      "Config": {
+        "type": "object",
+        "properties": {
+          "browsers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BrowserTarget"
+            }
+          },
+          "workers": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "shards": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "retries": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "testTimeoutMs": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "runTimeoutMinutes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "headless": {
+            "type": "boolean"
+          },
+          "screenshots": {
+            "type": "string"
+          },
+          "video": {
+            "type": "string"
+          },
+          "trace": {
+            "type": "string"
+          },
+          "failureBehavior": {
+            "type": "string"
+          },
+          "maxFailures": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "role": {
+            "type": "string"
+          },
+          "testDataProfile": {
+            "type": "string"
+          },
+          "includeMutations": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ScheduleInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "environmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "cronExpression": {
+            "type": "string"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "selection": {
+            "$ref": "#/components/schemas/Selection"
+          },
+          "config": {
+            "$ref": "#/components/schemas/Config"
+          }
+        }
+      },
+      "Selection": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string"
+          },
+          "caseIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "scriptIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "moduleIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "rerunOf": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "ScheduleView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "environmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "cronExpression": {
+            "type": "string"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "selection": {
+            "type": "object",
+            "additionalProperties": {}
+          },
+          "config": {
+            "type": "object",
+            "additionalProperties": {}
+          },
+          "nextRunAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastRunAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastRunId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "lastError": {
+            "type": "string"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "EditRequest": {
         "type": "object",
         "properties": {
@@ -6858,6 +8243,66 @@
           "currentPassword",
           "newPassword"
         ]
+      },
+      "Limits": {
+        "type": "object",
+        "properties": {
+          "maxWorkers": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "maxShards": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "maxRetries": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "maxTestTimeoutMs": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "maxRunMinutes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "maxConcurrentRuns": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "allowedEngines": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "allowHeaded": {
+            "type": "boolean"
+          },
+          "allowVideo": {
+            "type": "boolean"
+          },
+          "isolation": {
+            "type": "string"
+          },
+          "containerCpus": {
+            "type": "number",
+            "format": "double"
+          },
+          "containerMemoryMb": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "artifactRetentionDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
       },
       "ProviderInput": {
         "type": "object",
@@ -7982,6 +9427,98 @@
           }
         }
       },
+      "Counts": {
+        "type": "object",
+        "properties": {
+          "selected": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "executed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "passed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "failed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "skipped": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "timedOut": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "interrupted": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "flaky": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "notRun": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "retries": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "Preview": {
+        "type": "object",
+        "properties": {
+          "publicationNumber": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "cases": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "serialTags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "blockedTests": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "blocked": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "rolesWithoutProfile": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "EnvironmentRequest": {
         "type": "object",
         "properties": {
@@ -8358,6 +9895,63 @@
         "required": [
           "secret"
         ]
+      },
+      "CreateRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "expiresInDays": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "CiTokenView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "prefix": {
+            "type": "string"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastUsedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "revokedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Created": {
+        "type": "object",
+        "properties": {
+          "view": {
+            "$ref": "#/components/schemas/CiTokenView"
+          },
+          "token": {
+            "type": "string"
+          }
+        }
       },
       "AuthProfileRequest": {
         "type": "object",
@@ -9883,6 +11477,257 @@
             "format": "int32"
           },
           "total": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "PageResponseTestView": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TestView"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "TestView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "testKey": {
+            "type": "string"
+          },
+          "testCaseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "testCaseKey": {
+            "type": "string"
+          },
+          "testScriptId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "path": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "project": {
+            "type": "string"
+          },
+          "engine": {
+            "type": "string"
+          },
+          "device": {
+            "type": "string"
+          },
+          "module": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": "string"
+          },
+          "attempts": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "durationMs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "error": {
+            "type": "object",
+            "additionalProperties": {}
+          },
+          "shard": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ArtifactView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "contentType": {
+            "type": "string"
+          },
+          "sizeBytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "testId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "attemptId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "AttemptView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "retry": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "status": {
+            "type": "string"
+          },
+          "durationMs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "error": {
+            "type": "object",
+            "additionalProperties": {}
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "artifacts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ArtifactView"
+            }
+          }
+        }
+      },
+      "TestDetail": {
+        "type": "object",
+        "properties": {
+          "test": {
+            "$ref": "#/components/schemas/TestView"
+          },
+          "attempts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AttemptView"
+            }
+          }
+        }
+      },
+      "GroupSummary": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/Counts"
+          },
+          "durationMs": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "Summary": {
+        "type": "object",
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/Counts"
+          },
+          "browsers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GroupSummary"
+            }
+          },
+          "modules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GroupSummary"
+            }
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GroupSummary"
+            }
+          }
+        }
+      },
+      "StreamingResponseBody": {},
+      "TrendPoint": {
+        "type": "object",
+        "properties": {
+          "runId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "state": {
+            "type": "string"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/Counts"
+          },
+          "durationMs": {
             "type": "integer",
             "format": "int64"
           }

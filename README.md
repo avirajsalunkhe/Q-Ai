@@ -1,6 +1,6 @@
 # Q-AI
 
-AI-powered QA automation platform, built in 10 phases. **Phases 1–6 are complete**: the modular backend,
+AI-powered QA automation platform, built in 10 phases. **Phases 1–8 are complete**: the modular backend,
 versioned contracts, durable job system, storage, worker runtime and local infrastructure (Phase 1), plus
 authentication, RBAC, projects, environments, the credential vault, application auth profiles and SSRF-safe
 network policy with their admin UI (Phase 2), the enterprise dashboard with a sanitized, ordered,
@@ -12,7 +12,11 @@ knowledge graph with canonical module identities (Phase 5), and evidence-based t
 design agents, versioned and deduplicated test cases, requirements import, approval policy, Excel/CSV/JSON
 export/import and separate discovered/requirements/automation coverage with a traceability matrix (Phase 6), and
 Playwright script generation with a validation pipeline, bounded AI repair, quarantine and an atomic, versioned
-script repository with rollback and a code viewer/editor (Phase 7). The execution engine comes next; see
+script repository with rollback and a code viewer/editor (Phase 7), and isolated Playwright execution of the
+published repository (Chromium, Firefox, WebKit, Chrome/Edge; desktop, mobile, tablet) in hardened containers or a
+permission-restricted process behind an egress proxy, with sharding, retries kept apart from final outcomes, live
+logs, merged HTML/JSON/JUnit reports, artifacts, schedules and CI tokens (Phase 8; see [docs/CI.md](docs/CI.md)).
+Intelligent maintenance and change detection come next; see
 [docs/PHASE_HANDOFF.md](docs/PHASE_HANDOFF.md) and [docs/SECURITY_MODEL.md](docs/SECURITY_MODEL.md).
 
 First sign-in: the backend creates a SUPER_ADMIN from `QAI_BOOTSTRAP_ADMIN_EMAIL` / `QAI_BOOTSTRAP_ADMIN_PASSWORD`

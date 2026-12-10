@@ -127,11 +127,32 @@ No new environment variables or secrets.
 3. Browse the tree, view and compare versions, edit a file (published only when it passes validation) and roll back
    from Publications. The published repository lives in `QAI_REPOSITORIES_ROOT/{project}/tests` and runs with
    `npm install; npx playwright test` after setting `QAI_BASE_URL` (and optionally `QAI_API_BASE_URL`,
-   `QAI_ENVIRONMENT`, `QAI_AUTH_DIR`). The platform does not run the tests itself yet.
+   `QAI_ENVIRONMENT`, `QAI_AUTH_DIR`); the platform runs them itself from Phase 8 on.
 
 New optional environment variables: `QAI_REPOSITORIES_ROOT` (published repositories) and `QAI_TEMPORARY_ROOT`
 (generation runs' temporary trees); blank keeps both under `QAI_STORAGE_ROOT`. The automation engine now needs
 `typescript` at run time (a regular dependency).
+
+## Test execution (Phase 8)
+
+1. Install the browsers on each automation worker: `npm run browsers:install -w @qai/automation-engine`
+   (Chromium, Firefox, WebKit). Branded Chrome / Edge run only where those browsers are installed (never in
+   containers). WebKit is Playwright's WebKit build, not Safari.
+2. Choose the isolation in **Administration › Execution limits** (default `PROCESS`). `CONTAINER` needs Docker on the
+   worker host and the image `QAI_EXECUTION_DOCKER_IMAGE` (default `mcr.microsoft.com/playwright:v1.65.2-noble`, the
+   installed `@playwright/test` version): `docker pull` it once. Set workers, shards, retries, timeouts, concurrent
+   runs, allowed browsers, headed/video permission, container CPU/memory and artifact retention there too.
+3. Give each role the tests need an auth profile in the environment (Phase 5); mutation scenarios need an environment
+   approved for mutation and a test data profile.
+4. **Test execution › New run**: choose what to run (preview first), browsers and devices, workers/shards/retries and
+   artifacts. Follow it live (shards, browsers, tests with attempts, live log), download artifacts and the HTML report,
+   cancel or re-run the failures. **Schedules** start runs on a cron; **Project › CI tokens** lets pipelines start runs
+   (docs/CI.md).
+
+New optional variables (automation-engine): `QAI_EXECUTION_WORKSPACE` (per-run workspaces; default
+`<temp>/qai-executions`), `QAI_EXECUTION_DOCKER_IMAGE`, `QAI_EXECUTION_CANCEL_GRACE_MS` (default 30000). Backend
+intervals `qai.executions.reconcile-interval` (PT10S), `qai.executions.retention-interval` (PT1H),
+`qai.schedules.tick-interval` (PT30S). No new secrets.
 
 ## Profiles
 

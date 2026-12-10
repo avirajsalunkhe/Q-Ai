@@ -205,6 +205,31 @@ Generation, requirements and coverage (`/projects/{p}`):
 | `GET /repository/quarantine` · `POST /repository/quarantine/{id}/dismiss` | Cases or files that stayed invalid after repair, with their diagnostics [script.read / script.edit] |
 | `GET /test-scripts` | Active script files (Phase 1 route, now with kind, category, source) [script.read] |
 
+### Phase 8: test execution, schedules, CI tokens and limits (`execution.schema.json`)
+
+Under `/api/v1/projects/{projectId}` unless noted.
+
+| Route | Purpose [permission] |
+|---|---|
+| `POST /executions` | `ExecutionRequest` {environmentId, selection {mode CASES / SCRIPTS / MODULES / CATEGORY / PROJECT / SMOKE / REGRESSION / TAGS, ids / categories / tags}, config?, publicationNumber?}; optional `Idempotency-Key` → 202 `ExecutionRunView`. 400 beyond the limits; 409 when project, environment, mutation or platform capacity is reached [execution.run] |
+| `POST /executions/preview` | Same body → `ExecutionPreview` (publication, files, mapped cases, serial tags, blocked tests and reasons, roles without auth profile); nothing is queued [execution.read] |
+| `GET /executions?state=&page=&size=` · `GET /executions/{runId}` | Runs (`ExecutionRunView`: state, counts of final outcomes + `retries`, browsers checked by the worker, shards with heartbeat, report state, blocked reasons) [execution.read] |
+| `POST /executions/{runId}/cancel` | Graceful cancel → 202 (409 when the run has ended) [execution.run] |
+| `POST /executions/{runId}/rerun-failed` | New RERUN_FAILED run of the failed, timed-out and interrupted tests (same publication, config and environment) → 202 [execution.run] |
+| `GET /executions/{runId}/summary` | `ExecutionSummary`: counts by browser target, module and category [execution.read] |
+| `GET /executions/{runId}/tests?outcome=&project=&q=&page=&size=` · `GET …/tests/{testId}` | Final outcomes; one test with every attempt and its artifacts (`ExecutionTestDetail`) [execution.read] |
+| `GET /executions/{runId}/artifacts?kind=` · `GET …/artifacts/{artifactId}` | Artifact list; download (attachment, `nosniff`, `private, no-store`; 404 for another project's artifact) [execution.read] |
+| `GET /executions/{runId}/report.zip` | The merged Playwright HTML report (409 until it is READY) [execution.read] |
+| `GET /executions/trends?limit=` | `ExecutionTrendPoint[]`: final outcomes of the latest finished runs, oldest first [execution.read] |
+| `GET` / `POST /ci-tokens` · `DELETE /ci-tokens/{id}` | `CiTokenView[]`; create {name, expiresInDays 1–730?} → 201 `CiTokenCreated` {view, token} (shown once, `no-store`); revoke → 204 [project.update] |
+| `GET /schedules` · `GET /schedules/{id}` | `ScheduleSummary` page; `ScheduleView` [schedule.read] |
+| `POST /schedules` · `PUT /schedules/{id}` · `DELETE /schedules/{id}` | `ScheduleInput` {name, environmentId, cronExpression (5 or 6 fields, ≥ 5 min apart), timezone (IANA), enabled, selection, config} → 201 / 200 / 204 [schedule.manage + execution.run] |
+| `GET` / `PUT /api/v1/admin/execution-limits` | `ExecutionLimits` (global) [execution.limits.manage] |
+| `POST /api/v1/ci/executions` · `GET /api/v1/ci/executions/{runId}` · `GET …/junit.xml` | CI: header `X-Qai-Ci-Token`, scoped to the token's project (docs/CI.md) |
+
+The legacy `GET /execution-runs` and `/execution-runs/{id}/results` (Phase 1 listing) read the new run state and
+attempts.
+
 ## Internal API (`/internal/v1`, header `X-Qai-Internal-Token`, never exposed by nginx)
 
 Phase 3 added `POST /internal/v1/jobs/{jobId}/events` (`WorkerEventsRequest` → `{accepted}`; 409 unless the
@@ -283,6 +308,23 @@ for config, budgets, agent tasks and reuse.
 | POST | `/result` | `ScriptBuildResult`: valid, files (path, content, kind, case mappings), checks, diagnostics, rejected / unrendered cases. Unattributable errors → valid=false with no files: nothing is published |
 | GET | `/author-context` | Cases to author or repair for `script.author` (ai-engine), with sanitized diagnostics of the failed attempt |
 | POST | `/bodies` | {bodies[{testCaseId, body}], ai: USED / NO_PROVIDER / FAILED} once per round; the backend queues the next `script.build` |
+### Execution runtime (Phase 8): `/internal/v1/executions/jobs/{jobId}`, header `X-Qai-Worker-Id` required
+
+Every call checks that the worker holds the lease of the `execution.run` (or `execution.report`) job, RUNNING or
+CANCELLING.
+
+| Method | Path | Body → result |
+|---|---|---|
+| GET | `/context` | `ExecutionContext`: run, shard i/n, attempt, publication, environment, allowed origins, spec files, greps (run / serial / exclude / re-run keys), browser targets, config, isolation and container resources, roles with auth profiles, historical durations, deadline; `no-store` |
+| GET | `/snapshot` | `ExecutionSnapshot`: every file of the publication with its SHA-256 |
+| POST | `/heartbeat` | Shard progress (state, current wave, counts) → `{accepted}`; cancellation reaches the worker through the job heartbeat (`cancelRequested`) |
+| POST | `/inventory` | `ExecutionInventoryReport`: listed tests of this shard, browser checks, not-run tests with reasons (placeholders NOT_RUN) |
+| POST | `/results` | `{tests: ExecutionTestReport[]}` (≤ 200 per call; final outcome + attempts); re-sending replaces a test's attempts |
+| POST | `/artifacts?kind=&name=&testKey=&retry=` | Raw bytes (screenshot, video, trace, log, blob; ≤ 256 MiB) → 201 `ExecutionArtifactReceipt` |
+| POST | `/finish` | `ExecutionShardFinish` {status COMPLETED / FAILED / CANCELLED, stoppedEarly?, error?, durationMs} |
+| GET | `/report-context` · `/blobs/{artifactId}` | (`execution.report`) the run's blob reports |
+| POST | `/artifacts` (REPORT_HTML / REPORT_JSON / REPORT_JUNIT) · `/report-finish` | Merged report files; `{ok, error?}` |
+
 ## Phase 2 contracts
 
 `user`, `auth-token`, `session` (UserSession), `role`, `permission` (+ `$defs/PermissionCode`, checked against
@@ -293,6 +335,6 @@ fields only (Phase 1 documents remain valid).
 ## Domain contracts defined for later phases
 
 `application-module`, `exploration-job`, `agent-task`, `evidence`, `test-case`,
-`test-script`, `generation-job`, `execution-run`, `execution-result`, `artifact`, `change-set`,
+`test-script`, `generation-job`, `artifact`, `change-set`,
 `audit-event`, `application-event`. They are compiled and validated by the contract tests now so later phases build
 on stable shapes.

@@ -136,7 +136,7 @@
         "id": { "$ref": "common.schema.json#/$defs/Uuid" },
         "environmentId": { "$ref": "common.schema.json#/$defs/Uuid" },
         "scheduleId": { "$ref": "common.schema.json#/$defs/Uuid" },
-        "state": { "$ref": "common.schema.json#/$defs/JobState" },
+        "state": { "$ref": "execution.schema.json#/$defs/RunState" },
         "trigger": {
           "type": "string",
           "enum": ["MANUAL", "SCHEDULE", "API", "CI"]

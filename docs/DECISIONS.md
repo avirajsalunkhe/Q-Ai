@@ -246,3 +246,57 @@ the new tree is built in staging and swapped in with one rename, then committed.
 and source (MANUAL edits survive regeneration unless `overwriteManual`); an identical tree is NO_CHANGES. Rollback
 publishes an old tree as a new version. Recovery (a scheduled sweep every minute and before each publication) rolls an interrupted publication forward or aborts it from
 the on-disk manifest, and a tree whose manifest differs from the database is rebuilt from immutable blobs.
+
+## Phase 8
+
+**D50. A run is its own record; shards are jobs.**
+`execution_runs` has its own state machine (QUEUED → PREPARING → RUNNING → CANCELLING → COMPLETED / PARTIALLY_COMPLETED
+/ FAILED / CANCELLED), independent of any job. Each shard is an `execution.run` job (queue `automation`, idempotency key
+`execution:{run}:shard:{i}`, 2 attempts) and a finished run with blob reports queues one `execution.report` job. Durable
+job machinery (lease, heartbeat, retry, dead-letter) is reused instead of a second scheduler; the run aggregates the
+shards (D14 cancellation latency applies).
+
+**D51. Tests are resolved on the server from the published repository, then confirmed by Playwright.**
+The backend turns a selection (cases, scripts, modules, category, tags, smoke, regression, project, failed re-run) into
+spec files and `@TC-n` greps from the publication plan and case metadata; a run records its publication number and
+manifest hash so it is reproducible. The worker lists the tests with `playwright test --list` on the hash-verified
+snapshot and only those run; nothing outside the published version executes.
+
+**D52. Final outcomes and retries are separate facts.**
+`execution_tests` holds one final outcome per test and browser target (PASSED, FAILED, FLAKY = failed then passed,
+TIMED_OUT, INTERRUPTED, SKIPPED, NOT_RUN); `execution_results` holds every attempt. Counts, pass rates, dashboards and
+trends use final outcomes; `retries` is reported next to them and never changes them. Pass rate = (passed + flaky) /
+executed.
+
+**D53. Deterministic, duration-weighted sharding by whole files; waves bound cancellation latency.**
+Every shard computes the same split (longest-processing-time over `project|file` units weighted by the 30 days of
+durations before the run was created), so shards never overlap and need no coordination. A shard runs its files in
+waves of `workers × 3` files; cancellation and the failure limit are checked between waves, and a cancel gives running
+tests a grace period (default 30 s) before the browsers are stopped.
+
+**D54. Mutations never run in parallel or unapproved.**
+Create/update/delete cases (any mutation risk other than NONE) run only when requested, in an environment approved
+for mutation, with a test data profile; they run in a serial phase (`--workers=1`) on one shard, and at most one run
+with mutations is active per environment. Otherwise they are reported as not run with the reason. Cases that declare
+dependencies also run in the serial phase.
+
+**D55. Two isolation modes; container is the real boundary.**
+Container mode (Docker: non-root `pwuser`, read-only root, `--cap-drop ALL`, `no-new-privileges`, CPU/memory/PID
+limits, read-only snapshot mounts, an `--internal` network whose only exit is the egress proxy sidecar, no Docker
+socket) is the isolation the platform relies on. Process mode (Node permission model: file reads limited to the
+workspace, dependencies and browsers; writes to the output and temp folders; stripped environment; egress proxy for
+browsers and API requests) is defence in depth for hosts without Docker: test code can still open sockets directly.
+Administrators choose the mode in the execution limits.
+
+**D56. Reports are merged once, from blobs.**
+Each shard uploads Playwright blob reports; the `execution.report` job merges them into one HTML report, JSON and JUnit,
+then the blobs are deleted. A failed merge marks the report FAILED without changing the run's outcome.
+
+**D57. CI uses project tokens, not user credentials.**
+`qci_` tokens are random (256 bits), stored as SHA-256, scoped to one project's execution start/read endpoints,
+expirable and revocable; they are not accepted by any other API. Runs they start are attributed to `ci:{tokenId}`.
+
+**D58. A case becomes AUTOMATED when its script passes.**
+After a run finalizes, READY_FOR_AUTOMATION cases whose tests passed on every browser of that run (PASSED or FLAKY,
+none failed) become AUTOMATED through the normal lifecycle rules (audited as `execution:{run}`); modules record their
+last execution status. Failures never demote a case automatically (that is Phase 9's failure analysis).

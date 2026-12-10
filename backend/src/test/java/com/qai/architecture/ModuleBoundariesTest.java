@@ -162,6 +162,8 @@ class ModuleBoundariesTest {
                 "testrepository",
                 "environments",
                 "credentials",
+                "testcases",
+                "projects",
                 "artifacts",
                 "events",
                 "audit"

@@ -1,6 +1,24 @@
 # Implementation status
 
-Last updated: 2026-12-11 (end of Phase 7).
+Last updated: 2026-12-11 (end of Phase 8).
+
+## Done in Phase 8: test execution engine and reporting
+
+| Area | Status | Evidence |
+|---|---|---|
+| Modes: cases, scripts, modules, category, project, smoke, regression, tags, failed-test re-run, scheduled, CI; resolved on the server from the published repository (publication number + manifest hash recorded), confirmed by `playwright test --list` | ✅ | `ExecutionIT`, `execution.test.ts`, smoke test |
+| Browsers Chromium, Firefox, WebKit (labelled "not Safari") + Chrome/Edge channels; desktop, mobile, tablet emulation; each target launched before tests (never substituted; unavailable targets reported, their tests NOT_RUN) | ✅ | `execution.test.ts` (3 engines × devices, Chrome unavailable in the container) |
+| Administrator limits (workers, shards, retries, timeouts, run time, concurrency, engines, headed, video, isolation, container resources, retention) enforced on every request; project policy, environment and mutation capacity | ✅ | `ExecutionConfigTest`, `ExecutionIT` |
+| Isolation: container (non-root, read-only, caps dropped, CPU/memory/PID limits, read-only snapshot, internal network + egress proxy, no Docker socket) and process (Node permission model, stripped env, proxy); allow-listed, address-pinned egress for browsers, API requests and Node HTTP | ✅ | `execution.test.ts` (both modes; egress blocked for browser and request fixture), `execution-plan.test.ts` (proxy) |
+| Parallel workers, deterministic duration-weighted sharding without overlap, serial phase for approved mutations, unapproved mutations blocked | ✅ | `execution-plan.test.ts`, `execution.test.ts` (2 shards disjoint), `ExecutionIT` |
+| Lifecycle: run and shard states, worker heartbeat, graceful cancel (no new waves, grace period), crash recovery (lease expiry → shard re-queued → re-run), overdue runs, stop after N failures | ✅ | `ExecutionIT` (recovery, cancel), `execution.test.ts` (cancel with grace) |
+| Live logs from a custom reporter (test, step, retry, finish, egress) | ✅ | `execution.test.ts` (event types) |
+| Reports: merged HTML (zip download), JSON, JUnit (CI); screenshots, videos, traces per attempt; project-scoped authorization, size limits, retention | ✅ | `ExecutionIT` (cross-project 404, report zip), `execution.test.ts` (merge), smoke test (JUnit) |
+| Final outcomes kept distinct from retries (FLAKY, retries counted separately) in runs, summaries (browser, module, category), trends and dashboard | ✅ | `ExecutionIT`, frontend `executions.test.ts` |
+| Schedules (cron + IANA zone, ≥ 5 min, one run per occurrence, pause), CI tokens (hashed, project-scoped, revocable, JUnit), cases → AUTOMATED after a passing run, module last execution status | ✅ | `ExecutionIT`, `ScheduleCronTest`, smoke test |
+| UI: run dialog with preview, runs, run detail (shards, browsers, summaries, tests with attempts and artifacts, live log, cancel, re-run, report), history with trends, schedules CRUD, CI tokens tab, execution limits page | ✅ | frontend typecheck, tests, build |
+| Flyway V15 (shards, tests, artifacts, limits, CI tokens; runs, results and schedules columns) | ✅ | ITs (clean migrate), dev DB migrated |
+| Generated-script fixes found by real execution: fields and headings inside dialogs are revealed before they are asserted; API tests reach the application through the proxy | ✅ | `scripts.test.ts`, smoke test (19/19 executed tests pass) |
 
 ## Done in Phase 7: Playwright script generation and repository management
 
@@ -114,15 +132,20 @@ runtime; ai-engine and automation-engine (real Chromium); frontend shell; Docker
 
 ## Not implemented (later phases)
 
-Execution of published scripts (Phase 8), PDF/DOCX
+Change detection, self-healing and failure analysis (Phase 9), notifications and analytics (Phase 10), PDF/DOCX
 requirement uploads, embedding-based (semantic) similarity, form
-submission in approved mutation environments, per-role comparison views, execution engine, scheduler, notifications and
+submission in approved mutation environments, per-role comparison views, notifications and
 the integrations listed as "not available" in the UI, self-healing, S3 storage, e-mail delivery of
 activation/reset links, the MFA factor flow (TOTP/WebAuthn), KMS-backed key wrapping.
 ## Known limitations
 
-* Generated scripts are validated statically and with `playwright test --list` only; they have not been run against
-  an application by the platform. Visual baselines are created on the first real run.
+* Process isolation cannot stop test code from opening sockets that bypass the egress proxy (the Node permission
+  model has no per-host network rule); use container isolation where Docker is available (D55). The proxy sees
+  only host and port of HTTPS traffic.
+* Remote browser providers (grids, cloud browsers) have an adapter interface only; no provider is implemented.
+* Visual baselines are not created yet (visual tests compare only after a baseline exists).
+* A shard whose worker dies is re-run from the beginning of its file list by the next worker (results are replaced,
+  not duplicated).
 * The script-authoring agent was exercised with scripted adapters, not a live provider.
 * Publications are serialised per project inside one backend process (lock + head row); several backend replicas
   rely on the head row lock and the PREPARED journal.

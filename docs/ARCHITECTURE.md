@@ -52,6 +52,36 @@ process-wide (`ProviderRegistry`); budgets, tasks and caches live in MySQL.
 `guard.ts` request policy, `safety.ts` classification, `extract.ts` in-page extraction, `redact.ts`, `routes.ts`,
 `client.ts` backend port). The backend `discovery` module owns the knowledge graph; the ai-engine runs discovery as
 a child of Studio explorations (`tools/crawl.ts` `runDiscovery`).
+### Test execution (Phase 8)
+
+```
+ Execution › New run / schedule tick / CI token ─► POST /executions ─► ExecutionSelector resolves the published
+   repository (files, @TC-n greps, serial + blocked tests, roles) ─► execution_runs (QUEUED)
+   ─► one execution.run job per shard (queue automation, ≤ files)
+ automation-engine executionRunHandler (per shard):
+   GET /context + /snapshot (hash-checked) ─► workspace (repo ro, qai support files, auth, out, tmp)
+   ─► executor: CONTAINER (docker, internal network + proxy sidecar) or PROCESS (Node permission model + proxy)
+   ─► roles signed in from auth profiles ─► storage states ─► preflight: launch each browser target
+   ─► `playwright test --list` ─► select ─► deterministic LPT split by file ─► POST /inventory
+   ─► waves of files (custom reporter: test/step/retry events) ─► serial phase for mutations (shard 0)
+   ─► POST /results (final outcome + attempts) + /artifacts (screenshots, videos, traces, blob report) ─► /finish
+ backend: shards terminal ─► run COMPLETED / PARTIALLY_COMPLETED / FAILED / CANCELLED, counts, modules' last status,
+   READY_FOR_AUTOMATION ─► AUTOMATED ─► execution.report job: merge-reports ─► HTML + JSON + JUnit
+ ExecutionMaintenance: reconcile every 10 s (re-queued jobs ─► shard QUEUED; ended jobs without finish ─► shard
+   FAILED/CANCELLED; finalize; report job lost ─► FAILED; overdue runs cancelled); artifact retention hourly.
+ ScheduleTicker (30 s): due schedules (FOR UPDATE SKIP LOCKED) ─► one run per occurrence (idempotency key).
+```
+
+Backend `execution`: `ExecutionService` (start, limits and capacity, cancel, re-run), `ExecutionSelector`,
+`ExecutionStore`, `ExecutionRuntimeService` (worker protocol, finalization, recovery, retention),
+`ExecutionReadService` (views, summaries, trends, artifacts, report zip), `ExecutionLimitsService`, `CiTokenService`,
+`web/*` controllers, `internal/ExecutionMaintenance`; `scheduling.ScheduleService` + `internal/ScheduleTicker`.
+automation-engine `src/execution/`: `run.ts` (handler), `plan.ts` (selection, keys, balance, waves, outcomes),
+`config.ts` (generated `qai.run.config.ts` wrapping the repository's config), `reporter.ts` (NDJSON live reporter),
+`executor.ts` (process / Docker), `proxy.ts` (egress proxy), `workspace.ts`, `client.ts`, `report.ts` (merge job).
+Frontend `pages/dashboard/ExecutionPages.tsx`, `SchedulesPage.tsx`, `pages/project/CiTokensTab.tsx`,
+`pages/ExecutionLimitsPage.tsx`, `lib/executions.ts`.
+
 ### Script generation and repository (Phase 7)
 
 ```

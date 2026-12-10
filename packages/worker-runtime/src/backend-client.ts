@@ -137,7 +137,11 @@ export class BackendClient {
     correlationId: string,
   ): Promise<boolean> {
     const body = { workerId, events };
-    this.validator.assert("worker-protocol.schema.json", body, "WorkerEventsRequest");
+    this.validator.assert(
+      "worker-protocol.schema.json",
+      body,
+      "WorkerEventsRequest",
+    );
     const res = await this.request(
       "POST",
       `/internal/v1/jobs/${encodeURIComponent(jobId)}/events`,
@@ -238,6 +242,60 @@ export class BackendClient {
       undefined,
       workerId,
     );
+  }
+
+  /**
+   * A job-scoped internal call with a raw body (artifact upload) or a raw response (blob download), as the worker
+   * holding the lease. Retried like {@link workerRequest}; the response is returned as bytes.
+   */
+  async workerRaw(
+    method: "GET" | "POST",
+    path: string,
+    workerId: string,
+    correlationId: string,
+    body?: { bytes: Uint8Array; contentType: string },
+    timeoutMs?: number,
+  ): Promise<{ status: number; bytes: Buffer }> {
+    if (!path.startsWith("/internal/v1/")) {
+      throw new Error("workerRaw only reaches internal endpoints");
+    }
+    let attempt = 0;
+    for (;;) {
+      try {
+        const headers: Record<string, string> = {
+          [HEADERS.correlationId]: correlationId,
+          [HEADERS.internalToken]: this.opts.internalToken,
+          [HEADERS.workerId]: workerId,
+        };
+        if (body) headers["Content-Type"] = body.contentType;
+        const res = await this.fetchImpl(`${this.opts.baseUrl}${path}`, {
+          method,
+          headers,
+          body: body ? body.bytes : undefined,
+          signal: AbortSignal.timeout(timeoutMs ?? this.opts.timeoutMs),
+        });
+        const bytes = Buffer.from(await res.arrayBuffer());
+        if (res.ok) return { status: res.status, bytes };
+        const parsed = safeJson(bytes.toString("utf8"));
+        const code =
+          isRecord(parsed) && typeof parsed["code"] === "string"
+            ? parsed["code"]
+            : undefined;
+        const error = new BackendError(
+          res.status,
+          code,
+          `${method} ${path} -> ${res.status}${code ? ` ${code}` : ""}`,
+        );
+        if (res.status !== 429 && res.status < 500) throw error;
+        throw new TransientError(error);
+      } catch (err) {
+        const transient = err instanceof TransientError || isNetworkError(err);
+        if (!transient || attempt >= this.maxRetries)
+          throw err instanceof TransientError ? err.cause : err;
+        attempt += 1;
+        await sleep(backoffDelay(attempt - 1, 200, 5_000));
+      }
+    }
   }
 
   private async request(

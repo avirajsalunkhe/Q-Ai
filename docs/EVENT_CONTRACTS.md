@@ -124,6 +124,31 @@ Audit actions (`audit_logs`): `testcase.create` / `update` / `status` / `import`
 Audit actions: `script.generation_requested`, `script.edited`, `repository.rollback`, `script.quarantine_dismissed`. Events never
 carry file contents, prompts or credentials.
 
+### Phase 8 execution events (job types `execution.run` and `execution.report`, queue `automation`)
+
+| eventType | Stage | Meaning |
+|---|---|---|
+| `execution.requested` | EXECUTION | A run was queued (trigger MANUAL / SCHEDULE / API / CI; a re-run is mode RERUN_FAILED; selection, files, shards) |
+| `execution.tests_blocked` (WARN) | EXECUTION | Selected tests that will not run (mutation not approved, role without auth profile) |
+| `execution.shard_started` · `execution.initialized` | EXECUTION | A worker took a shard and prepared its workspace (snapshot verified) |
+| `execution.browser_ready` / `execution.browser_unavailable` | EXECUTION | Each browser target was launched (version) or is missing (never substituted) |
+| `execution.role_ready` / `execution.role_failed` | EXECUTION | A role's session was produced from its auth profile, or could not be |
+| `execution.inventory` | EXECUTION | Tests listed by Playwright for this shard |
+| `execution.serial_phase` | EXECUTION | Approved mutation and dependent tests start one at a time |
+| `execution.test_started` / `execution.step` / `execution.test_retry` / `execution.test_finished` | EXECUTION | Live progress from the custom reporter (steps capped per shard); retries are separate from the final outcome |
+| `execution.egress_blocked` / `execution.origin_blocked` (WARN) | EXECUTION | The egress proxy refused a request; an environment origin failed the network policy |
+| `execution.artifact_failed` (WARN) | EXECUTION | An artifact could not be uploaded (the result is kept) |
+| `execution.stopped` · `execution.timeout` | EXECUTION | Stop-after-failures limit reached; run deadline reached |
+| `execution.cancel_requested` / `execution.cancelling` | EXECUTION | Cancel requested; the shard stops after the grace period |
+| `execution.shard_recovered` / `execution.shard_failed` / `execution.shard_finished` | EXECUTION | Worker crash recovery (shard re-queued), shard failure, shard end |
+| `execution.finished` | EXECUTION | Run final state and counts (final outcomes, retries) |
+| `execution.report_built` / `execution.report_ready` / `execution.report_failed` | REPORTING | Merged HTML/JSON/JUnit report |
+| `testcase.status_changed` | TEST_DESIGN | A READY_FOR_AUTOMATION case became AUTOMATED after its script passed (D58) |
+
+Audit actions: `execution.start`, `execution.cancel`, `execution.limits_update`, `ci_token.create`, `ci_token.revoke`,
+`schedule.create`, `schedule.update`, `schedule.delete`. Events never carry credentials, storage states or file
+contents; error texts are sanitized.
+
 ## Project events (Phase 3, `platform-event.schema.json`)
 
 The observable activity log of a project, separate from the internal `qai:events` stream. Stored in MySQL

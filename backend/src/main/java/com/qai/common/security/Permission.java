@@ -36,6 +36,11 @@ public enum Permission {
         Scope.GLOBAL,
         "Manage AI providers, models, prices and data-sharing approvals"
     ),
+    EXECUTION_LIMITS_MANAGE(
+        "execution.limits.manage",
+        Scope.GLOBAL,
+        "Set the platform's test execution resource limits"
+    ),
 
     // Project
     PROJECT_READ("project.read", Scope.PROJECT, "View the project"),

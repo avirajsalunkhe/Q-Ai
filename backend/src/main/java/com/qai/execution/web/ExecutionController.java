@@ -30,7 +30,7 @@ public class ExecutionController {
     public PageResponse<ExecutionRunSummary> runs(
         @PathVariable UUID projectId,
         @RequestParam(required = false) @Pattern(
-            regexp = "QUEUED|RUNNING|PAUSED|CANCELLING|CANCELLED|SUCCEEDED|PARTIALLY_SUCCEEDED|FAILED"
+            regexp = "QUEUED|PREPARING|RUNNING|CANCELLING|CANCELLED|COMPLETED|PARTIALLY_COMPLETED|FAILED"
         ) String state,
         @RequestParam(required = false) Integer page,
         @RequestParam(required = false) Integer size
@@ -43,7 +43,7 @@ public class ExecutionController {
         @PathVariable UUID projectId,
         @PathVariable UUID runId,
         @RequestParam(required = false) @Pattern(
-            regexp = "PASSED|FAILED|SKIPPED|FLAKY|ERROR|TIMED_OUT"
+            regexp = "PASSED|FAILED|SKIPPED|FLAKY|ERROR|TIMED_OUT|INTERRUPTED"
         ) String status,
         @RequestParam(required = false) Integer page,
         @RequestParam(required = false) Integer size

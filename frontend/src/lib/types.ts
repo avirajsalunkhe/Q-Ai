@@ -629,35 +629,6 @@ export interface ManifestSummary {
   createdAt: string;
 }
 
-export interface ExecutionRunSummary {
-  id: string;
-  environmentId: string;
-  scheduleId?: string;
-  state: JobState;
-  trigger: string;
-  total: number;
-  passed: number;
-  failed: number;
-  skipped: number;
-  flaky: number;
-  createdAt: string;
-  startedAt?: string;
-  finishedAt?: string;
-}
-
-export interface ExecutionResultSummary {
-  id: string;
-  testScriptId: string;
-  testCaseId?: string;
-  status: string;
-  browser?: Browser;
-  attempt: number;
-  durationMs?: number;
-  error?: Record<string, unknown>;
-  startedAt: string;
-  finishedAt?: string;
-}
-
 export interface ScheduleSummary {
   id: string;
   environmentId: string;

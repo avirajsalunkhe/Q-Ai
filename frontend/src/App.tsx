@@ -21,6 +21,7 @@ import { AdministrationPage, IntegrationsPage, SettingsPage } from "@/pages/dash
 import { OverviewPage } from "@/pages/dashboard/OverviewPage";
 import { RepositoryPage } from "@/pages/dashboard/RepositoryPage";
 import { SchedulesPage } from "@/pages/dashboard/SchedulesPage";
+import { ExecutionLimitsPage } from "@/pages/ExecutionLimitsPage";
 import { StudioPage } from "@/pages/dashboard/StudioPage";
 import { TestCasesPage } from "@/pages/dashboard/TestCasesPage";
 import { GenerationPage } from "@/pages/dashboard/GenerationPage";
@@ -137,6 +138,14 @@ export function App() {
               element={
                 <RequireGlobal permission="ai.provider.manage">
                   <AiProvidersPage />
+                </RequireGlobal>
+              }
+            />
+            <Route
+              path="/admin/execution"
+              element={
+                <RequireGlobal permission="execution.limits.manage">
+                  <ExecutionLimitsPage />
                 </RequireGlobal>
               }
             />
