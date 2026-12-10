@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.q-ai.internal/v1/platform-event.schema.json",
+  "title": "PlatformEvent",
+  "description": "Central project-scoped event envelope (Live Logs, recent activity). Persisted in event_log and streamed over SSE (GET /api/v1/projects/{projectId}/events/stream, SSE id = sequenceNumber). sequenceNumber is gap-free and strictly increasing per project: clients order and de-duplicate by it and resume with Last-Event-ID. metadata is sanitized server-side: secrets, cookies, authorization headers, request bodies and model reasoning are never present.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "eventId",
+    "eventType",
+    "timestamp",
+    "projectId",
+    "stage",
+    "severity",
+    "message",
+    "sequenceNumber"
+  ],
+  "properties": {
+    "eventId": { "$ref": "common.schema.json#/$defs/Uuid" },
+    "eventType": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9_-]*)+$",
+      "maxLength": 100
+    },
+    "timestamp": { "$ref": "common.schema.json#/$defs/Timestamp" },
+    "projectId": { "$ref": "common.schema.json#/$defs/Uuid" },
+    "jobId": { "$ref": "common.schema.json#/$defs/Uuid" },
+    "runId": { "$ref": "common.schema.json#/$defs/Uuid" },
+    "correlationId": { "type": "string", "maxLength": 128 },
+    "agentId": { "type": "string", "maxLength": 100 },
+    "moduleName": { "type": "string", "maxLength": 200 },
+    "stage": { "$ref": "common.schema.json#/$defs/EventStage" },
+    "severity": { "$ref": "common.schema.json#/$defs/EventSeverity" },
+    "message": { "type": "string", "minLength": 1, "maxLength": 2000 },
+    "metadata": {
+      "type": "object",
+      "description": "Sanitized, size-bounded structured details (observable actions, concise decision summaries)."
+    },
+    "progressPercent": { "type": "integer", "minimum": 0, "maximum": 100 },
+    "sequenceNumber": { "type": "integer", "minimum": 1 }
+  },
+  "$defs": {
+    "EventPage": {
+      "title": "EventPage",
+      "description": "History page (GET /api/v1/projects/{projectId}/events). Items are ordered by sequenceNumber ascending.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["items", "latestSequence", "hasMore"],
+      "properties": {
+        "items": { "type": "array", "items": { "$ref": "#" } },
+        "latestSequence": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Highest sequence number in the project when the page was read (0 = no events)."
+        },
+        "hasMore": {
+          "type": "boolean",
+          "description": "More events exist beyond this page in the requested direction."
+        }
+      }
+    }
+  }
+}

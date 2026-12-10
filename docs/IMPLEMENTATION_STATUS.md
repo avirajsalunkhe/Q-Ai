@@ -1,7 +1,23 @@
 # Implementation status
 
-Last updated: 2026-12-10 (end of Phase 2).
+Last updated: 2026-12-10 (end of Phase 3).
 
+## Done in Phase 3: frontend dashboard and observability
+
+| Area | Status | Evidence |
+|---|---|---|
+| Central event envelope (`platform-event.schema.json`): eventId, eventType, timestamp, projectId, jobId, runId, correlationId, agentId, moduleName, stage, severity, message, sanitized metadata, progress, gap-free per-project `sequenceNumber`; persisted in MySQL (`event_log`, V10) | ✅ | `ObservabilityIT` (8×20 concurrent appends, gap-free) |
+| Secret redaction before storage (`EventSanitizer`: sensitive keys, bearer/basic/JWT/`sk-`/AWS/GitHub/Slack values, URL credentials, model reasoning keys; depth/size caps) | ✅ | `EventSanitizerTest` (6), `ObservabilityIT`, smoke test (no secret in stream) |
+| Project event history (`after`/`before` paging, job/run/stage/severity/agent/text filters), NDJSON export | ✅ | `ObservabilityIT` |
+| Authenticated, project-scoped SSE (`/events/stream`): ordered delivery, `Last-Event-ID` replay without duplicates, `gap` notice beyond replay limit, heartbeats, per-user/instance caps, access re-check and `revoked` on membership loss; Redis pub/sub wakes other instances | ✅ | `ObservabilityIT`, smoke test, dev-proxy check |
+| Worker → backend events (`POST /internal/v1/jobs/{id}/events`, lease holder only); job lifecycle changes recorded as project events | ✅ | `ObservabilityIT`, worker-runtime tests |
+| Capability-aware dispatch: workers advertise `jobTypes`; jobs nobody handles stay QUEUED (`job.awaiting_worker` event) instead of failing | ✅ | `JobLifecycleIT`, `ObservabilityIT`, smoke test |
+| Project job API (`/api/v1/projects/{p}/jobs`: list/get/pause/resume/cancel, family permissions) | ✅ | `ObservabilityIT`, smoke test |
+| AI Studio: options, real preflight (11 checks), idempotent submission that records a QUEUED `exploration.run` job and `exploration_jobs` row; read-only vs approved mutation mode | ✅ | `ObservabilityIT`, smoke test |
+| Dashboard overview (per-section permissions, `restricted` list), trends, module tree, pages, test cases, scripts, manifests, execution runs/results, schedules, agent monitor (unavailable metrics listed) | ✅ | `ObservabilityIT` (empty-state zeros + contract validation) |
+| Frontend: 16-section permission-based navigation, project selector, light/dark/system theme, responsive drawer, skip link; Overview, AI Studio, Projects, Explorer (keyboard tree), Test Cases, Repository, Execution, History, Reports (CSV/print), Live Logs, AI Agents, Schedules, Analytics, Integrations, Settings, Administration | ✅ | typecheck, production build, vitest (43), dev-proxy check |
+| Shared UI: data table (sort, pagination, loading/error/empty), native `<dialog>` confirmations, toasts (live region), SVG charts with legends + table view, fetch-based SSE client (reconnect with backoff, resume, ordering/dedup buffer) | ✅ | `events.test.ts`, `dashboard.test.ts` |
+| nginx: unbuffered proxy for `/api/v1/projects/*/events/(stream|export)` | ✅ | config review (container stack not re-run this phase) |
 ## Done in Phase 2: authentication, security and access management
 
 | Area | Status | Evidence |
@@ -35,17 +51,20 @@ runtime; ai-engine and automation-engine (real Chromium); frontend shell; Docker
 
 ## Not implemented (later phases)
 
-User-facing job API and project-scoped SSE/WebSocket, AI providers and agents, discovery, test case/script
-management, generation, execution, reporting, scheduling, notifications, analytics, self-healing, S3 storage,
-e-mail delivery of activation/reset links, the MFA factor flow (TOTP/WebAuthn), KMS-backed key wrapping.
-
+Exploration, AI agents and providers (no worker handles `exploration.run` yet: Studio requests wait honestly in
+QUEUED), test design and script generation, validation/publication, execution engine, scheduler, notifications and
+the integrations listed as "not available" in the UI, self-healing, S3 storage, e-mail delivery of
+activation/reset links, the MFA factor flow (TOTP/WebAuthn), KMS-backed key wrapping.
 ## Known limitations
 
 * No e-mail channel: activation and reset links are shown once to the administrator who issues them.
 * Rate limiting fails open when Redis is down (by design, D25); account lockout still applies.
-* Workers do not yet open URLs; when they do (Phase 3+), they must call `/internal/v1/network/check` for every URL
+* Workers do not yet open URLs; when they do (exploration/execution), they must call `/internal/v1/network/check` for every URL
   and redirect and pin the validated address (DNS rebinding).
 * Cancellation/pause latency is up to one heartbeat interval (≈ 20 s with the default 60 s lease).
 * Linux shell scripts (`*.sh`) are kept in parity but were only executed on Windows.
 * The symlink-rejection storage test is skipped on Windows without Developer Mode.
 * Spring Boot 3.5 is out of OSS support; plan the Boot 4 upgrade (D9).
+* Agent monitor: workers do not report CPU/memory and agent tasks do not report their current step; the UI labels
+  these as unavailable instead of estimating them.
+* The UI was verified by build, unit tests and the dev proxy; no automated browser (E2E) test exists yet.

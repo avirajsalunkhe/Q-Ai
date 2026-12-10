@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { BrowserRouter, Link, Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Link, Route, Routes } from "react-router-dom";
 import { AuthProvider, RequireAuth, useAuth } from "@/auth/AuthContext";
 import { AppLayout } from "@/components/AppLayout";
 import { AccountPage } from "@/pages/AccountPage";
@@ -11,6 +11,20 @@ import { ProjectsPage } from "@/pages/ProjectsPage";
 import { RolesPage } from "@/pages/RolesPage";
 import { SystemStatusPage } from "@/pages/SystemStatusPage";
 import { UsersPage } from "@/pages/UsersPage";
+import { AgentsPage } from "@/pages/dashboard/AgentsPage";
+import { AnalyticsPage, ReportsPage } from "@/pages/dashboard/AnalyticsPages";
+import { ExecutionPage, HistoryPage } from "@/pages/dashboard/ExecutionPages";
+import { ExplorerPage } from "@/pages/dashboard/ExplorerPage";
+import { LiveLogsPage } from "@/pages/dashboard/LiveLogsPage";
+import { AdministrationPage, IntegrationsPage, SettingsPage } from "@/pages/dashboard/MiscPages";
+import { OverviewPage } from "@/pages/dashboard/OverviewPage";
+import { RepositoryPage } from "@/pages/dashboard/RepositoryPage";
+import { SchedulesPage } from "@/pages/dashboard/SchedulesPage";
+import { StudioPage } from "@/pages/dashboard/StudioPage";
+import { TestCasesPage } from "@/pages/dashboard/TestCasesPage";
+import { ConfirmProvider } from "@/components/ui/dialog";
+import { ToastProvider } from "@/components/ui/toast";
+import { ProjectProvider } from "@/project/ProjectContext";
 
 function NotFoundPage() {
   return (
@@ -44,6 +58,8 @@ export function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
+        <ToastProvider>
+          <ConfirmProvider>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route
@@ -57,11 +73,27 @@ export function App() {
           <Route
             element={
               <RequireAuth>
-                <AppLayout />
+                <ProjectProvider>
+                  <AppLayout />
+                </ProjectProvider>
               </RequireAuth>
             }
           >
-            <Route path="/" element={<Navigate to="/projects" replace />} />
+            <Route path="/" element={<OverviewPage />} />
+            <Route path="/studio" element={<StudioPage />} />
+            <Route path="/explorer" element={<ExplorerPage />} />
+            <Route path="/test-cases" element={<TestCasesPage />} />
+            <Route path="/repository" element={<RepositoryPage />} />
+            <Route path="/execution" element={<ExecutionPage />} />
+            <Route path="/history" element={<HistoryPage />} />
+            <Route path="/reports" element={<ReportsPage />} />
+            <Route path="/logs" element={<LiveLogsPage />} />
+            <Route path="/agents" element={<AgentsPage />} />
+            <Route path="/schedules" element={<SchedulesPage />} />
+            <Route path="/analytics" element={<AnalyticsPage />} />
+            <Route path="/integrations" element={<IntegrationsPage />} />
+            <Route path="/settings" element={<SettingsPage />} />
+            <Route path="/admin" element={<AdministrationPage />} />
             <Route path="/projects" element={<ProjectsPage />} />
             <Route
               path="/projects/:projectId"
@@ -96,6 +128,8 @@ export function App() {
           </Route>
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
+          </ConfirmProvider>
+        </ToastProvider>
       </AuthProvider>
     </BrowserRouter>
   );

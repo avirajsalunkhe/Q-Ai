@@ -261,6 +261,27 @@ public class GlobalExceptionHandler {
         );
     }
 
+    /**
+     * The client went away while a streaming response (SSE, download) was being written: nothing can be sent back,
+     * and it is not a server error.
+     */
+    @ExceptionHandler(org.springframework.web.context.request.async.AsyncRequestNotUsableException.class)
+    void handleClientGone(
+        org.springframework.web.context.request.async.AsyncRequestNotUsableException ex,
+        HttpServletRequest request
+    ) {
+        log.debug("Client disconnected from {} {}: {}", request.getMethod(), request.getRequestURI(), ex.getMessage());
+    }
+
+    @ExceptionHandler(java.io.IOException.class)
+    ResponseEntity<ApiError> handleIo(java.io.IOException ex, HttpServletRequest request) {
+        if (request.getRequestURI().endsWith("/stream") || request.getRequestURI().endsWith("/export")) {
+            log.debug("Client disconnected from {} {}: {}", request.getMethod(), request.getRequestURI(), ex.getMessage());
+            return null;
+        }
+        return handleUnexpected(ex, request);
+    }
+
     @ExceptionHandler(Exception.class)
     ResponseEntity<ApiError> handleUnexpected(
         Exception ex,

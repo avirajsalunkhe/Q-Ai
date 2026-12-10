@@ -11,11 +11,11 @@ public interface WorkerRepository extends JpaRepository<WorkerEntity, String> {
     /** Atomic upsert of a worker heartbeat (no read-modify-write race between concurrent heartbeats). */
     @Modifying
     @Query(
-        value = "INSERT INTO workers (id, service, queues, concurrency, active_jobs, app_version, hostname, status, " +
+        value = "INSERT INTO workers (id, service, queues, job_types, concurrency, active_jobs, app_version, hostname, status, " +
             "first_seen_at, last_heartbeat_at) " +
-            "VALUES (:id, :service, CAST(:queues AS JSON), :concurrency, :activeJobs, :version, :hostname, " +
+            "VALUES (:id, :service, CAST(:queues AS JSON), CAST(:jobTypes AS JSON), :concurrency, :activeJobs, :version, :hostname, " +
             "'ACTIVE', :now, :now) " +
-            "ON DUPLICATE KEY UPDATE service = VALUES(service), queues = VALUES(queues), " +
+            "ON DUPLICATE KEY UPDATE service = VALUES(service), queues = VALUES(queues), job_types = VALUES(job_types), " +
             "concurrency = VALUES(concurrency), active_jobs = VALUES(active_jobs), " +
             "app_version = VALUES(app_version), hostname = VALUES(hostname), status = 'ACTIVE', " +
             "last_heartbeat_at = VALUES(last_heartbeat_at)",
@@ -25,6 +25,7 @@ public interface WorkerRepository extends JpaRepository<WorkerEntity, String> {
         @Param("id") String id,
         @Param("service") String service,
         @Param("queues") String queuesJson,
+        @Param("jobTypes") String jobTypesJson,
         @Param("concurrency") int concurrency,
         @Param("activeJobs") int activeJobs,
         @Param("version") String version,
@@ -39,4 +40,6 @@ public interface WorkerRepository extends JpaRepository<WorkerEntity, String> {
     int markStale(@Param("cutoff") Instant cutoff);
 
     List<WorkerEntity> findByStatusOrderByLastHeartbeatAtDesc(String status);
+
+    List<WorkerEntity> findTop100ByLastHeartbeatAtAfterOrderByLastHeartbeatAtDesc(Instant after);
 }

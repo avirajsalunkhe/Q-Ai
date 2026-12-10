@@ -82,6 +82,19 @@ project.
 
 **network_allowlist**: administrator-approved private CIDRs and host patterns (global).
 
+## Key tables (Phase 3, V10, additive)
+
+**project_event_sequences** (project_id PK, last_sequence): per-project counter, upserted with
+`LAST_INSERT_ID` in the writing transaction.
+
+**event_log**: id, event_id (unique), project_id, sequence_number (UNIQUE with project_id), event_type, stage,
+severity, job_id, run_id, correlation_id, agent_id, module_name, message, metadata JSON (sanitized),
+progress_percent, created_at. Indexes on (project_id, job_id, sequence_number), (project_id, run_id, …),
+(project_id, created_at); CHECKs on severity, stage and progress (0–100).
+
+Added columns: `workers.job_types` (JSON), `test_cases.category` (+ CHECK, index), `execution_results.browser`
+(+ CHECK, index), `application_modules.status`, `change_status`, `last_explored_at`, `last_generated_at`,
+`last_executed_at`, `last_execution_status`. All nullable or defaulted, so Phase 2 code keeps working.
 ## Test database
 
 `qai_it` (created by `infrastructure/mysql/init/01-test-database.sh`) is rebuilt by the integration tests with

@@ -1,5 +1,6 @@
 package com.qai.orchestration.internal;
 
+import com.qai.orchestration.WorkerRegistry;
 import com.qai.common.ids.Ids;
 import com.qai.events.OutboxService;
 import com.qai.events.StreamNames;
@@ -18,14 +19,26 @@ import org.springframework.transaction.annotation.Transactional;
 public class JobDispatcher {
 
     private final OutboxService outbox;
+    private final WorkerRegistry workers;
 
-    public JobDispatcher(OutboxService outbox) {
+    public JobDispatcher(OutboxService outbox, WorkerRegistry workers) {
         this.outbox = outbox;
+        this.workers = workers;
     }
 
-    /** Enqueues a JobEnvelope (contract: job-envelope.schema.json) for the job's queue stream. */
+    /**
+     * Enqueues a JobEnvelope (contract: job-envelope.schema.json) for the job's queue stream, unless the active
+     * workers on the queue all advertise job types and none supports this one: the job then stays QUEUED (marked
+     * as dispatched, so the re-dispatch sweep checks again after {@code qai.jobs.redispatch-after}).
+     *
+     * @return true if a dispatch message was enqueued, false if the job is waiting for a capable worker
+     */
     @Transactional(propagation = Propagation.MANDATORY)
-    public void dispatch(JobEntity job, Instant now) {
+    public boolean dispatch(JobEntity job, Instant now) {
+        if (workers.shouldHold(job.getQueue(), job.getType())) {
+            job.markDispatched(now);
+            return false;
+        }
         UUID messageId = Ids.newId();
         outbox.enqueue(
             messageId,
@@ -36,6 +49,7 @@ public class JobDispatcher {
             envelope(job, messageId, now)
         );
         job.markDispatched(now);
+        return true;
     }
 
     @Transactional(propagation = Propagation.MANDATORY)

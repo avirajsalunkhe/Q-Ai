@@ -73,7 +73,31 @@ public final class WorkerProtocol {
         @Min(1) @Max(64) int concurrency,
         @Min(0) int activeJobs,
         @NotBlank @Size(max = 64) String version,
-        @Size(max = 255) String hostname
+        @Size(max = 255) String hostname,
+        @Size(max = 100)
+        List<@NotBlank @Pattern(regexp = JOB_TYPE_PATTERN) String> jobTypes
+    ) {}
+
+    /** One observable step reported by the lease holder (contract: worker-protocol WorkerEvent). */
+    public record WorkerEvent(
+        @NotBlank
+        @Size(max = 100)
+        @Pattern(regexp = "^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9_-]*)+$")
+        String eventType,
+        @jakarta.validation.constraints.NotNull com.qai.events.EventStage stage,
+        @jakarta.validation.constraints.NotNull com.qai.events.EventSeverity severity,
+        @NotBlank @Size(max = 2000) String message,
+        @Size(max = 100) String agentId,
+        @Size(max = 200) String moduleName,
+        java.util.UUID runId,
+        java.util.Map<String, Object> metadata,
+        @Min(0) @Max(100) Integer progressPercent
+    ) {}
+
+    /** POST /internal/v1/jobs/{jobId}/events (contract: worker-protocol WorkerEventsRequest). */
+    public record WorkerEventsRequest(
+        @NotBlank @Pattern(regexp = WORKER_ID_PATTERN) String workerId,
+        @NotEmpty @Size(max = 50) List<@jakarta.validation.Valid @jakarta.validation.constraints.NotNull WorkerEvent> events
     ) {}
 
     /** Result of a submission: {@code created} is false when an idempotency key matched an existing job. */

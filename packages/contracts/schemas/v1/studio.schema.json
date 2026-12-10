@@ -1,0 +1,301 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.q-ai.internal/v1/studio.schema.json",
+  "title": "Studio",
+  "description": "AI Studio: request an exploration/generation run for a project. POST /api/v1/projects/{projectId}/studio/preflight runs the checks only; POST .../studio/requests runs them again and, if none FAIL, records a QUEUED exploration.run job (+ exploration_jobs row). The job waits in the queue until a worker that supports exploration.run is registered. Secrets are never part of a request: credentials and auth profiles are referenced by id.",
+  "type": "object",
+  "$defs": {
+    "StudioRequest": {
+      "title": "StudioRequest",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "environmentId",
+        "url",
+        "categories",
+        "explorationDepth",
+        "provider",
+        "model",
+        "maxTokens",
+        "browsers",
+        "mode"
+      ],
+      "properties": {
+        "environmentId": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "url": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https?://",
+          "maxLength": 2048
+        },
+        "moduleName": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "prompt": {
+          "type": "string",
+          "maxLength": 8000,
+          "description": "Optional natural-language instructions. Absent = URL-only automatic generation."
+        },
+        "authProfileId": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "categories": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "common.schema.json#/$defs/TestCategory"
+          }
+        },
+        "explorationDepth": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        },
+        "provider": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$"
+        },
+        "model": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$"
+        },
+        "maxTokens": {
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 50000000
+        },
+        "browsers": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "common.schema.json#/$defs/Browser"
+          }
+        },
+        "viewport": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "width",
+            "height"
+          ],
+          "properties": {
+            "width": {
+              "type": "integer",
+              "minimum": 320,
+              "maximum": 3840
+            },
+            "height": {
+              "type": "integer",
+              "minimum": 320,
+              "maximum": 2160
+            }
+          }
+        },
+        "headless": {
+          "type": "boolean"
+        },
+        "maxRunMinutes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1440
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "READ_ONLY",
+            "MUTATION"
+          ],
+          "description": "MUTATION requires an environment that allows mutation and a project policy that allows mutation testing (production needs explicit approval)."
+        }
+      }
+    },
+    "PreflightCheck": {
+      "title": "PreflightCheck",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "status",
+        "message"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "PASS",
+            "WARN",
+            "FAIL"
+          ]
+        },
+        "message": {
+          "type": "string",
+          "maxLength": 500
+        }
+      }
+    },
+    "PreflightResult": {
+      "title": "PreflightResult",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ok",
+        "checks"
+      ],
+      "properties": {
+        "ok": {
+          "type": "boolean",
+          "description": "True when no check FAILs."
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PreflightCheck"
+          }
+        }
+      }
+    },
+    "StudioSubmission": {
+      "title": "StudioSubmission",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "job",
+        "preflight"
+      ],
+      "properties": {
+        "job": {
+          "$ref": "listing.schema.json#/$defs/ProjectJob"
+        },
+        "preflight": {
+          "$ref": "#/$defs/PreflightResult"
+        }
+      }
+    },
+    "StudioOptions": {
+      "title": "StudioOptions",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "providers",
+        "executionPolicy",
+        "aiTokensUsedThisMonth",
+        "explorationWorkerAvailable",
+        "environments",
+        "authProfiles"
+      ],
+      "properties": {
+        "providers": {
+          "type": "array",
+          "description": "AI providers with an ACTIVE API key credential in the project (names only, never secrets).",
+          "items": {
+            "type": "string"
+          }
+        },
+        "executionPolicy": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "maxRunMinutes",
+            "allowMutationTesting"
+          ],
+          "properties": {
+            "maxRunMinutes": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "allowMutationTesting": {
+              "type": "boolean"
+            }
+          }
+        },
+        "aiTokensUsedThisMonth": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "aiMonthlyTokenLimit": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "explorationWorkerAvailable": {
+          "type": "boolean"
+        },
+        "environments": {
+          "type": "array",
+          "description": "Environments of the project (no variables or secrets).",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "name",
+              "kind",
+              "baseUrl",
+              "mutationAllowed",
+              "isDefault"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "common.schema.json#/$defs/Uuid"
+              },
+              "name": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "baseUrl": {
+                "type": "string"
+              },
+              "mutationAllowed": {
+                "type": "boolean",
+                "description": "Environment and project policy both allow mutation testing."
+              },
+              "isDefault": {
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        "authProfiles": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "name",
+              "kind",
+              "requiresInteraction"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "common.schema.json#/$defs/Uuid"
+              },
+              "environmentId": {
+                "$ref": "common.schema.json#/$defs/Uuid"
+              },
+              "name": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "requiresInteraction": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

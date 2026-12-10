@@ -362,6 +362,169 @@ if (ADMIN_EMAIL && ADMIN_PASSWORD) {
     },
   );
 
+  // --- Phase 3: studio request, project event stream (SSE), job controls, dashboard ----------------------
+  await step(
+    "studio request is queued honestly and streamed live; cancel emits CANCELLED",
+    async () => {
+      const env = await http(
+        "POST",
+        `/api/v1/projects/${projectId}/environments`,
+        {
+          body: {
+            key: "qa",
+            name: "QA",
+            kind: "QA",
+            baseUrl: "https://93.184.215.14/",
+          },
+          headers: bearer(),
+        },
+      );
+      assert(env.status === 201, `create QA env HTTP ${env.status}`);
+      const key = await http(
+        "POST",
+        `/api/v1/projects/${projectId}/credentials`,
+        {
+          body: {
+            name: "smoke-ai",
+            kind: "API_KEY",
+            provider: "smoke-provider",
+            secret: `sk-smoke-${randomUUID()}`,
+          },
+          headers: bearer(),
+        },
+      );
+      assert(key.status === 201, `create provider key HTTP ${key.status}`);
+
+      const request = {
+        environmentId: env.json.id,
+        url: "https://93.184.215.14/",
+        categories: ["SMOKE"],
+        explorationDepth: 1,
+        provider: "smoke-provider",
+        model: "smoke-model",
+        maxTokens: 1000,
+        browsers: ["CHROMIUM"],
+        mode: "READ_ONLY",
+      };
+      const pre = await http(
+        "POST",
+        `/api/v1/projects/${projectId}/studio/preflight`,
+        { body: request, headers: bearer() },
+      );
+      assert(pre.status === 200, `preflight HTTP ${pre.status}`);
+      validator.assert("studio.schema.json", pre.json, "PreflightResult");
+      assert(
+        pre.json.ok,
+        `preflight blocked: ${JSON.stringify(pre.json.checks)}`,
+      );
+
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 20_000);
+      try {
+        const stream = await fetch(
+          `${BASE}/api/v1/projects/${projectId}/events/stream`,
+          {
+            headers: {
+              Accept: "text/event-stream",
+              "Last-Event-ID": "0",
+              ...bearer(),
+            },
+            signal: controller.signal,
+          },
+        );
+        assert(stream.status === 200, `stream HTTP ${stream.status}`);
+        const reader = stream.body
+          .pipeThrough(new TextDecoderStream())
+          .getReader();
+
+        const sub = await http(
+          "POST",
+          `/api/v1/projects/${projectId}/studio/requests`,
+          {
+            body: request,
+            headers: { ...bearer(), "Idempotency-Key": randomUUID() },
+          },
+        );
+        assert(
+          sub.status === 201,
+          `submit HTTP ${sub.status}: ${JSON.stringify(sub.json)}`,
+        );
+        validator.assert("studio.schema.json", sub.json, "StudioSubmission");
+        const jobId = sub.json.job.job.id;
+        assert(
+          sub.json.job.job.state === "QUEUED",
+          `studio job state ${sub.json.job.job.state}`,
+        );
+        const cancel = await http(
+          "POST",
+          `/api/v1/projects/${projectId}/jobs/${jobId}/cancel`,
+          { headers: bearer() },
+        );
+        assert(
+          cancel.status === 200 && cancel.json.job.state === "CANCELLED",
+          `cancel HTTP ${cancel.status} ${JSON.stringify(cancel.json)}`,
+        );
+
+        let buffer = "";
+        let last = 0;
+        const seen = [];
+        while (
+          !seen.some(
+            (e) => e.jobId === jobId && e.message.endsWith("-> CANCELLED"),
+          )
+        ) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += value;
+          let end;
+          while ((end = buffer.indexOf("\n\n")) >= 0) {
+            const block = buffer.slice(0, end);
+            buffer = buffer.slice(end + 2);
+            if (!/^event: ?platform-event$/m.test(block)) continue;
+            const data = block
+              .split("\n")
+              .filter((l) => l.startsWith("data:"))
+              .map((l) => l.slice(5).trimStart())
+              .join("\n");
+            const e = validator.assert(
+              "platform-event.schema.json",
+              JSON.parse(data),
+            );
+            assert(
+              e.sequenceNumber > last,
+              `out of order: ${e.sequenceNumber} after ${last}`,
+            );
+            last = e.sequenceNumber;
+            seen.push(e);
+          }
+        }
+        const types = seen
+          .filter((e) => e.jobId === jobId)
+          .map((e) => e.eventType);
+        assert(
+          types.includes("job.awaiting_worker") &&
+            types.includes("studio.request_submitted"),
+          `missing events for the studio job: ${types.join(", ")}`,
+        );
+        assert(
+          !JSON.stringify(seen).includes("sk-smoke-"),
+          "secret value leaked into the event stream",
+        );
+      } finally {
+        clearTimeout(timer);
+        controller.abort();
+      }
+
+      const overview = await http(
+        "GET",
+        `/api/v1/dashboard/overview?projectId=${projectId}`,
+        { headers: bearer() },
+      );
+      assert(overview.status === 200, `overview HTTP ${overview.status}`);
+      validator.assert("dashboard.schema.json", overview.json);
+    },
+  );
+
   await step(
     "archive smoke project, then logout revokes the access token",
     async () => {

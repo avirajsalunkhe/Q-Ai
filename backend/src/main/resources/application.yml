@@ -149,3 +149,13 @@ qai:
   sse:
     max-subscribers: 200
     heartbeat-interval: 15s
+  events:
+    stream:
+      max-streams: ${QAI_EVENT_STREAM_MAX:500}
+      max-streams-per-user: 10
+      poll-interval: 2s
+      heartbeat-interval: 15s
+      access-recheck-interval: 30s
+      stream-timeout: 30m
+      max-replay: 5000
+      batch-size: 200

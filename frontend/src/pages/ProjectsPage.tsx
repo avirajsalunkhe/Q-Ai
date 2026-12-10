@@ -16,9 +16,11 @@ import {
 import { api } from "@/lib/session";
 import type { Page, Project } from "@/lib/types";
 import { useAction, useLoad } from "@/lib/useLoad";
+import { useProject } from "@/project/ProjectContext";
 
 export function ProjectsPage() {
   const { hasGlobal } = useAuth();
+  const projectContext = useProject();
   const [includeArchived, setIncludeArchived] = useState(false);
   const projects = useLoad(
     () =>
@@ -40,6 +42,7 @@ export function ProjectsPage() {
       setKey("");
       setName("");
       projects.reload();
+      projectContext.reload();
     }
   }
 

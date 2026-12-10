@@ -108,3 +108,25 @@ must also pin the validated address when connecting (Phase 3+ execution work).
 **D25. Rate limiting in Redis, failing open.**
 Fixed windows per IP (login) and per user+IP (API). Redis outages must not lock everyone out; account lockout in
 MySQL still bounds password guessing.
+**D26. Project events in MySQL with a per-project sequence; Redis only notifies.**
+A counter row per project (upsert + `LAST_INSERT_ID`) gives gap-free, commit-ordered sequence numbers that clients
+use for ordering, de-duplication and `Last-Event-ID` resume. Redis pub/sub (`qai:events:live`) only wakes stream
+hubs on other instances; a 2 s poll covers lost notifications.
+
+**D27. SSE over fetch instead of EventSource or WebSocket.**
+fetch can send the bearer header (no tokens in URLs or tickets), SSE resumes natively by id, and no new frontend
+dependency is needed. WebSocket is unnecessary because clients never push over the stream.
+
+**D28. Analytics reads other modules' tables directly (read model).**
+`analytics` and `agents` aggregate with read-only SQL across tables owned by other modules instead of calling a
+service per module (which would mean N+1 queries for the dashboard). They never write those tables. ArchUnit cannot see SQL-level reads, so this exception is
+recorded here and limited to the read services (`DashboardService`, `ExplorerReadService`, `AgentMonitorService`
+and the per-module `*QueryService`s).
+
+**D29. Capability-aware dispatch; never fake work.**
+Workers advertise the job types they handle. A job that no active worker handles stays QUEUED (with a
+`job.awaiting_worker` event) and is re-checked by the redispatch sweep, so Studio requests are real, durable
+requests that start once a capable worker exists. The UI shows unavailable metrics as unavailable.
+
+**D30. Discovery depends on `projects` and `ai`.**
+The Studio preflight needs project policies and AI usage/limits; both are public module APIs.

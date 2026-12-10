@@ -23,4 +23,35 @@ public interface ProjectAccess {
 
     /** Effective permissions of the current user in the project (empty if not a member). */
     Set<Permission> permissionsIn(UUID projectId);
+
+    /**
+     * Projects the current user can see: every project for SUPER_ADMIN ({@link ProjectScope#all()}), otherwise
+     * the projects the user is a member of. Use it to bound cross-project reads (dashboards).
+     */
+    ProjectScope readableProjects();
+
+    /**
+     * Non-throwing, non-auditing re-check for long-lived work that runs outside the request thread (e.g. event
+     * streams): is this user (still) allowed this permission in the project? Reads current roles and membership.
+     */
+    boolean isAllowed(UUID userId, UUID projectId, Permission permission);
+
+    /** Either every project ({@code all}) or an explicit set of project ids. */
+    record ProjectScope(boolean all, Set<UUID> projectIds) {
+        public ProjectScope {
+            projectIds = Set.copyOf(projectIds);
+        }
+
+        public static ProjectScope everything() {
+            return new ProjectScope(true, Set.of());
+        }
+
+        public static ProjectScope of(java.util.Collection<UUID> ids) {
+            return new ProjectScope(false, Set.copyOf(ids));
+        }
+
+        public boolean includes(UUID projectId) {
+            return all || projectIds.contains(projectId);
+        }
+    }
 }

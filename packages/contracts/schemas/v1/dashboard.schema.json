@@ -1,0 +1,714 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.q-ai.internal/v1/dashboard.schema.json",
+  "title": "DashboardOverview",
+  "description": "GET /api/v1/dashboard/overview[?projectId=]. Every number is computed from stored data for the projects the caller can read; nothing is estimated except estimatedCostUsd (from recorded per-request costs). Sections the caller has no permission for are null and listed in restricted.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "generatedAt",
+    "windowDays",
+    "projectIds",
+    "projects",
+    "modules",
+    "activeJobs",
+    "browsers",
+    "coverage",
+    "recentActivity",
+    "restricted"
+  ],
+  "properties": {
+    "generatedAt": {
+      "$ref": "common.schema.json#/$defs/Timestamp"
+    },
+    "windowDays": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 90
+    },
+    "projectIds": {
+      "type": "array",
+      "items": {
+        "$ref": "common.schema.json#/$defs/Uuid"
+      }
+    },
+    "projects": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "total",
+        "active",
+        "archived"
+      ],
+      "properties": {
+        "total": {
+          "$ref": "#/$defs/Count"
+        },
+        "active": {
+          "$ref": "#/$defs/Count"
+        },
+        "archived": {
+          "$ref": "#/$defs/Count"
+        }
+      }
+    },
+    "modules": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "total"
+      ],
+      "properties": {
+        "total": {
+          "$ref": "#/$defs/Count"
+        }
+      }
+    },
+    "testCases": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "total",
+        "byCategory"
+      ],
+      "properties": {
+        "total": {
+          "$ref": "#/$defs/Count"
+        },
+        "byCategory": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "category",
+              "count"
+            ],
+            "properties": {
+              "category": {
+                "type": "string",
+                "description": "A TestCategory or UNCATEGORIZED."
+              },
+              "count": {
+                "$ref": "#/$defs/Count"
+              }
+            }
+          }
+        }
+      },
+      "description": "Absent when the caller lacks the permission (see restricted)."
+    },
+    "scripts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "total",
+        "published"
+      ],
+      "properties": {
+        "total": {
+          "$ref": "#/$defs/Count"
+        },
+        "published": {
+          "$ref": "#/$defs/Count",
+          "description": "Scripts in ACTIVE status (published to the repository)."
+        }
+      },
+      "description": "Absent when the caller lacks the permission (see restricted)."
+    },
+    "activeJobs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "exploration",
+        "generation",
+        "execution"
+      ],
+      "description": "Jobs in QUEUED, RUNNING, PAUSED or CANCELLING.",
+      "properties": {
+        "exploration": {
+          "$ref": "#/$defs/Count"
+        },
+        "generation": {
+          "$ref": "#/$defs/Count"
+        },
+        "execution": {
+          "$ref": "#/$defs/Count"
+        }
+      }
+    },
+    "results": {
+      "$ref": "#/$defs/ResultCounts",
+      "description": "Absent when the caller lacks the permission (see restricted)."
+    },
+    "browsers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "browser",
+          "counts"
+        ],
+        "properties": {
+          "browser": {
+            "type": "string",
+            "description": "A Browser or UNKNOWN (result recorded without a browser)."
+          },
+          "counts": {
+            "$ref": "#/$defs/ResultCounts"
+          }
+        }
+      }
+    },
+    "coverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "modulesWithTests",
+        "modulesTotal",
+        "casesWithScripts",
+        "casesTotal",
+        "pagesMapped",
+        "pagesTotal"
+      ],
+      "properties": {
+        "modulesWithTests": {
+          "$ref": "#/$defs/Count"
+        },
+        "modulesTotal": {
+          "$ref": "#/$defs/Count"
+        },
+        "casesWithScripts": {
+          "$ref": "#/$defs/Count"
+        },
+        "casesTotal": {
+          "$ref": "#/$defs/Count"
+        },
+        "pagesMapped": {
+          "$ref": "#/$defs/Count"
+        },
+        "pagesTotal": {
+          "$ref": "#/$defs/Count"
+        }
+      }
+    },
+    "aiUsage": {
+      "$ref": "#/$defs/AiUsage",
+      "description": "Absent when the caller lacks the permission (see restricted)."
+    },
+    "recentActivity": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "$ref": "platform-event.schema.json"
+      }
+    },
+    "restricted": {
+      "type": "array",
+      "description": "Sections omitted because the caller lacks the permission in some or all projects.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "section",
+          "reason"
+        ],
+        "properties": {
+          "section": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "Count": {
+      "title": "Count",
+      "type": "integer",
+      "minimum": 0
+    },
+    "ResultCounts": {
+      "title": "ResultCounts",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "total",
+        "passed",
+        "failed",
+        "skipped",
+        "flaky",
+        "error",
+        "timedOut"
+      ],
+      "properties": {
+        "total": {
+          "$ref": "#/$defs/Count"
+        },
+        "passed": {
+          "$ref": "#/$defs/Count"
+        },
+        "failed": {
+          "$ref": "#/$defs/Count"
+        },
+        "skipped": {
+          "$ref": "#/$defs/Count"
+        },
+        "flaky": {
+          "$ref": "#/$defs/Count"
+        },
+        "error": {
+          "$ref": "#/$defs/Count"
+        },
+        "timedOut": {
+          "$ref": "#/$defs/Count"
+        }
+      }
+    },
+    "AiUsage": {
+      "title": "AiUsage",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "month",
+        "inputTokens",
+        "outputTokens",
+        "totalTokens",
+        "estimatedCostUsd",
+        "byModel"
+      ],
+      "properties": {
+        "month": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}$"
+        },
+        "inputTokens": {
+          "$ref": "#/$defs/Count"
+        },
+        "outputTokens": {
+          "$ref": "#/$defs/Count"
+        },
+        "totalTokens": {
+          "$ref": "#/$defs/Count"
+        },
+        "estimatedCostUsd": {
+          "type": "number",
+          "minimum": 0
+        },
+        "tokenLimit": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Sum of project limits; absent if any project in scope is unlimited."
+        },
+        "costLimitUsd": {
+          "type": "number",
+          "minimum": 0
+        },
+        "byModel": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "provider",
+              "model",
+              "totalTokens",
+              "estimatedCostUsd",
+              "requests"
+            ],
+            "properties": {
+              "provider": {
+                "type": "string"
+              },
+              "model": {
+                "type": "string"
+              },
+              "totalTokens": {
+                "$ref": "#/$defs/Count"
+              },
+              "estimatedCostUsd": {
+                "type": "number",
+                "minimum": 0
+              },
+              "requests": {
+                "$ref": "#/$defs/Count"
+              }
+            }
+          }
+        }
+      }
+    },
+    "ModuleNode": {
+      "title": "ModuleNode",
+      "description": "Application module with explorer statistics (GET /api/v1/projects/{projectId}/modules/tree).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "key",
+        "name",
+        "source",
+        "status",
+        "changeStatus",
+        "pageCount",
+        "testCaseCount",
+        "scriptCount",
+        "categories",
+        "children"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "parentModuleId": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "key": {
+          "$ref": "common.schema.json#/$defs/Key"
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "DISCOVERED",
+            "MANUAL"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "ACTIVE",
+            "DEPRECATED",
+            "REMOVED"
+          ]
+        },
+        "changeStatus": {
+          "type": "string",
+          "enum": [
+            "UNKNOWN",
+            "UNCHANGED",
+            "CHANGED",
+            "NEW",
+            "REMOVED"
+          ]
+        },
+        "pageCount": {
+          "$ref": "#/$defs/Count"
+        },
+        "testCaseCount": {
+          "$ref": "#/$defs/Count"
+        },
+        "scriptCount": {
+          "$ref": "#/$defs/Count"
+        },
+        "categories": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/$defs/TestCategory"
+          }
+        },
+        "lastExploredAt": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        },
+        "lastGeneratedAt": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        },
+        "lastExecutedAt": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        },
+        "lastExecutionStatus": {
+          "type": "string"
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ModuleNode"
+          }
+        }
+      }
+    },
+    "ModuleTree": {
+      "title": "ModuleTree",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "modules",
+        "unassignedPageCount"
+      ],
+      "properties": {
+        "modules": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ModuleNode"
+          }
+        },
+        "unassignedPageCount": {
+          "$ref": "#/$defs/Count"
+        }
+      }
+    },
+    "AgentMonitor": {
+      "title": "AgentMonitor",
+      "description": "GET /api/v1/projects/{projectId}/agents/monitor. Metrics that are not collected are listed in unavailable instead of being estimated.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "generatedAt",
+        "workers",
+        "queues",
+        "agents",
+        "unavailable"
+      ],
+      "properties": {
+        "generatedAt": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        },
+        "workers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "workerId",
+              "service",
+              "queues",
+              "status",
+              "concurrency",
+              "activeJobs",
+              "lastHeartbeatAt"
+            ],
+            "properties": {
+              "workerId": {
+                "type": "string"
+              },
+              "service": {
+                "type": "string"
+              },
+              "queues": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "jobTypes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "ACTIVE",
+                  "STALE"
+                ]
+              },
+              "concurrency": {
+                "$ref": "#/$defs/Count"
+              },
+              "activeJobs": {
+                "$ref": "#/$defs/Count"
+              },
+              "version": {
+                "type": "string"
+              },
+              "lastHeartbeatAt": {
+                "$ref": "common.schema.json#/$defs/Timestamp"
+              }
+            }
+          }
+        },
+        "queues": {
+          "type": "array",
+          "description": "This project's jobs per queue.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "queue",
+              "queued",
+              "running",
+              "paused"
+            ],
+            "properties": {
+              "queue": {
+                "type": "string"
+              },
+              "queued": {
+                "$ref": "#/$defs/Count"
+              },
+              "running": {
+                "$ref": "#/$defs/Count"
+              },
+              "paused": {
+                "$ref": "#/$defs/Count"
+              },
+              "oldestQueuedAt": {
+                "$ref": "common.schema.json#/$defs/Timestamp"
+              }
+            }
+          }
+        },
+        "agents": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "taskId",
+              "jobId",
+              "agentType",
+              "kind",
+              "state",
+              "attempt",
+              "maxAttempts",
+              "retryCount",
+              "createdAt",
+              "lastActivityAt",
+              "durationMs"
+            ],
+            "properties": {
+              "taskId": {
+                "$ref": "common.schema.json#/$defs/Uuid"
+              },
+              "jobId": {
+                "$ref": "common.schema.json#/$defs/Uuid"
+              },
+              "agentType": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "state": {
+                "$ref": "common.schema.json#/$defs/JobState"
+              },
+              "attempt": {
+                "$ref": "#/$defs/Count"
+              },
+              "maxAttempts": {
+                "$ref": "#/$defs/Count"
+              },
+              "retryCount": {
+                "$ref": "#/$defs/Count"
+              },
+              "createdAt": {
+                "$ref": "common.schema.json#/$defs/Timestamp"
+              },
+              "lastActivityAt": {
+                "$ref": "common.schema.json#/$defs/Timestamp"
+              },
+              "durationMs": {
+                "$ref": "#/$defs/Count"
+              },
+              "totalTokens": {
+                "$ref": "#/$defs/Count"
+              },
+              "estimatedCostUsd": {
+                "type": "number",
+                "minimum": 0
+              }
+            }
+          }
+        },
+        "unavailable": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "metric",
+              "reason"
+            ],
+            "properties": {
+              "metric": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "Trends": {
+      "title": "Trends",
+      "description": "GET /api/v1/projects/{projectId}/analytics/trends?days=. One entry per UTC day, oldest first, zero-filled.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "windowDays",
+        "days"
+      ],
+      "properties": {
+        "windowDays": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 90
+        },
+        "days": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "date",
+              "passed",
+              "failed",
+              "skipped",
+              "flaky",
+              "otherResults",
+              "jobsCreated",
+              "jobsFailed",
+              "totalTokens",
+              "estimatedCostUsd"
+            ],
+            "properties": {
+              "date": {
+                "type": "string",
+                "format": "date"
+              },
+              "passed": {
+                "$ref": "#/$defs/Count"
+              },
+              "failed": {
+                "$ref": "#/$defs/Count"
+              },
+              "skipped": {
+                "$ref": "#/$defs/Count"
+              },
+              "flaky": {
+                "$ref": "#/$defs/Count"
+              },
+              "otherResults": {
+                "$ref": "#/$defs/Count"
+              },
+              "jobsCreated": {
+                "$ref": "#/$defs/Count"
+              },
+              "jobsFailed": {
+                "$ref": "#/$defs/Count"
+              },
+              "totalTokens": {
+                "$ref": "#/$defs/Count"
+              },
+              "estimatedCostUsd": {
+                "type": "number",
+                "minimum": 0
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

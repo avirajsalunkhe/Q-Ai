@@ -1,5 +1,6 @@
 package com.qai.authentication;
 
+import com.qai.common.security.SessionGuard;
 import com.qai.audit.AuditService;
 import com.qai.audit.AuditService.Actor;
 import com.qai.audit.AuditService.Outcome;
@@ -41,7 +42,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * response never says which part of the credentials was wrong.
  */
 @Service
-public class AuthService {
+public class AuthService implements SessionGuard {
 
     private static final Logger log = LoggerFactory.getLogger(
         AuthService.class
@@ -340,6 +341,11 @@ public class AuthService {
                 }
             }
         });
+    }
+
+    @Override
+    public boolean isActive(UUID sessionId, UUID userId) {
+        return isSessionActive(sessionId, userId);
     }
 
     public boolean isSessionActive(UUID sessionId, UUID userId) {

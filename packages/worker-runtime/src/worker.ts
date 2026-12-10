@@ -5,6 +5,7 @@ import {
   type CompleteRequest,
   type Job,
   type JobEnvelope,
+  type WorkerEvent,
 } from "@qai/contracts";
 import {
   BackendClient,
@@ -27,6 +28,12 @@ export interface JobContext {
   signal: AbortSignal;
   /** Attach progress to the next lease heartbeat. */
   reportProgress(progress: Record<string, unknown>): void;
+  /**
+   * Report an observable step to the project's Live Logs (best effort: failures are logged, never thrown).
+   * Never put secrets, cookies, request bodies or model reasoning in message or metadata; the backend redacts
+   * known patterns but the handler is the first line of defence. Await it to keep events in order.
+   */
+  emitEvent(event: WorkerEvent): Promise<void>;
 }
 
 export interface HandlerResult {
@@ -216,6 +223,16 @@ export class Worker {
       void consumer.ack(message.id);
       return;
     }
+    if (!this.handlers.has(envelope.type)) {
+      // Not ours: acknowledge without leasing so the job stays QUEUED for a worker that supports the type
+      // (the backend re-dispatches it; it only dispatches when a capable worker is registered).
+      this.logger.info(
+        { jobId: envelope.jobId, jobType: envelope.type },
+        "declined job of unsupported type",
+      );
+      void consumer.ack(message.id);
+      return;
+    }
     const controller = new AbortController();
     const entry: Running = {
       jobId: envelope.jobId,
@@ -313,6 +330,22 @@ export class Worker {
           signal: controller.signal,
           reportProgress: (p) => {
             progress = p;
+          },
+          emitEvent: async (event) => {
+            if (controller.signal.reason === "lease-lost") return;
+            try {
+              await this.backend.emitEvents(
+                job.id,
+                this.config.workerId,
+                [event],
+                correlationId,
+              );
+            } catch (err) {
+              log.warn(
+                { err: String(err), eventType: event.eventType },
+                "event not recorded",
+              );
+            }
           },
         });
         body = this.outcomeFor(controller.signal, result);
@@ -429,6 +462,7 @@ export class Worker {
           concurrency: this.config.concurrency,
           activeJobs: this.running.size,
           version: this.config.version,
+          jobTypes: [...this.handlers.keys()],
         },
         newCorrelationId(),
       );

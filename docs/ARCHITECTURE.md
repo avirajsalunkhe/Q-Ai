@@ -115,5 +115,21 @@ See `SECURITY_MODEL.md` for the full model.
 
 ## Real-time
 
-`GET /api/v1/system/stream` (SSE) emits `heartbeat` events. Project-scoped job progress over SSE/WebSocket now
-has the authentication and project-access building blocks it needs and is planned for Phase 3.
+`GET /api/v1/system/stream` (public SSE) emits `heartbeat` events.
+
+Project events (Phase 3):
+
+```
+JobService / StudioService / worker events ─► ProjectEventLog.append (same TX: sequence + event_log insert,
+                                                                      EventSanitizer first)
+        after commit ─► EventNotifier ─► local EventStreamHub.wake()  +  Redis PUBLISH qai:events:live
+                                                                         └─► other instances' hubs
+EventStreamHub (one delivery thread): per stream cursor ─► SELECT … WHERE sequence > cursor ─► SSE
+        poll fallback 2 s · heartbeat 15 s · access re-check 30 s · replay ≤ 5000 then `gap`
+Browser: lib/events.ts (fetch + SseParser) ─► EventBuffer (order + dedup) ─► Live Logs / Studio / Execution
+        reconnect with jittered backoff and Last-Event-ID
+```
+
+Dashboards are served by read-model services (`analytics.DashboardService`, `ExplorerReadService`,
+`agents.AgentMonitorService`, per-module query services) that aggregate MySQL with bounded, paged queries.
+The frontend keeps the selected project in `ProjectProvider` (id in localStorage, permissions from the server).

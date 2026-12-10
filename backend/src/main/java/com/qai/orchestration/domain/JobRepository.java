@@ -11,6 +11,24 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface JobRepository extends JpaRepository<JobEntity, UUID> {
+    /**
+     * Jobs of a project whose type family (the segment before the first dot) is in {@code families}, or, when
+     * {@code includeOther} is true, is not one of {@code known}. Filtered by state; newest first via the pageable.
+     */
+    @Query(
+        "SELECT j FROM JobEntity j WHERE j.projectId = :projectId AND j.state IN :states AND (" +
+            "substring(j.type, 1, locate('.', j.type) - 1) IN :families OR " +
+            "(:includeOther = true AND substring(j.type, 1, locate('.', j.type) - 1) NOT IN :known))"
+    )
+    org.springframework.data.domain.Page<JobEntity> findForProject(
+        @Param("projectId") UUID projectId,
+        @Param("states") java.util.Collection<com.qai.orchestration.api.JobState> states,
+        @Param("families") java.util.Collection<String> families,
+        @Param("includeOther") boolean includeOther,
+        @Param("known") java.util.Collection<String> known,
+        org.springframework.data.domain.Pageable pageable
+    );
+
     /** Row-locks one job for a state change (SELECT ... FOR UPDATE). */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT j FROM JobEntity j WHERE j.id = :id")

@@ -1,26 +1,54 @@
 import { describe, expect, it } from "vitest";
-import { NAV_ITEMS, PROJECT_TABS, visibleItems } from "../src/lib/navigation";
+import {
+  ADMIN_ITEMS,
+  NAV_SECTIONS,
+  PROJECT_TABS,
+  visibleItems,
+  visibleSections,
+} from "../src/lib/navigation";
 import { parseVariables } from "../src/pages/project/EnvironmentsTab";
 import { parseList } from "../src/pages/project/SettingsTab";
 import { tokenFromHash } from "../src/pages/OneTimeLinkPage";
 
 describe("permission-based navigation", () => {
-  it("shows admin pages only with the matching global permission", () => {
-    const viewer = visibleItems(NAV_ITEMS, new Set()).map((i) => i.to);
-    expect(viewer).toContain("/projects");
-    expect(viewer).not.toContain("/users");
-    expect(viewer).not.toContain("/roles");
-    expect(viewer).not.toContain("/admin/network");
+  const sections = (global: string[], project: string[] | null) =>
+    visibleSections(
+      NAV_SECTIONS,
+      new Set(global),
+      project ? new Set(project) : null,
+    ).map((s) => s.to);
 
+  it("defines all sixteen sections", () => {
+    expect(NAV_SECTIONS).toHaveLength(16);
+    expect(new Set(NAV_SECTIONS.map((s) => s.to)).size).toBe(16);
+  });
+
+  it("hides project sections until a project with the permission is selected", () => {
+    expect(sections([], null)).toEqual(["/", "/projects", "/settings"]);
+    const viewer = sections([], ["project.read", "exploration.read"]);
+    expect(viewer).toEqual(
+      expect.arrayContaining(["/explorer", "/logs", "/agents"]),
+    );
+    expect(viewer).not.toContain("/studio");
+    expect(viewer).not.toContain("/execution");
+    expect(sections([], ["project.read", "exploration.run"])).toContain(
+      "/studio",
+    );
+  });
+
+  it("shows administration only with an admin global permission", () => {
+    expect(sections([], null)).not.toContain("/admin");
+    expect(sections(["network.manage"], null)).toContain("/admin");
+    const viewer = visibleItems(ADMIN_ITEMS, new Set()).map((i) => i.to);
+    expect(viewer).toEqual(["/system"]);
     const admin = visibleItems(
-      NAV_ITEMS,
+      ADMIN_ITEMS,
       new Set(["user.manage", "role.manage", "network.manage"]),
     ).map((i) => i.to);
     expect(admin).toEqual(
       expect.arrayContaining(["/users", "/roles", "/admin/network"]),
     );
   });
-
   it("filters project tabs by project permissions", () => {
     const tabs = visibleItems(
       PROJECT_TABS,

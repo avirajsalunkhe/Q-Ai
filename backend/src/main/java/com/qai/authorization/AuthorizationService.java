@@ -40,7 +40,12 @@ public class AuthorizationService implements ProjectAccess {
     }
 
     /** Denials are audited in their own transaction (the request fails afterwards). */
-    private void auditDenied(QaiPrincipal principal, UUID projectId, Permission permission, String reason) {
+    private void auditDenied(
+        QaiPrincipal principal,
+        UUID projectId,
+        Permission permission,
+        String reason
+    ) {
         audit.recordIndependently(
             Actor.user(principal.userId()),
             "access.denied",
@@ -141,7 +146,43 @@ public class AuthorizationService implements ProjectAccess {
     @Transactional(readOnly = true)
     public boolean hasGlobal(Permission permission) {
         QaiPrincipal principal = CurrentUser.require();
-        return principal.isSuperAdmin() || rbac.globalPermissionCodes(principal.userId()).contains(permission.code());
+        return (
+            principal.isSuperAdmin() ||
+            rbac
+                .globalPermissionCodes(principal.userId())
+                .contains(permission.code())
+        );
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ProjectScope readableProjects() {
+        QaiPrincipal principal = CurrentUser.require();
+        if (principal.isSuperAdmin()) {
+            return ProjectScope.everything();
+        }
+        return ProjectScope.of(rbac.projectIdsOf(principal.userId()));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean isAllowed(
+        UUID userId,
+        UUID projectId,
+        Permission permission
+    ) {
+        if (rbac.globalRoleCodes(userId).contains(DefaultRoles.SUPER_ADMIN)) {
+            return true;
+        }
+        if (permission.scope() == Permission.Scope.GLOBAL) {
+            return rbac
+                .globalPermissionCodes(userId)
+                .contains(permission.code());
+        }
+        return rbac
+            .memberPermissionCodes(projectId, userId)
+            .map(codes -> codes.contains(permission.code()))
+            .orElse(false);
     }
 
     /** Global permissions of the current user (for navigation). */

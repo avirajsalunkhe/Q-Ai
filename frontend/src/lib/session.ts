@@ -182,15 +182,72 @@ export class Session {
   }
 
   /** Authenticated API call: refreshes an expiring token first and retries once after a 401. */
-  async request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  async request<T>(
+    method: string,
+    path: string,
+    body?: unknown,
+    headers: Record<string, string> = {},
+  ): Promise<T> {
     if (this.token && this.expiresAtMs - this.now() < EXPIRY_SKEW_MS)
       await this.refresh();
-    let r = await this.send(method, path, body, this.bearer());
+    let r = await this.send(method, path, body, { ...headers, ...this.bearer() });
     if (r.status === 401 && (await this.refresh())) {
-      r = await this.send(method, path, body, this.bearer());
+      r = await this.send(method, path, body, { ...headers, ...this.bearer() });
     }
     if (r.status >= 400) throw toApiError(r.status, r.json);
     return r.json as T;
+  }
+
+  /**
+   * Opens a long-lived streaming response (SSE) with the bearer token; refreshes and retries once after a
+   * 401. The caller reads the body and owns cancellation through `signal`. No timeout is applied.
+   */
+  async stream(
+    path: string,
+    headers: Record<string, string>,
+    signal: AbortSignal,
+  ): Promise<Response> {
+    if (this.token && this.expiresAtMs - this.now() < EXPIRY_SKEW_MS)
+      await this.refresh();
+    const open = () =>
+      this.fetchImpl(path, {
+        method: "GET",
+        credentials: "same-origin",
+        cache: "no-store",
+        headers: { Accept: "text/event-stream", ...headers, ...this.bearer() },
+        signal,
+      });
+    let response = await open();
+    if (response.status === 401 && (await this.refresh())) {
+      await response.body?.cancel();
+      response = await open();
+    }
+    return response;
+  }
+
+  /** Authenticated download (e.g. NDJSON export) as a Blob. */
+  async download(path: string): Promise<Blob> {
+    if (this.token && this.expiresAtMs - this.now() < EXPIRY_SKEW_MS)
+      await this.refresh();
+    const get = () =>
+      this.fetchImpl(path, {
+        credentials: "same-origin",
+        headers: this.bearer(),
+      });
+    let response = await get();
+    if (response.status === 401 && (await this.refresh()))
+      response = await get();
+    if (!response.ok) {
+      const text = await response.text();
+      let body: unknown = text;
+      try {
+        body = text ? JSON.parse(text) : null;
+      } catch (parseError) {
+        body = { detail: text || String(parseError) };
+      }
+      throw toApiError(response.status, body);
+    }
+    return response.blob();
   }
 
   private bearer(): Record<string, string> {
@@ -204,8 +261,8 @@ export const session = new Session();
 
 export const api = {
   get: <T>(path: string) => session.request<T>("GET", path),
-  post: <T>(path: string, body?: unknown) =>
-    session.request<T>("POST", path, body),
+  post: <T>(path: string, body?: unknown, headers?: Record<string, string>) =>
+    session.request<T>("POST", path, body, headers),
   put: <T>(path: string, body?: unknown) =>
     session.request<T>("PUT", path, body),
   patch: <T>(path: string, body?: unknown) =>

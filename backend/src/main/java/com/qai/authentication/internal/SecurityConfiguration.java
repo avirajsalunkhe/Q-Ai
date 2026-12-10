@@ -1,5 +1,6 @@
 package com.qai.authentication.internal;
 
+import jakarta.servlet.DispatcherType;
 import com.qai.authentication.HttpSecurityProperties;
 import java.util.List;
 import java.util.Map;
@@ -113,6 +114,9 @@ public class SecurityConfiguration {
             )
             .authorizeHttpRequests(a ->
                 a
+                    // Async dispatches (SSE completion) belong to a request that was already authorized.
+                    .dispatcherTypeMatchers(DispatcherType.ASYNC)
+                    .permitAll()
                     .requestMatchers(HttpMethod.OPTIONS, "/api/**")
                     .permitAll()
                     .requestMatchers(PUBLIC_API)

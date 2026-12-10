@@ -34,6 +34,7 @@ describe.skipIf(!browserInstalled)(
         signal: new AbortController().signal,
         logger: createLogger("test", "silent"),
         reportProgress: () => undefined,
+        emitEvent: async () => undefined,
       });
       expect(r.result).toMatchObject({
         browser: "chromium",

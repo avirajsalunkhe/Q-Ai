@@ -217,3 +217,371 @@ export interface AuditEvent {
   clientIp?: string | null;
   details?: Record<string, unknown> | null;
 }
+
+// --- Phase 3: observability and dashboard (contracts: platform-event, dashboard, studio, listing) ---
+
+export type EventSeverity = "DEBUG" | "INFO" | "WARN" | "ERROR";
+export const EVENT_SEVERITIES: EventSeverity[] = ["DEBUG", "INFO", "WARN", "ERROR"];
+export type EventStage =
+  | "SYSTEM"
+  | "EXPLORATION"
+  | "AGENT_TASK"
+  | "AI_REQUEST"
+  | "TEST_DESIGN"
+  | "SCRIPT_GENERATION"
+  | "VALIDATION"
+  | "PUBLICATION"
+  | "EXECUTION";
+export const EVENT_STAGES: EventStage[] = [
+  "SYSTEM",
+  "EXPLORATION",
+  "AGENT_TASK",
+  "AI_REQUEST",
+  "TEST_DESIGN",
+  "SCRIPT_GENERATION",
+  "VALIDATION",
+  "PUBLICATION",
+  "EXECUTION",
+];
+
+export interface PlatformEvent {
+  eventId: string;
+  eventType: string;
+  timestamp: string;
+  projectId: string;
+  jobId?: string;
+  runId?: string;
+  correlationId?: string;
+  agentId?: string;
+  moduleName?: string;
+  stage: EventStage;
+  severity: EventSeverity;
+  message: string;
+  metadata?: Record<string, unknown>;
+  progressPercent?: number;
+  sequenceNumber: number;
+}
+
+export interface EventPage {
+  items: PlatformEvent[];
+  latestSequence: number;
+  hasMore: boolean;
+}
+
+export const TEST_CATEGORIES = [
+  "FUNCTIONAL",
+  "SMOKE",
+  "REGRESSION",
+  "UI",
+  "API",
+  "ACCESSIBILITY",
+  "PERFORMANCE",
+  "SECURITY",
+  "NEGATIVE",
+  "BOUNDARY",
+  "END_TO_END",
+] as const;
+export type TestCategory = (typeof TEST_CATEGORIES)[number];
+export const BROWSERS = ["CHROMIUM", "FIREFOX", "WEBKIT"] as const;
+export type Browser = (typeof BROWSERS)[number];
+
+export interface ResultCounts {
+  total: number;
+  passed: number;
+  failed: number;
+  skipped: number;
+  flaky: number;
+  error: number;
+  timedOut: number;
+}
+
+export interface DashboardOverview {
+  generatedAt: string;
+  windowDays: number;
+  projectIds: string[];
+  projects: { total: number; active: number; archived: number };
+  modules: { total: number };
+  testCases?: { total: number; byCategory: { category: string; count: number }[] };
+  scripts?: { total: number; published: number };
+  activeJobs: { exploration: number; generation: number; execution: number };
+  results?: ResultCounts;
+  browsers: { browser: string; counts: ResultCounts }[];
+  coverage: {
+    modulesWithTests: number;
+    modulesTotal: number;
+    casesWithScripts: number;
+    casesTotal: number;
+    pagesMapped: number;
+    pagesTotal: number;
+  };
+  aiUsage?: {
+    month: string;
+    inputTokens: number;
+    outputTokens: number;
+    totalTokens: number;
+    estimatedCostUsd: number;
+    tokenLimit?: number;
+    costLimitUsd?: number;
+    byModel: {
+      provider: string;
+      model: string;
+      totalTokens: number;
+      estimatedCostUsd: number;
+      requests: number;
+    }[];
+  };
+  recentActivity: PlatformEvent[];
+  restricted: { section: string; reason: string }[];
+}
+
+export interface TrendDay {
+  date: string;
+  passed: number;
+  failed: number;
+  skipped: number;
+  flaky: number;
+  otherResults: number;
+  jobsCreated: number;
+  jobsFailed: number;
+  totalTokens: number;
+  estimatedCostUsd: number;
+}
+
+export interface Trends {
+  windowDays: number;
+  days: TrendDay[];
+}
+
+export interface ModuleNode {
+  id: string;
+  parentModuleId?: string;
+  key: string;
+  name: string;
+  description?: string;
+  source: "DISCOVERED" | "MANUAL";
+  status: "ACTIVE" | "DEPRECATED" | "REMOVED";
+  changeStatus: "UNKNOWN" | "UNCHANGED" | "CHANGED" | "NEW" | "REMOVED";
+  pageCount: number;
+  testCaseCount: number;
+  scriptCount: number;
+  categories: TestCategory[];
+  lastExploredAt?: string;
+  lastGeneratedAt?: string;
+  lastExecutedAt?: string;
+  lastExecutionStatus?: string;
+  children: ModuleNode[];
+}
+
+export interface ModuleTree {
+  modules: ModuleNode[];
+  unassignedPageCount: number;
+}
+
+export interface PageSummary {
+  id: string;
+  environmentId: string;
+  moduleId?: string;
+  url: string;
+  title?: string;
+  firstSeenAt: string;
+  lastSeenAt: string;
+}
+
+export type JobState =
+  | "QUEUED"
+  | "RUNNING"
+  | "PAUSED"
+  | "CANCELLING"
+  | "CANCELLED"
+  | "SUCCEEDED"
+  | "PARTIALLY_SUCCEEDED"
+  | "FAILED";
+
+export interface Job {
+  id: string;
+  projectId?: string;
+  type: string;
+  queue: string;
+  state: JobState;
+  priority: number;
+  attempt: number;
+  maxAttempts: number;
+  correlationId: string;
+  payload: Record<string, unknown>;
+  progress?: Record<string, unknown>;
+  error?: { code: string; message: string; retryable: boolean };
+  cancelRequested: boolean;
+  pauseRequested: boolean;
+  createdAt: string;
+  updatedAt: string;
+  startedAt?: string;
+  finishedAt?: string;
+}
+
+export interface ProjectJob {
+  job: Job;
+  workerAvailable: boolean;
+}
+
+export type CheckStatus = "PASS" | "WARN" | "FAIL";
+
+export interface PreflightResult {
+  ok: boolean;
+  checks: { id: string; status: CheckStatus; message: string }[];
+}
+
+export interface StudioOptions {
+  providers: string[];
+  environments: {
+    id: string;
+    name: string;
+    kind: string;
+    baseUrl: string;
+    mutationAllowed: boolean;
+    isDefault: boolean;
+  }[];
+  authProfiles: {
+    id: string;
+    environmentId?: string;
+    name: string;
+    kind: string;
+    requiresInteraction: boolean;
+  }[];
+  executionPolicy: { maxRunMinutes: number; allowMutationTesting: boolean };
+  aiTokensUsedThisMonth: number;
+  aiMonthlyTokenLimit?: number;
+  explorationWorkerAvailable: boolean;
+}
+
+export interface StudioRequest {
+  environmentId: string;
+  url: string;
+  moduleName?: string;
+  prompt?: string;
+  authProfileId?: string;
+  categories: TestCategory[];
+  explorationDepth: number;
+  provider: string;
+  model: string;
+  maxTokens: number;
+  browsers: Browser[];
+  viewport?: { width: number; height: number };
+  headless?: boolean;
+  maxRunMinutes?: number;
+  mode: "READ_ONLY" | "MUTATION";
+}
+
+export interface StudioSubmission {
+  job: ProjectJob;
+  preflight: PreflightResult;
+}
+
+export interface AgentMonitor {
+  generatedAt: string;
+  workers: {
+    workerId: string;
+    service: string;
+    queues: string[];
+    jobTypes?: string[];
+    status: "ACTIVE" | "STALE";
+    concurrency: number;
+    activeJobs: number;
+    version?: string;
+    lastHeartbeatAt: string;
+  }[];
+  queues: {
+    queue: string;
+    queued: number;
+    running: number;
+    paused: number;
+    oldestQueuedAt?: string;
+  }[];
+  agents: {
+    taskId: string;
+    jobId: string;
+    agentType: string;
+    kind: string;
+    state: JobState;
+    attempt: number;
+    maxAttempts: number;
+    retryCount: number;
+    createdAt: string;
+    lastActivityAt: string;
+    durationMs: number;
+    totalTokens?: number;
+    estimatedCostUsd?: number;
+  }[];
+  unavailable: { metric: string; reason: string }[];
+}
+
+export interface TestCaseSummary {
+  id: string;
+  moduleId?: string;
+  key: string;
+  title: string;
+  priority: "P0" | "P1" | "P2" | "P3";
+  category?: TestCategory;
+  status: "DRAFT" | "ACTIVE" | "DEPRECATED" | "ARCHIVED";
+  source: string;
+  currentVersion: number;
+  scriptCount: number;
+  updatedAt: string;
+}
+
+export interface TestScriptSummary {
+  id: string;
+  testCaseId?: string;
+  language: string;
+  framework: string;
+  path: string;
+  status: "DRAFT" | "ACTIVE" | "QUARANTINED" | "DEPRECATED";
+  currentVersion: number;
+  updatedAt: string;
+}
+
+export interface ManifestSummary {
+  id: string;
+  manifestVersion: number;
+  scriptCount: number;
+  createdAt: string;
+}
+
+export interface ExecutionRunSummary {
+  id: string;
+  environmentId: string;
+  scheduleId?: string;
+  state: JobState;
+  trigger: string;
+  total: number;
+  passed: number;
+  failed: number;
+  skipped: number;
+  flaky: number;
+  createdAt: string;
+  startedAt?: string;
+  finishedAt?: string;
+}
+
+export interface ExecutionResultSummary {
+  id: string;
+  testScriptId: string;
+  testCaseId?: string;
+  status: string;
+  browser?: Browser;
+  attempt: number;
+  durationMs?: number;
+  error?: Record<string, unknown>;
+  startedAt: string;
+  finishedAt?: string;
+}
+
+export interface ScheduleSummary {
+  id: string;
+  environmentId: string;
+  name: string;
+  cronExpression: string;
+  timezone: string;
+  enabled: boolean;
+  nextRunAt?: string;
+  lastRunAt?: string;
+}

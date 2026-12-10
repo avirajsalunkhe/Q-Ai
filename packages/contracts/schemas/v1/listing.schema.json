@@ -1,0 +1,170 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.q-ai.internal/v1/listing.schema.json",
+  "title": "Listing",
+  "description": "Summary rows returned by project-scoped list endpoints (paged as {items, page, size, total}).",
+  "type": "object",
+  "$defs": {
+    "ProjectJob": {
+      "title": "ProjectJob",
+      "description": "A job as seen through /api/v1/projects/{projectId}/jobs. workerAvailable is false when no active worker on the job's queue supports its type (the job then waits in QUEUED).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["job", "workerAvailable"],
+      "properties": {
+        "job": { "$ref": "job.schema.json" },
+        "workerAvailable": { "type": "boolean" }
+      }
+    },
+    "PageSummary": {
+      "title": "PageSummary",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "environmentId", "url", "firstSeenAt", "lastSeenAt"],
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "environmentId": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "moduleId": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "url": {
+          "type": "string",
+          "description": "Canonical (normalized) URL."
+        },
+        "title": { "type": "string" },
+        "firstSeenAt": { "$ref": "common.schema.json#/$defs/Timestamp" },
+        "lastSeenAt": { "$ref": "common.schema.json#/$defs/Timestamp" }
+      }
+    },
+    "TestCaseSummary": {
+      "title": "TestCaseSummary",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "key",
+        "title",
+        "priority",
+        "status",
+        "source",
+        "currentVersion",
+        "scriptCount",
+        "updatedAt"
+      ],
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "moduleId": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "key": { "type": "string" },
+        "title": { "type": "string" },
+        "priority": { "type": "string", "enum": ["P0", "P1", "P2", "P3"] },
+        "category": { "$ref": "common.schema.json#/$defs/TestCategory" },
+        "status": {
+          "type": "string",
+          "enum": ["DRAFT", "ACTIVE", "DEPRECATED", "ARCHIVED"]
+        },
+        "source": {
+          "type": "string",
+          "enum": ["MANUAL", "GENERATED", "IMPORTED"]
+        },
+        "currentVersion": { "type": "integer", "minimum": 0 },
+        "scriptCount": { "type": "integer", "minimum": 0 },
+        "updatedAt": { "$ref": "common.schema.json#/$defs/Timestamp" }
+      }
+    },
+    "TestScriptSummary": {
+      "title": "TestScriptSummary",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "language",
+        "framework",
+        "path",
+        "status",
+        "currentVersion",
+        "updatedAt"
+      ],
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "testCaseId": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "language": { "type": "string" },
+        "framework": { "type": "string" },
+        "path": { "type": "string" },
+        "status": {
+          "type": "string",
+          "enum": ["DRAFT", "ACTIVE", "QUARANTINED", "DEPRECATED"]
+        },
+        "currentVersion": { "type": "integer", "minimum": 0 },
+        "updatedAt": { "$ref": "common.schema.json#/$defs/Timestamp" }
+      }
+    },
+    "ManifestSummary": {
+      "title": "ManifestSummary",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "manifestVersion", "scriptCount", "createdAt"],
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "manifestVersion": { "type": "integer", "minimum": 1 },
+        "scriptCount": { "type": "integer", "minimum": 0 },
+        "createdAt": { "$ref": "common.schema.json#/$defs/Timestamp" }
+      }
+    },
+    "ExecutionRunSummary": {
+      "title": "ExecutionRunSummary",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "environmentId",
+        "state",
+        "trigger",
+        "total",
+        "passed",
+        "failed",
+        "skipped",
+        "flaky",
+        "createdAt"
+      ],
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "environmentId": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "scheduleId": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "state": { "$ref": "common.schema.json#/$defs/JobState" },
+        "trigger": {
+          "type": "string",
+          "enum": ["MANUAL", "SCHEDULE", "API", "CI"]
+        },
+        "total": { "type": "integer", "minimum": 0 },
+        "passed": { "type": "integer", "minimum": 0 },
+        "failed": { "type": "integer", "minimum": 0 },
+        "skipped": { "type": "integer", "minimum": 0 },
+        "flaky": { "type": "integer", "minimum": 0 },
+        "createdAt": { "$ref": "common.schema.json#/$defs/Timestamp" },
+        "startedAt": { "$ref": "common.schema.json#/$defs/Timestamp" },
+        "finishedAt": { "$ref": "common.schema.json#/$defs/Timestamp" }
+      }
+    },
+    "ScheduleSummary": {
+      "title": "ScheduleSummary",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "environmentId",
+        "name",
+        "cronExpression",
+        "timezone",
+        "enabled"
+      ],
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "environmentId": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "name": { "type": "string" },
+        "cronExpression": { "type": "string" },
+        "timezone": { "type": "string" },
+        "enabled": { "type": "boolean" },
+        "nextRunAt": { "$ref": "common.schema.json#/$defs/Timestamp" },
+        "lastRunAt": { "$ref": "common.schema.json#/$defs/Timestamp" }
+      }
+    }
+  }
+}

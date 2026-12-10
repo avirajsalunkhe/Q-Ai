@@ -22,6 +22,19 @@
     "name": { "type": "string", "minLength": 1, "maxLength": 200 },
     "description": { "type": "string", "maxLength": 4000 },
     "source": { "type": "string", "enum": ["DISCOVERED", "MANUAL"] },
+    "status": { "type": "string", "enum": ["ACTIVE", "DEPRECATED", "REMOVED"] },
+    "changeStatus": {
+      "type": "string",
+      "enum": ["UNKNOWN", "UNCHANGED", "CHANGED", "NEW", "REMOVED"],
+      "description": "Result of the last change detection (UNKNOWN until an exploration compared it)."
+    },
+    "lastExploredAt": { "$ref": "common.schema.json#/$defs/Timestamp" },
+    "lastGeneratedAt": { "$ref": "common.schema.json#/$defs/Timestamp" },
+    "lastExecutedAt": { "$ref": "common.schema.json#/$defs/Timestamp" },
+    "lastExecutionStatus": {
+      "type": "string",
+      "enum": ["PASSED", "FAILED", "SKIPPED", "FLAKY", "ERROR", "TIMED_OUT"]
+    },
     "createdAt": { "$ref": "common.schema.json#/$defs/Timestamp" },
     "updatedAt": { "$ref": "common.schema.json#/$defs/Timestamp" }
   }

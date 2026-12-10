@@ -111,7 +111,33 @@ Project-scoped routes answer **404** to non-members and **403** to members witho
 | POST | `/api/v1/projects/{p}/credentials/{id}/revoke` | credential.manage | → `credential` (irreversible) |
 | GET | `/api/v1/projects/{p}/auth-profiles[/{id}]` | credential.read | `auth-profile` |
 | POST / PATCH / DELETE | `/api/v1/projects/{p}/auth-profiles[/{id}]` | auth_profile.manage | environmentId, name, kind, appRole, credentialId, loginUrl, settings (non-secret), requiresInteraction |
+### Phase 3: observability and dashboard (all project routes need membership; permission in brackets)
+
+| Method & path | Purpose |
+|---|---|
+| `GET /api/v1/dashboard/overview?projectId=&days=` | Overview for one or all readable projects; sections the caller may not see are omitted and listed in `restricted` |
+| `GET /projects/{p}/analytics/trends?days=` | Daily results, jobs, tokens, cost [report.read] |
+| `GET /projects/{p}/events` | History: `after` (ascending) or `before`/latest page; `jobId, runId, stage, minSeverity, agentId, q, limit≤500` [project.read] |
+| `GET /projects/{p}/events/stream` | SSE, see `EVENT_CONTRACTS.md` [project.read] |
+| `GET /projects/{p}/events/export` | NDJSON, same filters, ≤ 50 000 events [project.read] |
+| `GET /projects/{p}/jobs?family=&state=&page=&size=` · `GET …/jobs/{id}` | Project jobs + `workerAvailable` [family read permission] |
+| `POST …/jobs/{id}/pause` · `/resume` · `/cancel` | Lifecycle control [family run permission] |
+| `GET /projects/{p}/studio/options` | Environments, auth profiles, providers with keys, policy, token usage, worker availability [exploration.run] |
+| `POST /projects/{p}/studio/preflight` | Runs every check, never throws for a failed check [exploration.run] |
+| `POST /projects/{p}/studio/requests` (`Idempotency-Key` header) | Re-runs preflight; records a QUEUED `exploration.run` job (201) or 422 [exploration.run] |
+| `GET /projects/{p}/modules/tree` · `GET /projects/{p}/pages?moduleId=&unassigned=` | Module explorer [exploration.read] |
+| `GET /projects/{p}/test-cases` | Filters: moduleId, status, priority, category, q [generation.read] |
+| `GET /projects/{p}/test-scripts` · `GET /projects/{p}/repository/manifests` | [script.read] |
+| `GET /projects/{p}/execution-runs` · `GET …/execution-runs/{runId}/results` | [execution.read] |
+| `GET /projects/{p}/schedules` | [schedule.read] |
+| `GET /projects/{p}/agents/monitor` | Agent tasks, queues, workers; `unavailable` lists metrics not collected [project.read; tokens need ai_usage.read] |
+
+Contracts: `platform-event`, `dashboard` (Overview, Trends, ModuleTree, AgentMonitor), `studio`, `listing`
+schemas; `common` gained EventSeverity, EventStage, TestCategory, Browser.
 ## Internal API (`/internal/v1`, header `X-Qai-Internal-Token`, never exposed by nginx)
+
+Phase 3 added `POST /internal/v1/jobs/{jobId}/events` (`WorkerEventsRequest` → `{accepted}`; 409 unless the
+caller holds the lease of a RUNNING project job) and `jobTypes` on the worker heartbeat.
 
 | Method | Path | Body (schema `$defs` in `worker-protocol.schema.json`) | Result |
 |---|---|---|---|

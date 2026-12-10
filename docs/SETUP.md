@@ -53,6 +53,8 @@ compose refuses to start the app profile without them.
 **Back up `QAI_MASTER_KEY`.** Stored credentials cannot be decrypted without it. Changing `QAI_JWT_SECRET` signs
 everyone out.
 
+Optional (Phase 3): `QAI_EVENT_STREAM_MAX` (default 500) limits live event streams per backend instance.
+
 ## First sign-in (Phase 2)
 
 On first start the backend creates a SUPER_ADMIN from `QAI_BOOTSTRAP_ADMIN_EMAIL` (default `admin@qai.local`) and

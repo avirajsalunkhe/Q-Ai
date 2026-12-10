@@ -10,8 +10,82 @@ export interface NavItem {
   requires?: string;
 }
 
-export const NAV_ITEMS: NavItem[] = [
+/** A main-navigation section. */
+export interface NavSection {
+  to: string;
+  label: string;
+  /** Project permission (checked in the selected project). */
+  projectPermission?: string;
+  /** Global permissions; the section is visible when the user has any of them. */
+  anyGlobal?: string[];
+}
+
+export const NAV_SECTIONS: NavSection[] = [
+  { to: "/", label: "Overview" },
+  { to: "/studio", label: "AI Studio", projectPermission: "exploration.run" },
   { to: "/projects", label: "Projects" },
+  {
+    to: "/explorer",
+    label: "Application Explorer",
+    projectPermission: "exploration.read",
+  },
+  {
+    to: "/test-cases",
+    label: "Test Cases",
+    projectPermission: "generation.read",
+  },
+  {
+    to: "/repository",
+    label: "Test Repository",
+    projectPermission: "script.read",
+  },
+  {
+    to: "/execution",
+    label: "Test Execution",
+    projectPermission: "execution.read",
+  },
+  {
+    to: "/history",
+    label: "Execution History",
+    projectPermission: "execution.read",
+  },
+  { to: "/reports", label: "Reports", projectPermission: "report.read" },
+  { to: "/logs", label: "Live Logs", projectPermission: "project.read" },
+  { to: "/agents", label: "AI Agents", projectPermission: "project.read" },
+  { to: "/schedules", label: "Schedules", projectPermission: "schedule.read" },
+  { to: "/analytics", label: "Analytics", projectPermission: "report.read" },
+  {
+    to: "/integrations",
+    label: "Integrations",
+    projectPermission: "project.read",
+  },
+  { to: "/settings", label: "Settings" },
+  {
+    to: "/admin",
+    label: "Administration",
+    anyGlobal: ["user.manage", "role.manage", "network.manage"],
+  },
+];
+
+/**
+ * Sections the user may open. Project sections need a selected project and the permission in it; without
+ * a selected project they are hidden (the Projects page lets the user pick one).
+ */
+export function visibleSections(
+  sections: readonly NavSection[],
+  global: ReadonlySet<string>,
+  project: ReadonlySet<string> | null,
+): NavSection[] {
+  return sections.filter((s) => {
+    if (s.anyGlobal && !s.anyGlobal.some((p) => global.has(p))) return false;
+    if (s.projectPermission && !(project && project.has(s.projectPermission)))
+      return false;
+    return true;
+  });
+}
+
+/** Administration sub-pages (global permissions). */
+export const ADMIN_ITEMS: NavItem[] = [
   { to: "/users", label: "Users", requires: "user.manage" },
   { to: "/roles", label: "Roles", requires: "role.manage" },
   {
@@ -19,7 +93,6 @@ export const NAV_ITEMS: NavItem[] = [
     label: "Network allowlist",
     requires: "network.manage",
   },
-  { to: "/account", label: "My account" },
   { to: "/system", label: "System status" },
 ];
 

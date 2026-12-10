@@ -115,7 +115,7 @@ class ModuleBoundariesTest {
             Set.of(
                 "common",
                 "configuration",
-                "orchestration",
+                "orchestration", "projects", "ai",
                 "agents",
                 "environments",
                 "credentials",

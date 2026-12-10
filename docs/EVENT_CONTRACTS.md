@@ -56,3 +56,49 @@ Events are also persisted in `application_events` in the same transaction.
 |---|---|---|---|
 | `system.echo` | ai, automation | any object; optional `delayMs` (≤ 60000) to simulate work | `{ echo: <payload>, … }` |
 | `automation.browser-check` | automation | — | `{ browserVersion, title, … }` (real headless Chromium) |
+
+## Project events (Phase 3, `platform-event.schema.json`)
+
+The observable activity log of a project, separate from the internal `qai:events` stream. Stored in MySQL
+(`event_log`); Redis only notifies.
+
+```json
+{ "eventId": "<uuid>", "eventType": "job.state_changed", "timestamp": "…Z", "projectId": "<uuid>",
+  "jobId": "<uuid?>", "runId": "<uuid?>", "correlationId": "…", "agentId": "…?", "moduleName": "…?",
+  "stage": "EXPLORATION", "severity": "INFO", "message": "Job exploration.run: QUEUED -> CANCELLED",
+  "metadata": { "…": "sanitized" }, "progressPercent": 40, "sequenceNumber": 1234 }
+```
+
+* **Ordering**: `sequenceNumber` is allocated per project from `project_event_sequences` inside the writing
+  transaction (row lock until commit), so it is gap-free and in commit order. Clients order and de-duplicate by it.
+* **Redaction**: `EventSanitizer` runs before insert (keys such as password/token/secret/cookie/session/
+  authorization/credential/private key/request or response body/reasoning/chain of thought are replaced with
+  `[REDACTED]`; token-like values are masked in any string; numeric `*Tokens` counts are kept). Messages are capped
+  at 2000 chars, metadata at depth 5 / 50 keys / 50 items / 1000 chars per string.
+* **Stages**: SYSTEM, EXPLORATION, AGENT_TASK, AI_REQUEST, TEST_DESIGN, SCRIPT_GENERATION, VALIDATION,
+  PUBLICATION, EXECUTION. **Severities**: DEBUG < INFO < WARN < ERROR.
+* **Producers**: `ProjectEventLog.append(EventDraft)` in the backend (joins the caller's transaction, notifies
+  after commit); workers via `POST /internal/v1/jobs/{jobId}/events` (`WorkerEventsRequest`, ≤ 50 events, lease
+  holder of a project job only; best effort, `JobContext.emitEvent`).
+
+| eventType | Producer | Notes |
+|---|---|---|
+| `job.created`, `job.state_changed` | orchestration | for project jobs; metadata = transition details (+ errorCode) |
+| `job.awaiting_worker` | orchestration | no active worker advertises the job type; the job stays QUEUED |
+| `studio.request_submitted` | discovery | URL-only or instruction-driven request recorded |
+| worker-defined (e.g. `echo.started`) | workers | stage/severity/progress chosen by the worker |
+
+### SSE stream (`GET /api/v1/projects/{p}/events/stream`)
+
+Bearer-authenticated (fetch streaming, no tokens in URLs), `PROJECT_READ`. Resume with `Last-Event-ID: <seq>`
+(or `?after=`); optional `jobId` / `runId` filters. Events:
+
+| SSE event | id | data |
+|---|---|---|
+| `ready` | — | `{ "latestSequence": n }` once the subscription is registered |
+| `platform-event` | sequenceNumber | a platform event |
+| `gap` | — | `{ "fromSequence", "resumeSequence" }`: more than `max-replay` (5000) missed; read the range through history |
+| `revoked` | — | access lost (session ended, membership removed); the server closes the stream |
+
+Comment lines (`:hb`) every 15 s keep proxies open. Streams close after 30 min; clients reconnect with
+`Last-Event-ID`. Limits: `QAI_EVENT_STREAM_MAX` per instance (503), 10 per user (429).

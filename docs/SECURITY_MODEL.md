@@ -136,3 +136,18 @@ Non-root users in all images; JRE-only runtime image; nginx sets `nosniff`, `X-F
 IP for: logins (success and failure, including locked accounts), refresh-token reuse, logout, user lifecycle, role and membership changes,
 project/environment changes, network allowlist changes, credential create/update/rotate/revoke/reveal, access
 denials and job control actions. Project admins read it at `GET /api/v1/projects/{id}/audit` (`audit.read`).
+
+## Observability data (Phase 3)
+
+* Every event, history, export and stream endpoint requires project membership and `project.read`; the overview
+  only aggregates projects the caller can read (`ProjectAccess.readableProjects()`), and each section checks its
+  own permission (omitted + listed in `restricted` otherwise).
+* Streams are opened with the bearer header (fetch), never a token in the URL. The hub re-checks the session
+  (`SessionGuard`) and membership every 30 s and on each delivery batch; on loss it sends `revoked` and closes.
+  Async SSE dispatches are permitted by the security chain only after the initial request was authenticated.
+* Event metadata is sanitized **before** it is stored (see `EVENT_CONTRACTS.md`); API keys, passwords, cookies,
+  session ids, request/response bodies and model reasoning never reach the database, the stream or exports.
+  Workers may only append events for the job whose lease they hold.
+* Studio: the request re-runs the preflight server-side (environment, URL policy incl. SSRF checks, auth profile,
+  mutation policy, provider key presence, token budget, run time). Mutation mode needs an environment and project
+  policy that allow it, plus explicit approval in the UI.

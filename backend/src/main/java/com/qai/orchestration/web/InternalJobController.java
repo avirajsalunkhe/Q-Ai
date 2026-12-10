@@ -94,6 +94,17 @@ public class InternalJobController {
         return jobs.heartbeat(jobId, request);
     }
 
+    @PostMapping("/{jobId}/events")
+    @Operation(
+        summary = "Append observable progress events (Live Logs); lease holder only, max 50 per call"
+    )
+    public java.util.Map<String, Integer> events(
+        @PathVariable UUID jobId,
+        @Valid @RequestBody com.qai.orchestration.api.WorkerProtocol.WorkerEventsRequest request
+    ) {
+        return java.util.Map.of("accepted", jobs.appendWorkerEvents(jobId, request));
+    }
+
     @PostMapping("/{jobId}/complete")
     @Operation(summary = "Release the lease with an outcome")
     public JobView complete(

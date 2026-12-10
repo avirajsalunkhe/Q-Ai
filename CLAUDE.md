@@ -1,6 +1,6 @@
 # Q-Ai
 
-AI-powered QA automation platform, built in 10 phases. Phases 1 (core architecture + infrastructure) and 2 (auth, RBAC, projects/environments, credential vault, SSRF policy) are complete.
+AI-powered QA automation platform, built in 10 phases. Phases 1 (core architecture + infrastructure), 2 (auth, RBAC, projects/environments, credential vault, SSRF policy) and 3 (dashboard UI, project event log + SSE, AI Studio requests, read models) are complete.
 Read `AGENTS.md` (rules) and `docs/IMPLEMENTATION_STATUS.md` / `docs/PHASE_HANDOFF.md` (state, next steps) first.
 
 ## Stack
@@ -18,6 +18,7 @@ Read `AGENTS.md` (rules) and `docs/IMPLEMENTATION_STATUS.md` / `docs/PHASE_HANDO
 ## Machine gotchas
 - `JAVA_HOME` on this machine is JDK 27; build with Temurin 21: `$env:JAVA_HOME='C:\Program Files\Eclipse Adoptium\jdk-21.0.13.10002-hotspot'; $env:Path="$env:JAVA_HOME\bin;$env:Path"`.
 - Port 3306 is a native MySQL (compose uses 3307). Port 8080 is often used by another local app: local `.env` sets `SERVER_PORT=8081` / `QAI_BACKEND_URL=http://localhost:8081`; run the UI with `VITE_BACKEND_URL=http://localhost:8081`.
+- Integration tests silently skip unless `.env` is loaded into the same PowerShell call that runs `mvnw verify`.
 - Never edit applied Flyway migrations (checksums); `.prettierignore` keeps the formatter off them.
 
 ## Config & secrets

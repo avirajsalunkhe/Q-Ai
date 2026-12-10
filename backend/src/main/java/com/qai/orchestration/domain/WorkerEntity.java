@@ -25,6 +25,10 @@ public class WorkerEntity {
     @Column(nullable = false)
     private List<String> queues;
 
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "job_types")
+    private List<String> jobTypes;
+
     @Column(nullable = false)
     private int concurrency;
 
@@ -58,6 +62,15 @@ public class WorkerEntity {
 
     public List<String> getQueues() {
         return queues;
+    }
+
+    /** Job types the worker advertised; null when the worker does not advertise them (older build). */
+    public List<String> getJobTypes() {
+        return jobTypes;
+    }
+
+    public String getHostname() {
+        return hostname;
     }
 
     public int getConcurrency() {

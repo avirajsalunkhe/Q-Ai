@@ -11,11 +11,17 @@ import com.qai.common.ids.Ids;
 import com.qai.common.web.CorrelationId;
 import com.qai.events.DomainEvent;
 import com.qai.events.DomainEventPublisher;
+import com.qai.events.EventDraft;
+import com.qai.events.EventSeverity;
+import com.qai.events.EventStage;
+import com.qai.events.ProjectEventLog;
 import com.qai.orchestration.api.ErrorInfo;
 import com.qai.orchestration.api.JobState;
 import com.qai.orchestration.api.JobView;
 import com.qai.orchestration.api.WorkerProtocol.CompleteRequest;
 import com.qai.orchestration.api.WorkerProtocol.HeartbeatRequest;
+import com.qai.orchestration.api.WorkerProtocol.WorkerEvent;
+import com.qai.orchestration.api.WorkerProtocol.WorkerEventsRequest;
 import com.qai.orchestration.api.WorkerProtocol.HeartbeatResponse;
 import com.qai.orchestration.api.WorkerProtocol.LeaseRequest;
 import com.qai.orchestration.api.WorkerProtocol.SubmitJobRequest;
@@ -59,6 +65,7 @@ public class JobService {
     private final JobAttemptRepository attempts;
     private final JobDispatcher dispatcher;
     private final DomainEventPublisher events;
+    private final ProjectEventLog projectEvents;
     private final AuditService audit;
     private final OrchestrationProperties properties;
     private final RetryPolicy retryPolicy;
@@ -71,6 +78,7 @@ public class JobService {
         JobAttemptRepository attempts,
         JobDispatcher dispatcher,
         DomainEventPublisher events,
+        ProjectEventLog projectEvents,
         AuditService audit,
         OrchestrationProperties properties,
         Clock clock,
@@ -81,6 +89,7 @@ public class JobService {
         this.attempts = attempts;
         this.dispatcher = dispatcher;
         this.events = events;
+        this.projectEvents = projectEvents;
         this.audit = audit;
         this.properties = properties;
         this.retryPolicy = new RetryPolicy(
@@ -171,8 +180,11 @@ public class JobService {
             now
         );
         jobs.saveAndFlush(job);
-        dispatcher.dispatch(job, now);
+        boolean dispatched = dispatcher.dispatch(job, now);
         publishStateChange(job, null);
+        if (!dispatched) {
+            recordAwaitingWorker(job);
+        }
         audit.record(
             actor,
             "job.submit",
@@ -326,6 +338,38 @@ public class JobService {
         );
     }
 
+    /**
+     * Appends observable steps reported by the worker holding the lease (Live Logs). The backend sets project, job,
+     * correlation id, timestamp and sequence and sanitizes message and metadata.
+     *
+     * @return the number of events stored
+     */
+    @Transactional
+    public int appendWorkerEvents(UUID jobId, WorkerEventsRequest request) {
+        JobEntity job = lockJob(jobId);
+        requireLeaseHolder(job, request.workerId());
+        if (job.getProjectId() == null) {
+            throw new QaiException(ErrorCode.VALIDATION_FAILED, "Job " + jobId + " is not project-scoped; it has no event log");
+        }
+        for (WorkerEvent e : request.events()) {
+            EventDraft draft = new EventDraft(
+                e.eventType(),
+                job.getProjectId(),
+                job.getId(),
+                e.runId() != null ? e.runId() : (job.getType().startsWith("execution.") ? job.getId() : null),
+                e.agentId() != null ? e.agentId() : request.workerId(),
+                e.moduleName(),
+                e.stage(),
+                e.severity(),
+                e.message(),
+                e.metadata(),
+                e.progressPercent()
+            );
+            projectEvents.append(draft, job.getCorrelationId());
+        }
+        return request.events().size();
+    }
+
     /** Releases the lease with the worker's outcome and applies the retry / dead-letter policy. */
     @Transactional
     public JobView complete(UUID jobId, CompleteRequest request) {
@@ -453,8 +497,11 @@ public class JobService {
         Instant now = now();
         if (from == JobState.PAUSED) {
             job.resume(now);
-            dispatcher.dispatch(job, now);
+            boolean dispatched = dispatcher.dispatch(job, now);
             publishStateChange(job, from);
+            if (!dispatched) {
+                recordAwaitingWorker(job);
+            }
         } else if (from == JobState.RUNNING && job.isPauseRequested()) {
             job.withdrawPauseRequest(now);
         } else {
@@ -600,6 +647,57 @@ public class JobService {
                 SOURCE,
                 payload
             )
+        );
+        if (job.getProjectId() != null) {
+            Map<String, Object> details = new LinkedHashMap<>(payload);
+            if (job.getError() != null) {
+                details.put("errorCode", job.getError().code());
+            }
+            projectEvents.append(lifecycleEvent(job, from, details));
+        }
+    }
+
+    /** Live Logs entry for a job state change (stage from the job type; execution jobs also carry the run id). */
+    static EventDraft lifecycleEvent(JobEntity job, JobState from, Map<String, Object> details) {
+        JobState to = job.getState();
+        EventSeverity severity = switch (to) {
+            case FAILED -> EventSeverity.ERROR;
+            case CANCELLED, PARTIALLY_SUCCEEDED -> EventSeverity.WARN;
+            default -> EventSeverity.INFO;
+        };
+        String message = from == null
+            ? "Job " + job.getType() + " created (" + to.name().toLowerCase(java.util.Locale.ROOT) + ")"
+            : "Job " + job.getType() + ": " + from.name() + " -> " + to.name();
+        if (to == JobState.FAILED && job.getError() != null) {
+            message += " (" + job.getError().code() + ")";
+        }
+        EventDraft draft = EventDraft.of(
+            from == null ? "job.created" : "job.state_changed",
+            job.getProjectId(),
+            EventStage.forJobType(job.getType()),
+            severity,
+            message
+        )
+            .withJob(job.getId())
+            .withMetadata(details);
+        return job.getType().startsWith("execution.") ? draft.withRun(job.getId()) : draft;
+    }
+
+    /** The job stays QUEUED because no active worker supports its type; say so in Live Logs. */
+    private void recordAwaitingWorker(JobEntity job) {
+        if (job.getProjectId() == null) {
+            return;
+        }
+        projectEvents.append(
+            EventDraft.of(
+                "job.awaiting_worker",
+                job.getProjectId(),
+                EventStage.forJobType(job.getType()),
+                EventSeverity.WARN,
+                "No active worker supports " + job.getType() + "; the job stays queued until one is registered"
+            )
+                .withJob(job.getId())
+                .withMetadata(Map.of("type", job.getType(), "queue", job.getQueue()))
         );
     }
 

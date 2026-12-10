@@ -6,6 +6,7 @@ import {
   type Job,
   type SubmitJobRequest,
   type WorkerHeartbeat,
+  type WorkerEvent,
   ContractValidator,
 } from "@qai/contracts";
 import { backoffDelay, sleep } from "./backoff.js";
@@ -126,6 +127,25 @@ export class BackendClient {
       body,
       correlationId,
     );
+  }
+
+  /** Appends Live Logs events for a job this worker leases. Returns false when the lease is no longer held. */
+  async emitEvents(
+    jobId: string,
+    workerId: string,
+    events: WorkerEvent[],
+    correlationId: string,
+  ): Promise<boolean> {
+    const body = { workerId, events };
+    this.validator.assert("worker-protocol.schema.json", body, "WorkerEventsRequest");
+    const res = await this.request(
+      "POST",
+      `/internal/v1/jobs/${encodeURIComponent(jobId)}/events`,
+      body,
+      correlationId,
+      [404, 409],
+    );
+    return res.status < 300;
   }
 
   async submit(

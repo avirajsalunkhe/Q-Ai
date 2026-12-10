@@ -69,6 +69,49 @@
       "pattern": "^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)+$",
       "maxLength": 100
     },
+    "EventSeverity": {
+      "title": "EventSeverity",
+      "type": "string",
+      "enum": ["DEBUG", "INFO", "WARN", "ERROR"]
+    },
+    "EventStage": {
+      "title": "EventStage",
+      "description": "Process stage an event belongs to (Live Logs grouping).",
+      "type": "string",
+      "enum": [
+        "SYSTEM",
+        "EXPLORATION",
+        "AGENT_TASK",
+        "AI_REQUEST",
+        "TEST_DESIGN",
+        "SCRIPT_GENERATION",
+        "VALIDATION",
+        "PUBLICATION",
+        "EXECUTION"
+      ]
+    },
+    "TestCategory": {
+      "title": "TestCategory",
+      "type": "string",
+      "enum": [
+        "FUNCTIONAL",
+        "SMOKE",
+        "REGRESSION",
+        "UI",
+        "API",
+        "ACCESSIBILITY",
+        "PERFORMANCE",
+        "SECURITY",
+        "NEGATIVE",
+        "BOUNDARY",
+        "END_TO_END"
+      ]
+    },
+    "Browser": {
+      "title": "Browser",
+      "type": "string",
+      "enum": ["CHROMIUM", "FIREFOX", "WEBKIT"]
+    },
     "ErrorInfo": {
       "title": "ErrorInfo",
       "type": "object",
