@@ -1,6 +1,68 @@
-# Phase handoff: Phase 8 → Phase 9
+# Phase handoff: Phase 9 → Phase 10
 
-## What Phase 9 can rely on
+## What Phase 10 can rely on
+
+* **Change reports** (`change_reports` / `change_items`, `GET /maintenance/change-reports`): one per completed
+  exploration, state BASELINE / NO_CHANGES / CHANGES with counts by classification; emitted as
+  `maintenance.changes_detected` — the "application changed" notification source.
+* **Repository health** (`repository_reconciliations`, event `repository.reconciled`, scheduled CHECK every 6 h) — the
+  "repository inconsistency" notification source.
+* **Failure analyses and flaky history** (`failure_analyses`, `flaky_tests`) for analytics: categories with
+  confidence and basis (SIGNAL vs INFERENCE — keep the distinction in every chart), flaky trends per test.
+* **Events for notifications**: `execution.finished`, `generation.*`, `maintenance.*`, `repository.*` and budget
+  events already flow through the project event log (MySQL authoritative, Redis notifies).
+* **Sweeps**: `MaintenanceSweep` (30 s) shows the pattern for idempotent background processing (claim rows, retry on
+  conflict, never hold a transaction across file or Git I/O).
+
+## Required next (Phase 10)
+
+1. Scheduling of re-exploration and regression (one-time and recurring, time zones, pause/resume, duplicate
+   prevention, missed occurrences, distributed locks) on top of Phase 8 schedules.
+2. Notifications (e-mail, protected webhooks) for generation/execution completion, failures, budget exhaustion,
+   application changes, repository inconsistencies and scheduled results.
+3. CI/CD gates (pass-rate thresholds, deployment smoke, polling, webhook callbacks, GitHub Actions / GitLab examples).
+4. Analytics (measured vs estimated), production Dockerfiles and Compose (nginx, workers, Prometheus, Grafana),
+   backup/restore, retention, cleanup, DLQ, security review, benchmarks, final acceptance report.
+5. Carried over: visual pixel baselines, remote browser providers, DNS pinning for discovery, per-role comparison
+   views, semantic similarity, PDF/DOCX requirements.
+
+## Rules to keep (Phase 9 additions)
+
+* Missing evidence is never a removal; removals, permission and rule changes go to a person.
+* Repairs change evidence references only; steps and expected results are never weakened; every repair is validated
+  before publication and reverted if validation fails.
+* Inferences are labelled as such until a person reviews them; flaky tests are never disabled automatically.
+* Reconciliation and maintenance never delete files or history: quarantine, restore from trusted versions, audit.
+* Git: never push, never write to a protected branch, never overwrite commits Q-AI did not make.
+
+## Upgrade notes (Phase 8 → 9)
+
+1. New optional variables: `QAI_GIT_EXPORT_ROOT`, `QAI_GIT_EXECUTABLE` (backend); intervals
+   `qai.maintenance.sweep-interval` (PT30S) and `qai.maintenance.reconcile-interval` (PT6H). No new secrets, no new
+   permissions. Git on the backend host only if the Git export is used.
+2. Deploy order: backend (Flyway V16), then the frontend. Workers are unchanged.
+3. V16 is additive (new tables; `ck_test_case_versions_source` re-created with MAINTENANCE). Rollback: redeploy the
+   Phase 8 backend; the V16 tables stay and are ignored. Explorations before V16 have no snapshot, so the first
+   exploration after the upgrade is a BASELINE.
+
+## Phase 9 verification record (2026-12-11, Windows 11, Docker 29.9, JDK 21.0.13, Node 26.13)
+
+Backend `mvnw verify` against real MySQL/Redis: 239 unit tests (1 skipped: symlink test on Windows) incl.
+`ChangeClassifierTest` (7), `FailureClassifierTest` (4), ArchUnit; 56 integration tests incl. `MaintenanceIT` (2:
+baseline, unchanged re-exploration → NO_CHANGES/SKIPPED with no run and no new file version; locator change → HIGH
+repair auto-applied by policy with only `evidenceRefs` changed, regeneration publishes only the UI spec, API spec
+version unchanged, repair PUBLISHED; unvisited page → UNCERTAIN with nothing deleted; rule change → review change set;
+reconciliation detects modified/missing/orphaned files and REPAIR restores with quarantine; rollback restores a valid
+version; Git export commits, refuses protected branches and a manually moved branch; module moved under a later
+discovered parent keeps case id/key with the old file replaced; flaky history, quarantine with reason, rules analysis
+SIGNAL vs INFERENCE, review; idempotent run processing). Node: contracts 15, worker-runtime 16, ai-engine 61 (+1
+live-provider skipped), automation-engine 60, frontend 69; typecheck and build. Smoke test 21/21 against the host stack
+on 8081; its two real explorations of `samples/demo-app` produced a BASELINE and a NO_CHANGES report (266 snapshot
+items each, regeneration SKIPPED). Not run: AI failure analysis against a live provider, the container stack.
+
+## Phase 8 → 9 handoff (history)
+
+### What Phase 9 could rely on
 
 * **Execution runs** (backend `execution`, contract `execution.schema.json`): every run records its publication number
   and manifest hash, selection, config, browsers and final outcomes per test and browser target
@@ -17,7 +79,7 @@
 * **Lifecycle hook**: `TestCaseService.markAutomated` (system, after a passing run) and modules'
   `last_executed_at` / `last_execution_status`.
 
-## Required next (Phase 9)
+### Required next (Phase 9) — done in Phase 9 (item 5 partly carried to Phase 10)
 
 1. Change detection between explorations (module ids, content hashes, DOM structure, semantics, navigation, API
    routes/schemas, rules, validation, permissions, visual baselines) with classification; missing evidence is never

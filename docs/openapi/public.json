@@ -563,12 +563,174 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/maintenance/policy": {
+      "get": {
+        "tags": [
+          "Maintenance"
+        ],
+        "operationId": "policy",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Policy"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Maintenance"
+        ],
+        "summary": "Maintenance policy: automatic regeneration, auto-publishing of high-confidence repairs, flaky thresholds",
+        "operationId": "updatePolicy",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Policy"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Policy"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/maintenance/git": {
+      "get": {
+        "tags": [
+          "Maintenance"
+        ],
+        "operationId": "gitSettings",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Settings"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Maintenance"
+        ],
+        "summary": "Git integration: local working repository, unprotected branch, author; Q-AI never pushes",
+        "operationId": "updateGit",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingsInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Settings"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/generation/policy": {
       "get": {
         "tags": [
           "Test generation"
         ],
-        "operationId": "policy",
+        "operationId": "policy_1",
         "parameters": [
           {
             "name": "projectId",
@@ -603,7 +765,7 @@
           "Test generation"
         ],
         "summary": "Which generated drafts need approval before they become test cases (project.update)",
-        "operationId": "updatePolicy",
+        "operationId": "updatePolicy_1",
         "parameters": [
           {
             "name": "projectId",
@@ -650,7 +812,7 @@
           "AI"
         ],
         "summary": "The project's AI policy (allowed providers, fallback, budgets, agent overrides)",
-        "operationId": "policy_1",
+        "operationId": "policy_2",
         "parameters": [
           {
             "name": "projectId",
@@ -685,7 +847,7 @@
           "AI"
         ],
         "summary": "Replace the project's AI policy",
-        "operationId": "updatePolicy_1",
+        "operationId": "updatePolicy_2",
         "parameters": [
           {
             "name": "projectId",
@@ -2260,6 +2422,529 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/maintenance/repairs/{repairId}/reject": {
+      "post": {
+        "tags": [
+          "Maintenance"
+        ],
+        "operationId": "reject",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "repairId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Repair"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/maintenance/repairs/{repairId}/approve": {
+      "post": {
+        "tags": [
+          "Maintenance"
+        ],
+        "summary": "Apply a proposed locator repair; its module is regenerated and validated before publication",
+        "operationId": "approve",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "repairId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Repair"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/maintenance/reconciliations": {
+      "get": {
+        "tags": [
+          "Maintenance"
+        ],
+        "operationId": "reconciliations",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Reconciliation"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Maintenance"
+        ],
+        "summary": "Compare the repository folder, database, manifests and stored versions; REPAIR quarantines and restores",
+        "operationId": "reconcile",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reconciliation"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/maintenance/git/export": {
+      "post": {
+        "tags": [
+          "Maintenance"
+        ],
+        "summary": "Commit the current repository version to the Git branch (refused when the branch has foreign changes)",
+        "operationId": "export",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Export"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/maintenance/git/acknowledge": {
+      "post": {
+        "tags": [
+          "Maintenance"
+        ],
+        "summary": "Clear a refused or failed export after resolving it, so exports resume",
+        "operationId": "acknowledge",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Settings"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/maintenance/flaky/{testKey}/rerun": {
+      "post": {
+        "tags": [
+          "Maintenance"
+        ],
+        "summary": "Controlled re-run of one test with bounded retries (0-3)",
+        "operationId": "rerun",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "testKey",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/maintenance/flaky/{testKey}/decision": {
+      "post": {
+        "tags": [
+          "Maintenance"
+        ],
+        "summary": "Quarantine (keeps running, reported separately), investigate or restore a test",
+        "operationId": "decide",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "testKey",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Decision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlakyTest"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/maintenance/failures/{analysisId}/review": {
+      "post": {
+        "tags": [
+          "Maintenance"
+        ],
+        "operationId": "review",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "analysisId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Analysis"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/maintenance/failures/ai": {
+      "get": {
+        "tags": [
+          "Maintenance"
+        ],
+        "operationId": "aiRequests",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "runId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AiRequest"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Maintenance"
+        ],
+        "summary": "Ask the failure-analysis agent about a run's failures (an ai.orchestrate job)",
+        "operationId": "requestAi",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiRequest"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/jobs/{jobId}/resume": {
       "post": {
         "tags": [
@@ -2509,7 +3194,7 @@
         "tags": [
           "Test generation"
         ],
-        "operationId": "reject",
+        "operationId": "reject_1",
         "parameters": [
           {
             "name": "projectId",
@@ -2564,7 +3249,7 @@
           "Test generation"
         ],
         "summary": "Accept a held draft (creates the case, or applies the update to the reviewed case)",
-        "operationId": "approve",
+        "operationId": "approve_1",
         "parameters": [
           {
             "name": "projectId",
@@ -3005,7 +3690,7 @@
           "Discovery"
         ],
         "summary": "Confirm (COMPLETE) or cancel (CANCEL) a pending manual sign-in. Q-AI never bypasses MFA or CAPTCHA: the person completes them in the browser the automation worker opened.",
-        "operationId": "decide",
+        "operationId": "decide_1",
         "parameters": [
           {
             "name": "projectId",
@@ -3978,7 +4663,7 @@
           "Test generation"
         ],
         "summary": "Approve, reject or retire a requirement and/or set its module (business rules: project.update)",
-        "operationId": "decide_1",
+        "operationId": "decide_2",
         "parameters": [
           {
             "name": "projectId",
@@ -4862,7 +5547,7 @@
           "Test cases"
         ],
         "summary": "Export the matching test cases as Excel (.xlsx), CSV or JSON (at most 5000)",
-        "operationId": "export",
+        "operationId": "export_1",
         "parameters": [
           {
             "name": "projectId",
@@ -5654,6 +6339,297 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/maintenance/repairs": {
+      "get": {
+        "tags": [
+          "Maintenance"
+        ],
+        "operationId": "repairs",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Repair"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/maintenance/git/exports": {
+      "get": {
+        "tags": [
+          "Maintenance"
+        ],
+        "operationId": "exports",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Export"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/maintenance/flaky": {
+      "get": {
+        "tags": [
+          "Maintenance"
+        ],
+        "operationId": "flaky",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FlakyTest"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/maintenance/failures": {
+      "get": {
+        "tags": [
+          "Maintenance"
+        ],
+        "summary": "Failure analyses (rules and AI); every classification is an inference until a person confirms it",
+        "operationId": "failures",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "runId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Analysis"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/maintenance/change-reports": {
+      "get": {
+        "tags": [
+          "Maintenance"
+        ],
+        "summary": "Change reports: each exploration compared with the previous one of its environment and role",
+        "operationId": "reports",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResponseReportSummary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/maintenance/change-reports/{reportId}": {
+      "get": {
+        "tags": [
+          "Maintenance"
+        ],
+        "summary": "A change report with its classified changes and the test cases they affect",
+        "operationId": "report",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "reportId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/jobs": {
       "get": {
         "tags": [
@@ -6100,7 +7076,7 @@
           "Execution"
         ],
         "summary": "The merged Playwright HTML report as a zip",
-        "operationId": "report",
+        "operationId": "report_1",
         "parameters": [
           {
             "name": "projectId",
@@ -6652,7 +7628,7 @@
           "Events"
         ],
         "summary": "Download matching events as NDJSON (oldest first, at most 50,000)",
-        "operationId": "export_1",
+        "operationId": "export_2",
         "parameters": [
           {
             "name": "projectId",
@@ -8091,25 +9067,82 @@
       "Policy": {
         "type": "object",
         "properties": {
-          "autoAccept": {
+          "autoRegenerate": {
             "type": "boolean"
           },
-          "approveHighRisk": {
+          "autoPublishRepairs": {
             "type": "boolean"
           },
-          "approveLowConfidence": {
-            "type": "boolean"
-          },
-          "approveUnverified": {
-            "type": "boolean"
-          },
-          "maxCasesPerRun": {
+          "flakyWindow": {
             "type": "integer",
             "format": "int32"
           },
-          "updatedAt": {
-            "type": "string",
-            "format": "date-time"
+          "flakyThreshold": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "restoreAfterPasses": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "SettingsInput": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "branch": {
+            "type": "string"
+          },
+          "protectedBranches": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "authorName": {
+            "type": "string"
+          },
+          "authorEmail": {
+            "type": "string"
+          }
+        }
+      },
+      "Settings": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "branch": {
+            "type": "string"
+          },
+          "protectedBranches": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "authorName": {
+            "type": "string"
+          },
+          "authorEmail": {
+            "type": "string"
+          },
+          "lastPublication": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "lastCommit": {
+            "type": "string"
+          },
+          "lastError": {
+            "type": "string"
+          },
+          "gitAvailable": {
+            "type": "boolean"
           }
         }
       },
@@ -9368,6 +10401,352 @@
           }
         }
       },
+      "Repair": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "testCaseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "testCaseKey": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "reportId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "executionTestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "pageId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "originalElementId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "originalLocator": {
+            "type": "string"
+          },
+          "candidateElementId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "candidateLocator": {
+            "type": "string"
+          },
+          "confidence": {
+            "type": "string"
+          },
+          "rationale": {
+            "type": "string"
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "state": {
+            "type": "string"
+          },
+          "caseVersionBefore": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "caseVersionAfter": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "scriptRunId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "error": {
+            "type": "string"
+          },
+          "decidedBy": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Finding": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string"
+          }
+        }
+      },
+      "Reconciliation": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "publicationNumber": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "counts": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "findings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Finding"
+            }
+          },
+          "requestedBy": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Export": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "publicationNumber": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "branch": {
+            "type": "string"
+          },
+          "commit": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Decision": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          }
+        }
+      },
+      "FlakyTest": {
+        "type": "object",
+        "properties": {
+          "testKey": {
+            "type": "string"
+          },
+          "testCaseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "path": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "projectName": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "runsObserved": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "flakyRuns": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "failedRuns": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "consecutivePasses": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "recent": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "restorable": {
+            "type": "boolean"
+          },
+          "lastFlakyAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "quarantinedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "quarantinedBy": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Analysis": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "runId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "executionTestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "testCaseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "testKey": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "confidence": {
+            "type": "string"
+          },
+          "basis": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "suggestedAction": {
+            "type": "string"
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          },
+          "review": {
+            "type": "string"
+          },
+          "reviewedBy": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "AiRequest": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "runId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "jobId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "state": {
+            "type": "string"
+          },
+          "error": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "Rejection": {
         "type": "object",
         "properties": {
@@ -10270,18 +11649,6 @@
           "aiMonthlyCostLimitUsd": {
             "type": "number",
             "minimum": -1
-          }
-        }
-      },
-      "Decision": {
-        "type": "object",
-        "properties": {
-          "status": {
-            "type": "string"
-          },
-          "moduleId": {
-            "type": "string",
-            "format": "uuid"
           }
         }
       },
@@ -11383,6 +12750,159 @@
           "unassignedPageCount": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "PageResponseReportSummary": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportSummary"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ReportSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "environmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "appRole": {
+            "type": "string"
+          },
+          "explorationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "baselineExplorationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "explorationState": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "counts": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "regeneration": {
+            "type": "string"
+          },
+          "regenerationNote": {
+            "type": "string"
+          },
+          "scriptRunId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "affectedModules": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "processedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ChangeItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "classification": {
+            "type": "string"
+          },
+          "targetKind": {
+            "type": "string"
+          },
+          "refId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "previousRefId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "moduleId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "confidence": {
+            "type": "string"
+          },
+          "verified": {
+            "type": "boolean"
+          },
+          "affectsScripts": {
+            "type": "boolean"
+          },
+          "before": {
+            "type": "object",
+            "additionalProperties": {}
+          },
+          "after": {
+            "type": "object",
+            "additionalProperties": {}
+          },
+          "impactedCases": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
+      "ReportDetail": {
+        "type": "object",
+        "properties": {
+          "report": {
+            "$ref": "#/components/schemas/ReportSummary"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChangeItem"
+            }
           }
         }
       },

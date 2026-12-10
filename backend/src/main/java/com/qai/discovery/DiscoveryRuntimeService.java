@@ -75,6 +75,7 @@ public class DiscoveryRuntimeService {
     private final CredentialService credentials;
     private final StorageService storage;
     private final KnowledgeGraphService graph;
+    private final ChangeDetectionService changes;
     private final ProjectEventLog events;
     private final NamedParameterJdbcTemplate jdbc;
     private final ObjectMapper json;
@@ -87,11 +88,13 @@ public class DiscoveryRuntimeService {
         CredentialService credentials,
         StorageService storage,
         KnowledgeGraphService graph,
+        ChangeDetectionService changes,
         ProjectEventLog events,
         NamedParameterJdbcTemplate jdbc,
         ObjectMapper json,
         Clock clock
     ) {
+        this.changes = changes;
         this.jobs = jobs;
         this.environments = environments;
         this.authProfiles = authProfiles;
@@ -502,6 +505,8 @@ public class DiscoveryRuntimeService {
                 .addValue("p", job.projectId().toString())
                 .addValue("id", job.id().toString())
         );
+        // Freeze what this exploration observed; it is compared with the previous one once its job has ended.
+        changes.snapshot(job.projectId(), job.id());
     }
 
     // --- interactions (shared with DiscoveryService) --------------------------------------------------------------

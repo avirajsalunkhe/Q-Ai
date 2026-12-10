@@ -154,6 +154,17 @@ New optional variables (automation-engine): `QAI_EXECUTION_WORKSPACE` (per-run w
 intervals `qai.executions.reconcile-interval` (PT10S), `qai.executions.retention-interval` (PT1H),
 `qai.schedules.tick-interval` (PT30S). No new secrets.
 
+## Intelligent maintenance (Phase 9)
+
+Nothing to install. Re-explore an environment (Application Explorer) and open **Maintenance**: each completed
+exploration is compared with the previous one of its environment and role; affected modules are regenerated
+(policy `autoRegenerate`, on by default) and locator repairs are proposed (applied automatically only when
+`autoPublishRepairs` is on and the repair is HIGH confidence). Failures and flaky tests of every finished run appear in
+the Failures and Flaky tabs. **Repository & Git** runs a reconciliation (CHECK or REPAIR) and configures the optional
+local Git export: Git must be installed on the backend host; set `QAI_GIT_EXPORT_ROOT` / `QAI_GIT_EXECUTABLE` if the
+defaults do not fit. Backend intervals: `qai.maintenance.sweep-interval` (PT30S), `qai.maintenance.reconcile-interval`
+(PT6H). No new secrets.
+
 ## Profiles
 
 | Profile | Use | Differences |

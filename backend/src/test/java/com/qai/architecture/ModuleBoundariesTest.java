@@ -202,7 +202,10 @@ class ModuleBoundariesTest {
                 "configuration",
                 "orchestration",
                 "agents",
+                "discovery",
+                "testcases",
                 "testrepository",
+                "generation",
                 "execution",
                 "events",
                 "audit"

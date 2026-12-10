@@ -211,6 +211,21 @@ size, SHA-256, `expires_at`. **execution_limits**: one row of administrator limi
 prefix, SHA-256 of the token, creator, last use, expiry, revocation. **schedules** gained selection, config, last
 run, last error and a version.
 
+## Key tables (Phase 9, V16, additive)
+
+`test_case_versions.source` also allows MAINTENANCE. **graph_snapshots** (exploration, environment, role, state,
+item count) and **graph_snapshot_items** (kind MODULE / PAGE / ELEMENT / ENDPOINT / ACCESS / NAVIGATION, key,
+reference, module, page key, fingerprint, detail JSON). **change_reports** (one per snapshot: baseline, state,
+counts, regeneration NONE / SKIPPED / QUEUED / PENDING_REVIEW / FAILED, script run, affected modules) and
+**change_items** (classification, target, before/after, confidence, verified, affects scripts, impacted cases).
+**maintenance_policies** (one row per project). **locator_repairs** (case, original and candidate element and
+locator, confidence, checks, state, case versions, script run; unique per case + original + candidate).
+**failure_analyses** (unique per test + source RULES / AI; category, confidence, basis SIGNAL / INFERENCE, evidence,
+review) and **failure_analysis_requests**. **flaky_tests** (PK project + test key; state, counters, recent outcomes,
+quarantine reason). **maintenance_processed_runs** (idempotent run processing). **repository_reconciliations**
+(mode, state, counts, findings). **git_integrations** (branch, protected branches, author, last publication and
+commit) and **git_exports**.
+
 ## Test database
 
 `qai_it` (created by `infrastructure/mysql/init/01-test-database.sh`) is rebuilt by the integration tests with

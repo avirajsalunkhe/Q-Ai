@@ -300,3 +300,56 @@ expirable and revocable; they are not accepted by any other API. Runs they start
 After a run finalizes, READY_FOR_AUTOMATION cases whose tests passed on every browser of that run (PASSED or FLAKY,
 none failed) become AUTOMATED through the normal lifecycle rules (audited as `execution:{run}`); modules record their
 last execution status. Failures never demote a case automatically (that is Phase 9's failure analysis).
+
+**D59. Change detection compares per-exploration snapshots, never the live graph.**
+The knowledge graph is upserted in place, so every completed exploration writes a snapshot (`graph_snapshots` /
+`graph_snapshot_items`: modules, pages, elements, endpoints, role access, navigation; at most 20 000 items) when the
+worker reports its final statistics. Once the exploration's job is terminal, the snapshot is compared with the previous
+successful snapshot of the same environment and role. Dynamic values (UUIDs, dates, long hex, numbers) are normalized
+before hashing, so a count or an id in a title is not a change.
+
+**D60. Missing evidence is never a removal.**
+Something not observed again is UNCERTAIN (informational, affects no script). REMOVED needs verification: a page that
+answered 404/410, or an element absent from a visible page observed in a fully SUCCEEDED exploration with no
+equivalent element. Removals, permission and business-rule changes are proposed to a person as a change set; nothing
+is archived or deleted automatically.
+
+**D61. Regeneration is selective and deterministic.**
+Impacted cases come from the traceability links (`test_case_links`); only their modules are regenerated, through the
+deterministic builder (no AI), with manual files preserved. Publication content-hash deduplication keeps every
+unchanged file at its version, so an API spec is untouched when only the UI changed and an unchanged re-exploration
+creates no run at all (SKIPPED). A generated file whose cases all moved to another module directory (parent
+discovered later, rename, merge) is replaced by the new file instead of being kept beside it; case ids and keys never
+change.
+
+**D62. A locator repair re-points evidence; it never edits the test.**
+A repair moves one `UI_ELEMENT` reference of a case to an equivalent element (same page, kind, role, normalized name
+and rules) and writes a new case version (source MAINTENANCE, status kept) after checking that nothing else changed.
+The original element row and earlier versions stay. The module is then regenerated and must pass the normal
+validation before publication; a rejected or failed run restores the evidence. Repairs are proposed by default;
+`autoPublishRepairs` applies only HIGH-confidence ones, still validated.
+
+**D63. Failure analysis labels inferences.**
+Rules classify every failed, timed-out or flaky final outcome into nine categories. Only platform observations (FLAKY =
+failed then passed in one run) are SIGNALs; everything else is an INFERENCE with a confidence, shown as unconfirmed
+until a person confirms or rejects it. AI analysis is optional (an `ai.orchestrate` job with the `failure-analysis`
+agent, project budget and provider rules apply) and is stored as a separate AI-sourced inference.
+
+**D64. Flaky tests are managed by people.**
+History (`flaky_tests`) is folded once per finished run (claimed in `maintenance_processed_runs`): STABLE → SUSPECTED →
+FLAKY when flaky runs in the window reach the threshold. QUARANTINED (reason required), INVESTIGATING and RESTORED are
+decisions by a person; quarantined tests keep running and reporting. A controlled rerun runs one test with 0-3 retries
+and traces on.
+
+**D65. Reconciliation quarantines, it never deletes.**
+CHECK compares the tree, the database rows, the manifest and the blobs of the head version. REPAIR moves changed and
+unknown files to quarantine, recovers a missing blob only from a file whose hash matches, then rebuilds the tree from
+the head's committed publication; database differences are CONFLICTs for a person. Every repair is audited.
+Scheduled checks (every 6 h) never repair.
+
+**D66. Git export is local and conservative.**
+Optional per project: Q-AI commits each validated version to an unprotected branch of a local working repository
+(hooks disabled, isolated Git configuration) and never pushes. It refuses when the branch is protected
+(`main`, `master`, `develop`, `release/*` by default), checked out elsewhere, dirty, or moved since Q-AI's last commit
+(manual work is never overwritten). Rollback in Q-AI is a new version, so the next export commits it.
+

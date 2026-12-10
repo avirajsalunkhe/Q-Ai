@@ -206,6 +206,24 @@ Published scripts are still untrusted code; the platform now runs them.
 * **CI tokens:** D57. **Schedules:** creating or changing one needs `schedule.manage` and `execution.run`; scheduled
   runs are attributed to the schedule and still pass every limit.
 
+## Intelligent maintenance (Phase 9)
+
+* **Permissions reuse the existing set:** change reports need `exploration.read`; repairs, reconciliation and Git
+  export need `script.read` / `script.edit`; the policy and Git settings need `project.update`; failure analysis and
+  flaky decisions need `execution.read` / `execution.run`. Every method starts with `ProjectAccess.require`.
+* **No silent destruction:** missing evidence never removes anything (D60), reconciliation quarantines instead of
+  deleting (D65), flaky tests are never disabled automatically (D64), repairs never change steps or assertions (D62).
+* **Inferences are labelled:** failure categories are inferences unless observed (D63); AI analysis runs only with an
+  approved provider and the project budget.
+* **Git:** local only, no push, hooks disabled (`core.hooksPath` to an empty folder), system/global Git configuration
+  ignored, `GIT_*` environment variables stripped, protected branches refused, author name and e-mail validated.
+  The working repository contains only published test files (no credentials: tests receive storage states at run
+  time, never secrets).
+* **Audit:** `maintenance.policy_update`, `maintenance.repair_apply` / `repair_reject`, `testcase.repair`,
+  `maintenance.flaky_quarantined` / `flaky_investigating` / `flaky_restored`, `maintenance.analysis_review`,
+  `maintenance.ai_analysis_request`, `repository.reconcile_check` / `reconcile_repair`,
+  `git.settings_update`, `git.export`.
+
 ## Containers
 
 Non-root users in all images; JRE-only runtime image; nginx sets `nosniff`, `X-Frame-Options: DENY`,

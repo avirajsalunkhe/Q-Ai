@@ -930,6 +930,16 @@ public class PublicationService {
             onDisk.isPresent() &&
             sha256(onDisk.get()).equals(head.manifestSha256())
         ) return false;
+        return rebuildTree(projectId);
+    }
+
+    /**
+     * Rebuilds the on-disk tree from the head publication's plan and its hash-checked blobs, whatever is on disk
+     * (repository reconciliation). Returns false when there is nothing to rebuild from.
+     */
+    public boolean rebuildTree(UUID projectId) {
+        Head head = head(projectId);
+        if (head.number() == 0) return false;
         List<Prepared> committed = preparedOf(
             "project_id = :p AND publication_number = :n AND state = 'COMMITTED'",
             p(projectId).addValue("n", head.number())

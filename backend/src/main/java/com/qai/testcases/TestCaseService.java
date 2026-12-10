@@ -708,6 +708,101 @@ public class TestCaseService {
         return marked;
     }
 
+    /** The result of re-pointing a case's evidence: the version before and the new version. */
+    public record Repointed(UUID caseId, String key, UUID moduleId, int versionBefore, int versionAfter) {}
+
+    /**
+     * Maintenance (locator repair): a new version whose only difference is that one UI element reference moves to
+     * an equivalent element. Steps, expected results and every other field are unchanged (enforced), the status is
+     * kept, and earlier versions stay in history. Callers check access.
+     */
+    @Transactional
+    public Repointed repointEvidence(
+        UUID projectId,
+        UUID caseId,
+        UUID fromElement,
+        UUID toElement,
+        int expectedVersion,
+        String actor,
+        String note
+    ) {
+        store.lock(projectId);
+        Existing e = store
+            .find(projectId, caseId)
+            .orElseThrow(() -> QaiException.notFound("Test case", caseId));
+        if ("ARCHIVED".equals(e.status())) throw new QaiException(
+            ErrorCode.CONFLICT,
+            "Archived test cases are not repaired"
+        );
+        if (e.currentVersion() != expectedVersion) throw new QaiException(
+            ErrorCode.CONFLICT,
+            "Test case " + e.key() + " changed since the repair was proposed (version " + e.currentVersion() + ")"
+        );
+        Content c = store
+            .content(projectId, caseId, null)
+            .orElseThrow(() -> QaiException.notFound("Test case", caseId));
+        List<Ref> refs = c.evidenceRefs() == null ? List.of() : c.evidenceRefs();
+        List<Ref> moved = new ArrayList<>();
+        boolean found = false;
+        for (Ref r : refs) {
+            if ("UI_ELEMENT".equals(r.kind()) && fromElement.equals(r.id())) {
+                found = true;
+                Ref replacement = new Ref("UI_ELEMENT", toElement, r.label());
+                if (!moved.contains(replacement)) moved.add(replacement);
+            } else if (!moved.contains(r)) moved.add(r);
+        }
+        if (!found) throw new QaiException(
+            ErrorCode.CONFLICT,
+            "Test case " + e.key() + " no longer cites the element being repaired"
+        );
+        List<String> unknown = unknownRefs(projectId, moved);
+        if (!unknown.isEmpty()) throw new QaiException(
+            ErrorCode.VALIDATION_FAILED,
+            String.join("; ", unknown)
+        );
+        Content repaired = c.withEvidenceRefs(moved);
+        // Never weaken a test: nothing but the evidence references may differ.
+        for (FieldChange f : diff(c, repaired)) if (!"evidenceRefs".equals(f.field())) throw new IllegalStateException(
+            "A locator repair must not change " + f.field()
+        );
+        Written w = store.update(
+            projectId,
+            e,
+            new Write(e.moduleId(), repaired, "MAINTENANCE", actor, clip(note), null),
+            true
+        );
+        audit.record(
+            Actor.system(actor),
+            "testcase.repair",
+            "test_case",
+            caseId.toString(),
+            projectId,
+            Outcome.SUCCESS,
+            Map.of(
+                "key",
+                e.key(),
+                "from",
+                fromElement.toString(),
+                "to",
+                toElement.toString(),
+                "version",
+                w.version()
+            )
+        );
+        events.append(
+            EventDraft.of(
+                "testcase.updated",
+                projectId,
+                EventStage.TEST_DESIGN,
+                EventSeverity.INFO,
+                "Test case " + e.key() + ": evidence re-pointed to an equivalent element (version " + w.version() + ")"
+            ).withMetadata(
+                Map.of("testCaseId", caseId.toString(), "key", e.key(), "version", w.version())
+            )
+        );
+        return new Repointed(caseId, e.key(), e.moduleId(), e.currentVersion(), w.version());
+    }
+
     /** Applies one action to many cases; each case succeeds or fails on its own (all-or-nothing per case). */
     @Transactional
     public BulkResult bulk(UUID projectId, BulkAction a) {

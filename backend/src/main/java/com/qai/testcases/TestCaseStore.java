@@ -291,6 +291,14 @@ public class TestCaseStore {
      * A reviewed case whose content changes returns to DRAFT, because its validation no longer applies.
      */
     public Written update(UUID projectId, Existing e, Write w) {
+        return update(projectId, e, w, false);
+    }
+
+    /**
+     * @param keepStatus keep the lifecycle status (maintenance versions that only re-point evidence); otherwise a
+     *     reviewed case goes back to DRAFT for re-validation
+     */
+    public Written update(UUID projectId, Existing e, Write w, boolean keepStatus) {
         String hash = TestCaseRules.contentHash(w.content(), w.moduleId());
         if (hash.equals(e.contentSha256())) {
             return new Written(
@@ -303,7 +311,7 @@ public class TestCaseStore {
         }
         int version = e.currentVersion() + 1;
         Instant now = clock.instant();
-        String status = TestCaseRules.reviewed(e.status())
+        String status = !keepStatus && TestCaseRules.reviewed(e.status())
             ? "DRAFT"
             : e.status();
         int n = jdbc.update(

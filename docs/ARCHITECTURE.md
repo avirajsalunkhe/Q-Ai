@@ -82,6 +82,24 @@ automation-engine `src/execution/`: `run.ts` (handler), `plan.ts` (selection, ke
 Frontend `pages/dashboard/ExecutionPages.tsx`, `SchedulesPage.tsx`, `pages/project/CiTokensTab.tsx`,
 `pages/ExecutionLimitsPage.tsx`, `lib/executions.ts`.
 
+### Intelligent maintenance (Phase 9)
+
+```
+ exploration completes ─► ChangeDetectionService.snapshot (graph_snapshots)
+ MaintenanceSweep (30 s) ─► detect: compare with previous snapshot (same environment + role) ─► change_reports/items
+                         ─► process: LOCATOR → locator_repairs (auto-apply HIGH by policy)
+                                     REMOVED / PERMISSION / BUSINESS_RULE → change set for review
+                                     other script-affecting changes → ScriptRunService.submitSystem(modules)
+                         ─► followRepairs: run PUBLISHED → repair PUBLISHED; REJECTED/FAILED → evidence restored
+                         ─► TestHealthService.processRuns: flaky history + rules analysis (+ repairs from LOCATOR failures)
+                         ─► Git export of new versions (if enabled)
+ Reconciliation (6 h, CHECK only; REPAIR on request) ─► quarantine + rebuild from the head publication
+```
+
+Change detection lives in `discovery` (it owns the graph); repairs, analysis and flaky management in `maintenance`;
+reconciliation and Git export in `testrepository`. Regeneration reuses the Phase 7 pipeline unchanged (deterministic
+builder, validation, atomic publication), so maintenance never writes repository files itself.
+
 ### Script generation and repository (Phase 7)
 
 ```

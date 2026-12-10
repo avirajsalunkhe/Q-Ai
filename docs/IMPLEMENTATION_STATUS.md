@@ -1,6 +1,23 @@
 # Implementation status
 
-Last updated: 2026-12-11 (end of Phase 8).
+Last updated: 2026-12-11 (end of Phase 9).
+
+## Done in Phase 9: intelligent maintenance and change detection
+
+| Area | Status | Evidence |
+|---|---|---|
+| Per-exploration graph snapshots; comparison with the previous successful snapshot of the same environment and role; dynamic values normalized | ✅ | `ChangeClassifierTest`, `MaintenanceIT` |
+| Classification NEW / MODIFIED / REMOVED / LOCATOR / API_CONTRACT / BUSINESS_RULE / PERMISSION / VISUAL / INTEGRATION / UNCERTAIN; missing evidence → UNCERTAIN, verified removals only | ✅ | `ChangeClassifierTest`, `MaintenanceIT` (unvisited page kept) |
+| Selective regeneration through traceability: unchanged re-exploration → no run, no new file version; UI-only change → only the UI spec gets a new version | ✅ | `MaintenanceIT` |
+| Module ownership: parent discovered after child moves the module, regenerated file replaces the old path, case id/key and history kept | ✅ | `MaintenanceIT`, `DiscoveryIT` |
+| Locator repair from evidence (equivalence checks, new case version with only evidence changed, validated regeneration, policy-gated auto-apply, revert on failed validation) | ✅ | `MaintenanceIT` |
+| Failure analysis (rules for 9 categories, SIGNAL vs INFERENCE, review; optional AI via `failure-analysis` agent) | ✅ | `FailureClassifierTest`, `MaintenanceIT` (AI path: unit-level only) |
+| Flaky management: history, thresholds, quarantine with reason, investigation, restoration, controlled rerun; never auto-disabled | ✅ | `MaintenanceIT` |
+| Repository reconciliation: missing / modified / orphaned / manifest / blob checks; REPAIR quarantines and restores; audited | ✅ | `MaintenanceIT` |
+| Rollback restores a valid version (reconciliation consistent afterwards) | ✅ | `MaintenanceIT` |
+| Optional local Git export (no push, protected branches refused, manual commits never overwritten) | ✅ | `MaintenanceIT` (runs when Git is installed) |
+| UI: Maintenance page (changes, repairs, failures, flaky, repository & Git) | ✅ | frontend typecheck, tests, build |
+| Flyway V16 | ✅ | ITs (clean migrate) |
 
 ## Done in Phase 8: test execution engine and reporting
 
@@ -132,12 +149,19 @@ runtime; ai-engine and automation-engine (real Chromium); frontend shell; Docker
 
 ## Not implemented (later phases)
 
-Change detection, self-healing and failure analysis (Phase 9), notifications and analytics (Phase 10), PDF/DOCX
+Notifications, analytics and production packaging (Phase 10), PDF/DOCX
 requirement uploads, embedding-based (semantic) similarity, form
 submission in approved mutation environments, per-role comparison views, notifications and
-the integrations listed as "not available" in the UI, self-healing, S3 storage, e-mail delivery of
+the integrations listed as "not available" in the UI, S3 storage, e-mail delivery of
 activation/reset links, the MFA factor flow (TOTP/WebAuthn), KMS-backed key wrapping.
 ## Known limitations
+
+* Change detection compares observed structure; visual changes are detected only from screenshot hashes (no pixel
+  baseline), and VISUAL changes are informational.
+* AI failure analysis was exercised at unit level (job submission and result mapping), not against a live provider.
+* Locator repair candidates come only from elements observed on the same page; a renamed control (different
+  accessible name) is a removal + new element, proposed for review, not a repair.
+* Git export is local; pushing and pull requests are left to people (PR-ready branch and commit summaries).
 
 * Process isolation cannot stop test code from opening sockets that bypass the egress proxy (the Node permission
   model has no per-host network rule); use container isolation where Docker is available (D55). The proxy sees

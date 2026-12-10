@@ -149,6 +149,21 @@ Audit actions: `execution.start`, `execution.cancel`, `execution.limits_update`,
 `schedule.create`, `schedule.update`, `schedule.delete`. Events never carry credentials, storage states or file
 contents; error texts are sanitized.
 
+### Phase 9 maintenance events
+
+| Event | Stage | Meaning |
+|---|---|---|
+| `maintenance.changes_detected` | EXPLORATION | A change report was produced (counts by classification) |
+| `maintenance.review_proposed` (WARN) | TEST_DESIGN | Removals, permission or rule changes proposed to a person (change set) |
+| `maintenance.repair_proposed` / `maintenance.repair_applied` / `maintenance.repair_failed` | VALIDATION | Locator repair lifecycle |
+| `maintenance.run_analysed` | EXECUTION | Failures of a finished run classified (inferences); tests that became flaky |
+| `maintenance.flaky_quarantined` / `flaky_investigating` / `flaky_restored` | EXECUTION | A person's flaky-test decision |
+| `testcase.updated` | TEST_DESIGN | A repair re-pointed a case's evidence (new version, source MAINTENANCE) |
+| `repository.reconciled` | PUBLICATION | Reconciliation result (CONSISTENT / REPAIRED / CONFLICTS / INCONSISTENT) |
+| `repository.git_committed` / `repository.git_refused` / `repository.git_failed` | PUBLICATION | Git export result |
+
+No new job types: regeneration uses `script.build`, controlled reruns `execution.run`, AI analysis `ai.orchestrate`.
+
 ## Project events (Phase 3, `platform-event.schema.json`)
 
 The observable activity log of a project, separate from the internal `qai:events` stream. Stored in MySQL

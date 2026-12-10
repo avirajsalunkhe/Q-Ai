@@ -230,6 +230,21 @@ Under `/api/v1/projects/{projectId}` unless noted.
 The legacy `GET /execution-runs` and `/execution-runs/{id}/results` (Phase 1 listing) read the new run state and
 attempts.
 
+### Phase 9: intelligent maintenance (`maintenance.schema.json`)
+
+Under `/api/v1/projects/{projectId}/maintenance`.
+
+| Route | Permission | Purpose |
+|---|---|---|
+| `GET /change-reports` · `GET /change-reports/{id}` | `exploration.read` | Paged reports (state BASELINE / NO_CHANGES / CHANGES, counts, regeneration); detail with items and impacted cases |
+| `GET /policy` · `PUT /policy` | `exploration.read` · `project.update` | Auto-regenerate, auto-apply HIGH repairs, flaky window/threshold, restore-after passes |
+| `GET /repairs?state=` · `POST /repairs/{id}/approve` · `POST /repairs/{id}/reject` | `script.read` · `script.edit` | Locator repairs (PROPOSED → APPLIED → PUBLISHED; REJECTED / FAILED / SUPERSEDED) |
+| `GET /failures?runId=&category=` · `POST /failures/{id}/review` `{review}` | `execution.read` · `execution.run` | Failure analyses (RULES / AI; SIGNAL / INFERENCE); CONFIRMED / REJECTED |
+| `POST /failures/ai` `{runId}` (202) · `GET /failures/ai?runId=` | `execution.run` · `execution.read` | Optional AI analysis of a run's failures (`ai.orchestrate`, agent `failure-analysis`) |
+| `GET /flaky?state=` · `POST /flaky/{testKey}/decision` `{state, reason, notes}` · `POST /flaky/{testKey}/rerun` `{retries}` (202) | `execution.read` · `execution.run` | Flaky history; QUARANTINED (reason required) / INVESTIGATING / RESTORED; controlled rerun |
+| `POST /reconciliations` `{mode: CHECK\|REPAIR}` · `GET /reconciliations` | `script.edit` (REPAIR) / `script.read` | Repository reconciliation and its history |
+| `GET /git` · `PUT /git` · `POST /git/export` · `POST /git/acknowledge` · `GET /git/exports` | `script.read` · `project.update` · `script.edit` | Optional local Git export (never pushed) |
+
 ## Internal API (`/internal/v1`, header `X-Qai-Internal-Token`, never exposed by nginx)
 
 Phase 3 added `POST /internal/v1/jobs/{jobId}/events` (`WorkerEventsRequest` → `{accepted}`; 409 unless the

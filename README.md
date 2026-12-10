@@ -16,7 +16,10 @@ script repository with rollback and a code viewer/editor (Phase 7), and isolated
 published repository (Chromium, Firefox, WebKit, Chrome/Edge; desktop, mobile, tablet) in hardened containers or a
 permission-restricted process behind an egress proxy, with sharding, retries kept apart from final outcomes, live
 logs, merged HTML/JSON/JUnit reports, artifacts, schedules and CI tokens (Phase 8; see [docs/CI.md](docs/CI.md)).
-Intelligent maintenance and change detection come next; see
+Intelligent maintenance (Phase 9) compares every exploration with the previous one (missing evidence is never a
+removal), regenerates only affected scripts, repairs locators from evidence without weakening assertions, classifies
+failures (labelled inferences), manages flaky tests, reconciles the repository and optionally commits validated
+versions to a local Git branch. Production readiness comes next; see
 [docs/PHASE_HANDOFF.md](docs/PHASE_HANDOFF.md) and [docs/SECURITY_MODEL.md](docs/SECURITY_MODEL.md).
 
 First sign-in: the backend creates a SUPER_ADMIN from `QAI_BOOTSTRAP_ADMIN_EMAIL` / `QAI_BOOTSTRAP_ADMIN_PASSWORD`

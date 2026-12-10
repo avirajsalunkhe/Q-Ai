@@ -18,9 +18,9 @@ describe("permission-based navigation", () => {
       project ? new Set(project) : null,
     ).map((s) => s.to);
 
-  it("defines all sixteen sections", () => {
-    expect(NAV_SECTIONS).toHaveLength(16);
-    expect(new Set(NAV_SECTIONS.map((s) => s.to)).size).toBe(16);
+  it("defines all seventeen sections", () => {
+    expect(NAV_SECTIONS).toHaveLength(17);
+    expect(new Set(NAV_SECTIONS.map((s) => s.to)).size).toBe(17);
   });
 
   it("hides project sections until a project with the permission is selected", () => {

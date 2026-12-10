@@ -1,0 +1,1074 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.q-ai.internal/v1/maintenance.schema.json",
+  "title": "MaintenanceContracts",
+  "description": "Phase 9 intelligent maintenance: change reports between explorations, locator repairs, failure analysis, flaky test management, repository reconciliation and the optional Git integration.",
+  "$defs": {
+    "Confidence": {
+      "title": "Confidence",
+      "type": "string",
+      "enum": [
+        "HIGH",
+        "MEDIUM",
+        "LOW"
+      ]
+    },
+    "ChangeClassification": {
+      "title": "ChangeClassification",
+      "type": "string",
+      "enum": [
+        "NEW",
+        "MODIFIED",
+        "REMOVED",
+        "LOCATOR",
+        "API_CONTRACT",
+        "BUSINESS_RULE",
+        "PERMISSION",
+        "VISUAL",
+        "INTEGRATION",
+        "UNCERTAIN"
+      ],
+      "description": "UNCERTAIN = something was not observed again; missing evidence is never a removal. REMOVED is used only when the newer exploration verified it (404/410, or a visible page observed in a fully successful exploration without the element and without an equivalent)."
+    },
+    "ChangeReportState": {
+      "title": "ChangeReportState",
+      "type": "string",
+      "enum": [
+        "BASELINE",
+        "NO_CHANGES",
+        "CHANGES"
+      ]
+    },
+    "Regeneration": {
+      "title": "Regeneration",
+      "type": "string",
+      "enum": [
+        "NONE",
+        "SKIPPED",
+        "QUEUED",
+        "PENDING_REVIEW",
+        "FAILED"
+      ],
+      "description": "SKIPPED: nothing affecting scripts changed, so no regeneration ran and no file changed."
+    },
+    "ChangeReportSummary": {
+      "title": "ChangeReportSummary",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "environmentId",
+        "appRole",
+        "explorationId",
+        "baselineExplorationId",
+        "explorationState",
+        "state",
+        "counts",
+        "regeneration",
+        "regenerationNote",
+        "scriptRunId",
+        "affectedModules",
+        "createdAt",
+        "processedAt"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "environmentId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "appRole": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "explorationId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "baselineExplorationId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "explorationState": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "state": {
+          "$ref": "#/$defs/ChangeReportState"
+        },
+        "counts": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "regeneration": {
+          "$ref": "#/$defs/Regeneration"
+        },
+        "regenerationNote": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 500
+        },
+        "scriptRunId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "affectedModules": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "processedAt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        }
+      }
+    },
+    "ChangeItem": {
+      "title": "ChangeItem",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "classification",
+        "targetKind",
+        "refId",
+        "previousRefId",
+        "moduleId",
+        "summary",
+        "confidence",
+        "verified",
+        "affectsScripts",
+        "before",
+        "after",
+        "impactedCases"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "classification": {
+          "$ref": "#/$defs/ChangeClassification"
+        },
+        "targetKind": {
+          "title": "ChangeTarget",
+          "type": "string",
+          "enum": [
+            "MODULE",
+            "PAGE",
+            "ELEMENT",
+            "ENDPOINT",
+            "ACCESS",
+            "NAVIGATION"
+          ]
+        },
+        "refId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "previousRefId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "moduleId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "confidence": {
+          "$ref": "#/$defs/Confidence"
+        },
+        "verified": {
+          "type": "boolean"
+        },
+        "affectsScripts": {
+          "type": "boolean"
+        },
+        "before": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "after": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "impactedCases": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      }
+    },
+    "ChangeReport": {
+      "title": "ChangeReport",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "report",
+        "items"
+      ],
+      "properties": {
+        "report": {
+          "$ref": "#/$defs/ChangeReportSummary"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ChangeItem"
+          }
+        }
+      }
+    },
+    "MaintenancePolicy": {
+      "title": "MaintenancePolicy",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "autoRegenerate",
+        "autoPublishRepairs",
+        "flakyWindow",
+        "flakyThreshold",
+        "restoreAfterPasses"
+      ],
+      "properties": {
+        "autoRegenerate": {
+          "type": "boolean"
+        },
+        "autoPublishRepairs": {
+          "type": "boolean",
+          "description": "Apply HIGH-confidence locator repairs without a person (still validated before publication)."
+        },
+        "flakyWindow": {
+          "type": "integer",
+          "minimum": 3,
+          "maximum": 50
+        },
+        "flakyThreshold": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50
+        },
+        "restoreAfterPasses": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      }
+    },
+    "LocatorRepair": {
+      "title": "LocatorRepair",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "testCaseId",
+        "testCaseKey",
+        "source",
+        "reportId",
+        "executionTestId",
+        "pageId",
+        "originalElementId",
+        "originalLocator",
+        "candidateElementId",
+        "candidateLocator",
+        "confidence",
+        "rationale",
+        "checks",
+        "state",
+        "caseVersionBefore",
+        "caseVersionAfter",
+        "scriptRunId",
+        "error",
+        "decidedBy",
+        "createdAt",
+        "updatedAt"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "testCaseId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "testCaseKey": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "source": {
+          "title": "RepairSource",
+          "type": "string",
+          "enum": [
+            "CHANGE_DETECTION",
+            "FAILURE"
+          ]
+        },
+        "reportId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "executionTestId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "pageId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "originalElementId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "originalLocator": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "candidateElementId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "candidateLocator": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "confidence": {
+          "$ref": "#/$defs/Confidence"
+        },
+        "rationale": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 300
+          }
+        },
+        "state": {
+          "title": "RepairState",
+          "type": "string",
+          "enum": [
+            "PROPOSED",
+            "APPLIED",
+            "PUBLISHED",
+            "REJECTED",
+            "FAILED",
+            "SUPERSEDED"
+          ]
+        },
+        "caseVersionBefore": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "caseVersionAfter": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "scriptRunId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "error": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 1000
+        },
+        "decidedBy": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "description": "Moves a case's evidence from a stale element to an equivalent one. Only the evidence reference changes (steps and expected results are untouched); the original element and earlier case versions are kept."
+    },
+    "FailureCategory": {
+      "title": "FailureCategory",
+      "type": "string",
+      "enum": [
+        "APPLICATION_DEFECT",
+        "AUTOMATION_DEFECT",
+        "LOCATOR",
+        "ENVIRONMENT",
+        "AUTH",
+        "TEST_DATA",
+        "INFRASTRUCTURE",
+        "FLAKY",
+        "UNKNOWN"
+      ]
+    },
+    "FailureAnalysis": {
+      "title": "FailureAnalysis",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "runId",
+        "executionTestId",
+        "testCaseId",
+        "testKey",
+        "title",
+        "source",
+        "category",
+        "confidence",
+        "basis",
+        "summary",
+        "suggestedAction",
+        "evidence",
+        "review",
+        "reviewedBy",
+        "createdAt"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "runId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "executionTestId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "testCaseId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "testKey": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "source": {
+          "title": "AnalysisSource",
+          "type": "string",
+          "enum": [
+            "RULES",
+            "AI"
+          ]
+        },
+        "category": {
+          "$ref": "#/$defs/FailureCategory"
+        },
+        "confidence": {
+          "$ref": "#/$defs/Confidence"
+        },
+        "basis": {
+          "title": "AnalysisBasis",
+          "type": "string",
+          "enum": [
+            "SIGNAL",
+            "INFERENCE"
+          ],
+          "description": "SIGNAL = observed by the platform; INFERENCE = a pattern or AI conclusion, never confirmed until a person reviews it."
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "suggestedAction": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 1000
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        },
+        "review": {
+          "title": "AnalysisReview",
+          "type": "string",
+          "enum": [
+            "UNREVIEWED",
+            "CONFIRMED",
+            "REJECTED"
+          ]
+        },
+        "reviewedBy": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "AiAnalysisRequest": {
+      "title": "AiAnalysisRequest",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "runId",
+        "jobId",
+        "state",
+        "error",
+        "createdAt"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "runId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "jobId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "state": {
+          "title": "AiAnalysisState",
+          "type": "string",
+          "enum": [
+            "QUEUED",
+            "COMPLETED",
+            "FAILED"
+          ]
+        },
+        "error": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "FlakyState": {
+      "title": "FlakyState",
+      "type": "string",
+      "enum": [
+        "STABLE",
+        "SUSPECTED",
+        "FLAKY",
+        "QUARANTINED",
+        "INVESTIGATING",
+        "RESTORED"
+      ],
+      "description": "QUARANTINED, INVESTIGATING and RESTORED are set only by a person; quarantined tests keep running and reporting."
+    },
+    "FlakyTest": {
+      "title": "FlakyTest",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "testKey",
+        "testCaseId",
+        "path",
+        "title",
+        "projectName",
+        "state",
+        "runsObserved",
+        "flakyRuns",
+        "failedRuns",
+        "consecutivePasses",
+        "recent",
+        "restorable",
+        "lastFlakyAt",
+        "quarantinedAt",
+        "quarantinedBy",
+        "reason",
+        "notes",
+        "updatedAt"
+      ],
+      "properties": {
+        "testKey": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "testCaseId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "path": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "projectName": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "state": {
+          "$ref": "#/$defs/FlakyState"
+        },
+        "runsObserved": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "flakyRuns": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "failedRuns": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "consecutivePasses": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "recent": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 16
+          }
+        },
+        "restorable": {
+          "type": "boolean"
+        },
+        "lastFlakyAt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "quarantinedAt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "quarantinedBy": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 128
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 500
+        },
+        "notes": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 2000
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "FlakyDecision": {
+      "title": "FlakyDecision",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "state"
+      ],
+      "properties": {
+        "state": {
+          "title": "FlakyDecisionState",
+          "type": "string",
+          "enum": [
+            "QUARANTINED",
+            "INVESTIGATING",
+            "RESTORED"
+          ]
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 500
+        },
+        "notes": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 2000
+        }
+      }
+    },
+    "ReconciliationFinding": {
+      "title": "ReconciliationFinding",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "path",
+        "detail",
+        "action"
+      ],
+      "properties": {
+        "kind": {
+          "title": "FindingKind",
+          "type": "string",
+          "enum": [
+            "MISSING_FILE",
+            "MODIFIED_FILE",
+            "ORPHANED_FILE",
+            "MANIFEST_MISMATCH",
+            "INVALID_VERSION",
+            "DATABASE_MISMATCH",
+            "PUBLICATION_IN_PROGRESS"
+          ]
+        },
+        "path": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 400
+        },
+        "detail": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "action": {
+          "title": "FindingAction",
+          "type": "string",
+          "enum": [
+            "NONE",
+            "RESTORED",
+            "QUARANTINED",
+            "QUARANTINED_AND_RESTORED",
+            "RECOVERED_FROM_VALIDATED_FILE",
+            "CONFLICT"
+          ]
+        }
+      }
+    },
+    "Reconciliation": {
+      "title": "Reconciliation",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "publicationNumber",
+        "mode",
+        "state",
+        "counts",
+        "findings",
+        "requestedBy",
+        "createdAt"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "publicationNumber": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "mode": {
+          "title": "ReconciliationMode",
+          "type": "string",
+          "enum": [
+            "CHECK",
+            "REPAIR"
+          ]
+        },
+        "state": {
+          "title": "ReconciliationState",
+          "type": "string",
+          "enum": [
+            "CONSISTENT",
+            "REPAIRED",
+            "CONFLICTS",
+            "INCONSISTENT"
+          ]
+        },
+        "counts": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ReconciliationFinding"
+          }
+        },
+        "requestedBy": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "description": "A REPAIR never deletes: changed and unknown files are quarantined, the tree is rebuilt from the trusted head version, database differences are conflicts for a person."
+    },
+    "GitSettings": {
+      "title": "GitSettings",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "enabled",
+        "branch",
+        "protectedBranches",
+        "authorName",
+        "authorEmail",
+        "lastPublication",
+        "lastCommit",
+        "lastError",
+        "gitAvailable"
+      ],
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "branch": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "protectedBranches": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        "authorName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "authorEmail": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "lastPublication": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "lastCommit": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 40
+        },
+        "lastError": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 1000
+        },
+        "gitAvailable": {
+          "type": "boolean"
+        }
+      },
+      "description": "Local Git working repository per project; Q-AI commits validated versions to an unprotected branch and never pushes."
+    },
+    "GitSettingsInput": {
+      "title": "GitSettingsInput",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [],
+      "properties": {
+        "enabled": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "branch": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 200
+        },
+        "protectedBranches": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "maxItems": 50
+        },
+        "authorName": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 100
+        },
+        "authorEmail": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 200
+        }
+      }
+    },
+    "GitExport": {
+      "title": "GitExport",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "publicationNumber",
+        "branch",
+        "commit",
+        "state",
+        "message",
+        "createdAt"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "publicationNumber": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "branch": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "commit": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 40
+        },
+        "state": {
+          "title": "GitExportState",
+          "type": "string",
+          "enum": [
+            "COMMITTED",
+            "NO_CHANGES",
+            "REFUSED",
+            "FAILED"
+          ]
+        },
+        "message": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    }
+  }
+}

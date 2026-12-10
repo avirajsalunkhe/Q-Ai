@@ -301,6 +301,42 @@ public class ScriptRunService {
     /** Starts a generation run (one active generation per project). */
     public RunView submit(UUID projectId, Request in, String idempotencyKey) {
         QaiPrincipal user = access.require(projectId, Permission.SCRIPT_EDIT);
+        return start(
+            projectId,
+            in,
+            idempotencyKey,
+            user.userId().toString(),
+            Actor.user(user.userId())
+        );
+    }
+
+    /**
+     * Maintenance: selective regeneration of the given modules without AI (deterministic rendering, the same
+     * validation pipeline, unchanged files keep their version). Callers check access; {@code actor} names the
+     * system component. 409 when a generation run is already active.
+     */
+    public RunView submitSystem(
+        UUID projectId,
+        List<UUID> moduleIds,
+        String actor,
+        String idempotencyKey
+    ) {
+        return start(
+            projectId,
+            new Request(moduleIds, false, false, null, null),
+            idempotencyKey,
+            actor,
+            Actor.system(actor)
+        );
+    }
+
+    private RunView start(
+        UUID projectId,
+        Request in,
+        String idempotencyKey,
+        String requestedBy,
+        Actor actor
+    ) {
         requireActiveProject(projectId);
         Request r = in == null ? new Request(null, null, null, null, null) : in;
         if (
@@ -373,7 +409,7 @@ public class ScriptRunService {
                 null,
                 null,
                 null,
-                user.userId().toString()
+                requestedBy
             );
             submitBuild(load(projectId, id), 1);
             events.append(
@@ -389,7 +425,7 @@ public class ScriptRunService {
                 ).withRun(id)
             );
             audit.record(
-                Actor.user(user.userId()),
+                actor,
                 "script.generation_requested",
                 "script_run",
                 id.toString(),
@@ -405,6 +441,18 @@ public class ScriptRunService {
             return id;
         });
         return view(projectId, runId, false);
+    }
+
+    /** The state of a run (maintenance follows the runs it queued; callers check access). */
+    public java.util.Optional<String> runState(UUID projectId, UUID runId) {
+        return jdbc
+            .queryForList(
+                "SELECT state FROM script_runs WHERE project_id = :p AND id = :id",
+                p(projectId).addValue("id", runId.toString()),
+                String.class
+            )
+            .stream()
+            .findFirst();
     }
 
     /** A manual edit: validated by the same pipeline as generated code, published only when it passes. */
@@ -636,13 +684,25 @@ public class ScriptRunService {
         List<Map<String, Object>> preserved = new ArrayList<>();
         // Published generated specs: their test bodies are carried forward for cases without a new rendering.
         List<Map<String, Object>> previous = new ArrayList<>();
+        Set<String> rendered = new HashSet<>();
+        for (Map<String, Object> c : buildCases) rendered.add(
+            String.valueOf(c.get("id"))
+        );
         for (ActiveFile f : active) {
             if ("MANIFEST".equals(f.kind())) continue;
             boolean manual = "MANUAL".equals(f.source());
+            // A generated file outside the scope whose cases are all rendered by this run moved with its module
+            // (parent discovered later, rename, merge): it is replaced, not kept beside the new file.
+            boolean moved =
+                !manual &&
+                f.cases() != null &&
+                !f.cases().isEmpty() &&
+                f.cases().stream().allMatch(c -> rendered.contains(c.caseId().toString()));
             boolean outside =
                 !scopeIds.isEmpty() &&
                 isModuleFile(f.path()) &&
-                !scopeDirs.contains(moduleDirectory(f.path()));
+                !scopeDirs.contains(moduleDirectory(f.path())) &&
+                !moved;
             if ((manual && !overwrite) || outside) preserved.add(
                 repoFile(
                     f.path(),

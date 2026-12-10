@@ -142,6 +142,31 @@ public final class TestCaseModel {
         List<String> dependencies,
         List<String> assumptions
     ) {
+        public Content withEvidenceRefs(List<Ref> refs) {
+            return new Content(
+                title,
+                description,
+                intent,
+                category,
+                subcategory,
+                priority,
+                severity,
+                tags,
+                preconditions,
+                testData,
+                steps,
+                expectedResults,
+                refs,
+                requiredRole,
+                environmentRestrictions,
+                mutationRisk,
+                automationFeasibility,
+                confidence,
+                dependencies,
+                assumptions
+            );
+        }
+
         public Content withPriority(String p) {
             return new Content(
                 title,

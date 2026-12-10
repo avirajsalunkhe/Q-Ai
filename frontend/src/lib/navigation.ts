@@ -49,6 +49,11 @@ export const NAV_SECTIONS: NavSection[] = [
     label: "Execution History",
     projectPermission: "execution.read",
   },
+  {
+    to: "/maintenance",
+    label: "Maintenance",
+    projectPermission: "exploration.read",
+  },
   { to: "/reports", label: "Reports", projectPermission: "report.read" },
   { to: "/logs", label: "Live Logs", projectPermission: "project.read" },
   { to: "/agents", label: "AI Agents", projectPermission: "project.read" },

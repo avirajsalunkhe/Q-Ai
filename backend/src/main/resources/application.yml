@@ -148,6 +148,12 @@ qai:
     retention-interval: PT1H
   schedules:
     tick-interval: PT30S
+  # Phase 9: change reports, repairs, test health, Git export (sweep) and repository checks.
+  maintenance:
+    sweep-interval: PT30S
+    reconcile-interval: PT6H
+    git-root: ${QAI_GIT_EXPORT_ROOT:../workspace/git}
+    git-executable: ${QAI_GIT_EXECUTABLE:git}
   outbox:
     relay-enabled: true
     relay-interval: 500ms
