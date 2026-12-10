@@ -1,0 +1,792 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Q-AI API",
+    "description": "Q-AI platform API. Contracts: packages/contracts/schemas/v1. Errors use application/problem+json (ApiError).",
+    "version": "0.1.0"
+  },
+  "servers": [
+    {
+      "url": "http://localhost:8081",
+      "description": "Generated server url"
+    }
+  ],
+  "paths": {
+    "/internal/v1/workers/heartbeat": {
+      "post": {
+        "tags": [
+          "Workers (internal)"
+        ],
+        "summary": "Worker liveness heartbeat (upsert into the worker registry)",
+        "operationId": "heartbeat",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkerHeartbeat"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "internalToken": []
+          }
+        ]
+      }
+    },
+    "/internal/v1/jobs": {
+      "post": {
+        "tags": [
+          "Jobs (internal)"
+        ],
+        "summary": "Submit a job (201 created, 200 when an idempotency key matched an existing job)",
+        "operationId": "submit",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitJobRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobView"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "internalToken": []
+          }
+        ]
+      }
+    },
+    "/internal/v1/jobs/{jobId}/resume": {
+      "post": {
+        "tags": [
+          "Jobs (internal)"
+        ],
+        "summary": "Resume a paused job",
+        "operationId": "resume",
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobView"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "internalToken": []
+          }
+        ]
+      }
+    },
+    "/internal/v1/jobs/{jobId}/pause": {
+      "post": {
+        "tags": [
+          "Jobs (internal)"
+        ],
+        "summary": "Pause a job (idempotent)",
+        "operationId": "pause",
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobView"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "internalToken": []
+          }
+        ]
+      }
+    },
+    "/internal/v1/jobs/{jobId}/lease": {
+      "post": {
+        "tags": [
+          "Jobs (internal)"
+        ],
+        "summary": "Lease a queued job (409 JOB_NOT_LEASABLE when already taken, cancelled or not due)",
+        "operationId": "lease",
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LeaseRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobView"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "internalToken": []
+          }
+        ]
+      }
+    },
+    "/internal/v1/jobs/{jobId}/heartbeat": {
+      "post": {
+        "tags": [
+          "Jobs (internal)"
+        ],
+        "summary": "Extend the lease; returns cancellation/pause tokens (409 LEASE_NOT_HELD when lost)",
+        "operationId": "heartbeat_1",
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HeartbeatRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/HeartbeatResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "internalToken": []
+          }
+        ]
+      }
+    },
+    "/internal/v1/jobs/{jobId}/complete": {
+      "post": {
+        "tags": [
+          "Jobs (internal)"
+        ],
+        "summary": "Release the lease with an outcome",
+        "operationId": "complete",
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompleteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobView"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "internalToken": []
+          }
+        ]
+      }
+    },
+    "/internal/v1/jobs/{jobId}/cancel": {
+      "post": {
+        "tags": [
+          "Jobs (internal)"
+        ],
+        "summary": "Cancel a job (idempotent)",
+        "operationId": "cancel",
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobView"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "internalToken": []
+          }
+        ]
+      }
+    },
+    "/internal/v1/workers": {
+      "get": {
+        "tags": [
+          "Workers (internal)"
+        ],
+        "summary": "List active workers",
+        "operationId": "active",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WorkerView"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "internalToken": []
+          }
+        ]
+      }
+    },
+    "/internal/v1/jobs/{jobId}": {
+      "get": {
+        "tags": [
+          "Jobs (internal)"
+        ],
+        "summary": "Get a job",
+        "operationId": "get",
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobView"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "internalToken": []
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "WorkerHeartbeat": {
+        "type": "object",
+        "properties": {
+          "workerId": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9._:-]{3,128}$"
+          },
+          "service": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "ai-engine|automation-engine|backend"
+          },
+          "queues": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "maxItems": 16,
+            "minItems": 0
+          },
+          "concurrency": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 64,
+            "minimum": 1
+          },
+          "activeJobs": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "version": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 0
+          },
+          "hostname": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "queues",
+          "service",
+          "version",
+          "workerId"
+        ]
+      },
+      "SubmitJobRequest": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 0,
+            "pattern": "^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)+$"
+          },
+          "queue": {
+            "type": "string",
+            "maxLength": 32,
+            "minLength": 0
+          },
+          "payload": {
+            "type": "object",
+            "additionalProperties": {}
+          },
+          "priority": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 9,
+            "minimum": 0
+          },
+          "maxAttempts": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 20,
+            "minimum": 1
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+          }
+        },
+        "required": [
+          "queue",
+          "type"
+        ]
+      },
+      "ErrorInfo": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[A-Z][A-Z0-9_]{2,63}$"
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 0
+          },
+          "retryable": {
+            "type": "boolean"
+          },
+          "details": {
+            "type": "object",
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ]
+      },
+      "JobView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "type": "string"
+          },
+          "queue": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "QUEUED",
+              "RUNNING",
+              "PAUSED",
+              "CANCELLING",
+              "CANCELLED",
+              "SUCCEEDED",
+              "PARTIALLY_SUCCEEDED",
+              "FAILED"
+            ]
+          },
+          "priority": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "attempt": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "maxAttempts": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "idempotencyKey": {
+            "type": "string"
+          },
+          "correlationId": {
+            "type": "string"
+          },
+          "payload": {
+            "type": "object",
+            "additionalProperties": {}
+          },
+          "result": {
+            "type": "object",
+            "additionalProperties": {}
+          },
+          "checkpoint": {
+            "type": "object",
+            "additionalProperties": {}
+          },
+          "progress": {
+            "type": "object",
+            "additionalProperties": {}
+          },
+          "error": {
+            "$ref": "#/components/schemas/ErrorInfo"
+          },
+          "leaseOwner": {
+            "type": "string"
+          },
+          "leaseExpiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "cancelRequested": {
+            "type": "boolean"
+          },
+          "pauseRequested": {
+            "type": "boolean"
+          },
+          "nextAttemptAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "deadLetteredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "LeaseRequest": {
+        "type": "object",
+        "properties": {
+          "workerId": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9._:-]{3,128}$"
+          },
+          "leaseSeconds": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 600,
+            "minimum": 5
+          }
+        },
+        "required": [
+          "workerId"
+        ]
+      },
+      "HeartbeatRequest": {
+        "type": "object",
+        "properties": {
+          "workerId": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9._:-]{3,128}$"
+          },
+          "leaseSeconds": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 600,
+            "minimum": 5
+          },
+          "progress": {
+            "type": "object",
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "workerId"
+        ]
+      },
+      "HeartbeatResponse": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "QUEUED",
+              "RUNNING",
+              "PAUSED",
+              "CANCELLING",
+              "CANCELLED",
+              "SUCCEEDED",
+              "PARTIALLY_SUCCEEDED",
+              "FAILED"
+            ]
+          },
+          "leaseExpiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "cancelRequested": {
+            "type": "boolean"
+          },
+          "pauseRequested": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CompleteRequest": {
+        "type": "object",
+        "properties": {
+          "workerId": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9._:-]{3,128}$"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "SUCCEEDED",
+              "PARTIALLY_SUCCEEDED",
+              "FAILED",
+              "CANCELLED",
+              "PAUSED"
+            ]
+          },
+          "result": {
+            "type": "object",
+            "additionalProperties": {}
+          },
+          "checkpoint": {
+            "type": "object",
+            "additionalProperties": {}
+          },
+          "error": {
+            "$ref": "#/components/schemas/ErrorInfo"
+          }
+        },
+        "required": [
+          "outcome",
+          "workerId"
+        ]
+      },
+      "WorkerView": {
+        "type": "object",
+        "properties": {
+          "workerId": {
+            "type": "string"
+          },
+          "service": {
+            "type": "string"
+          },
+          "queues": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "concurrency": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "activeJobs": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "version": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "lastHeartbeatAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "internalToken": {
+        "type": "apiKey",
+        "description": "Shared service token for /internal/** (workers only)",
+        "name": "X-Qai-Internal-Token",
+        "in": "header"
+      }
+    }
+  }
+}

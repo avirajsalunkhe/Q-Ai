@@ -69,3 +69,6 @@ bin/
 ### OS ###
 .DS_Store
 Thumbs.db
+
+# Added by Claude project bootstrap (secrets / personal settings)
+.claude/settings.local.json

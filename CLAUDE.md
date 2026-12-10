@@ -1,0 +1,29 @@
+# Q-Ai
+
+AI-powered QA automation platform, built in 10 phases. Phase 1 (core architecture + infrastructure) is complete.
+Read `AGENTS.md` (rules) and `docs/IMPLEMENTATION_STATUS.md` / `docs/PHASE_HANDOFF.md` (state, next steps) first.
+
+## Stack
+- `backend/`: Java 21, Spring Boot 3.5 modular monolith (24 modules under `com.qai`), JPA, Flyway, MySQL 8.4, Redis Streams. Maven wrapper + `lockfile.json`.
+- `packages/contracts`: JSON Schemas (source of truth) → TS types; `packages/worker-runtime`: Node worker runtime.
+- `ai-engine/`, `automation-engine/` (Playwright): Node workers. `frontend/`: React 19 + Vite 8 + Tailwind 4.
+- `docker-compose.yml` (mysql, redis; profile `app` for the full stack), `infrastructure/`, `scripts/`.
+
+## Commands (PowerShell, repo root)
+- Setup: `scripts\setup.ps1` (creates `.env` with random secrets, never overwrites it)
+- Start / stop: `scripts\start.ps1 [-InfraOnly|-Containers]`, `scripts\stop.ps1`
+- Verify everything: `scripts\verify.ps1 -Smoke` (needs the stack running for ITs + smoke)
+- Node: `npm run build`, `npm test`, `npm run typecheck`; backend: `cd backend; .\mvnw.cmd verify`
+
+## Machine gotchas
+- `JAVA_HOME` on this machine is JDK 27; build with Temurin 21: `$env:JAVA_HOME='C:\Program Files\Eclipse Adoptium\jdk-21.0.13.10002-hotspot'; $env:Path="$env:JAVA_HOME\bin;$env:Path"`.
+- Port 3306 is a native MySQL (compose uses 3307). Port 8080 is often used by another local app: local `.env` sets `SERVER_PORT=8081` / `QAI_BACKEND_URL=http://localhost:8081`; run the UI with `VITE_BACKEND_URL=http://localhost:8081`.
+- Never edit applied Flyway migrations (checksums); `.prettierignore` keeps the formatter off them.
+
+## Config & secrets
+- Secrets only in `.env` (gitignored); all keys documented in `.env.example`. Required: `MYSQL_ROOT_PASSWORD`, `QAI_DB_PASSWORD`, `QAI_REDIS_PASSWORD`, `QAI_INTERNAL_TOKEN`.
+- Never bypass the secret-scan pre-commit hook.
+
+## Conventions
+- Contracts first; MySQL authoritative, Redis only notifies; module boundaries enforced by ArchUnit; integration tests against real MySQL/Redis (auto-skip). Commit only when asked.
+- Dev logs: Obsidian `DevLogs\Q-Ai\` (written automatically by hooks).

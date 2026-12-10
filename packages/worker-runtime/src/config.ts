@@ -11,6 +11,8 @@ export interface WorkerConfig {
   backendUrl: string;
   internalToken: string;
   redisUrl: string;
+  /** From QAI_REDIS_PASSWORD; kept out of the URL so it never appears in logged connection strings. */
+  redisPassword: string | undefined;
   concurrency: number;
   leaseSeconds: number;
   /** Pending stream entries idle longer than this are reclaimed from crashed consumers (XAUTOCLAIM). */
@@ -104,6 +106,7 @@ export function loadWorkerConfig(
     backendUrl: backendUrl.replace(/\/+$/, ""),
     internalToken,
     redisUrl: env["REDIS_URL"] ?? "redis://localhost:6379",
+    redisPassword: env["QAI_REDIS_PASSWORD"] || undefined,
     concurrency: int(env, "WORKER_CONCURRENCY", 2, 1, 64),
     leaseSeconds,
     claimIdleMs: int(env, "WORKER_CLAIM_IDLE_MS", 60_000, 1_000, 3_600_000),

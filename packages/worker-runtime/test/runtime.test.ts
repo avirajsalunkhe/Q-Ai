@@ -23,6 +23,13 @@ describe("loadWorkerConfig", () => {
     });
     expect(c.concurrency).toBe(2);
     expect(c.leaseSeconds).toBe(60);
+    expect(c.redisPassword).toBeUndefined();
+    expect(
+      loadWorkerConfig("ai-engine", ["ai"], {
+        QAI_INTERNAL_TOKEN: TOKEN,
+        QAI_REDIS_PASSWORD: "pw-from-env",
+      }).redisPassword,
+    ).toBe("pw-from-env");
     expect(c.queues).toEqual(["automation"]);
   });
 

@@ -41,6 +41,7 @@ public class JobEntity {
     private JobState state;
 
     @Column(nullable = false)
+    @JdbcTypeCode(SqlTypes.TINYINT) // 0..9, stored as TINYINT
     private int priority;
 
     @Column(nullable = false)

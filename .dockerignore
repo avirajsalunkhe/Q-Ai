@@ -1,0 +1,12 @@
+**/node_modules
+**/dist
+**/target
+**/.idea
+**/.vscode
+.git
+.env
+.env.*
+!.env.example
+workspace
+packages/contracts/src/generated
+**/*.log

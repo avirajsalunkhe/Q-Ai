@@ -82,6 +82,7 @@ export class Worker {
         validator: this.validator,
       });
     this.redis = new Redis(config.redisUrl, {
+      ...(config.redisPassword ? { password: config.redisPassword } : {}),
       maxRetriesPerRequest: null,
       enableReadyCheck: true,
       lazyConnect: true,

@@ -1,0 +1,5 @@
+# Integration-test profile. Activating "it" replaces the default "dev" profile, so the developer's .env is never
+# imported; connection settings are injected by the tests from the environment (see com.qai.it.ItEnv).
+logging:
+  level:
+    com.qai: INFO

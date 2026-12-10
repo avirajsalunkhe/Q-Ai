@@ -1,0 +1,170 @@
+# Q-AI local stack.
+#   Infrastructure only (default):  docker compose up -d            -> mysql, redis
+#   Full stack in containers:       docker compose --profile app up -d --build
+# Secrets come from .env (see .env.example); compose refuses to start when a required one is missing.
+name: qai
+
+x-required-secrets:
+  db-password: &db-password ${QAI_DB_PASSWORD:?Set QAI_DB_PASSWORD in .env}
+  redis-password: &redis-password ${QAI_REDIS_PASSWORD:?Set QAI_REDIS_PASSWORD in .env}
+  internal-token: &internal-token ${QAI_INTERNAL_TOKEN:?Set QAI_INTERNAL_TOKEN in .env}
+
+services:
+  mysql:
+    image: mysql:8.4.13
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
+      MYSQL_DATABASE: qai
+      MYSQL_USER: ${QAI_DB_USERNAME:-qai}
+      MYSQL_PASSWORD: *db-password # secret-scan:allow (alias to ${...} from .env)
+      TZ: UTC
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+      - --default-time-zone=+00:00
+    ports:
+      - "127.0.0.1:${QAI_DB_HOST_PORT:-3307}:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./infrastructure/mysql/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          'mysqladmin ping -h 127.0.0.1 -u root -p"$$MYSQL_ROOT_PASSWORD" --silent',
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  redis:
+    image: redis:8.4.10-alpine
+    restart: unless-stopped
+    command:
+      [
+        "redis-server",
+        "--appendonly",
+        "yes",
+        "--appendfsync",
+        "everysec",
+        "--requirepass",
+        *redis-password,
+      ]
+    environment:
+      REDISCLI_AUTH: *redis-password
+    ports:
+      - "127.0.0.1:${QAI_REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    profiles: [app]
+    build:
+      context: .
+      dockerfile: infrastructure/docker/backend.Dockerfile
+    restart: unless-stopped
+    depends_on:
+      mysql: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      QAI_DB_URL: jdbc:mysql://mysql:3306/qai?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&characterEncoding=utf8
+      QAI_DB_USERNAME: ${QAI_DB_USERNAME:-qai}
+      QAI_DB_PASSWORD: *db-password # secret-scan:allow (alias to ${...} from .env)
+      QAI_REDIS_HOST: redis
+      QAI_REDIS_PORT: "6379"
+      QAI_REDIS_PASSWORD: *redis-password # secret-scan:allow (alias to ${...} from .env)
+      QAI_INTERNAL_TOKEN: *internal-token
+      QAI_STORAGE_ROOT: /data/storage
+    volumes:
+      - storage-data:/data/storage
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "curl -fsS http://localhost:8080/actuator/health/readiness || exit 1",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 40s
+
+  ai-engine:
+    profiles: [app]
+    build:
+      context: .
+      dockerfile: infrastructure/docker/worker.Dockerfile
+      args:
+        WORKSPACE: ai-engine
+        RUNTIME_IMAGE: node:26-alpine
+    restart: unless-stopped
+    depends_on:
+      backend: { condition: service_healthy }
+    environment: &worker-env
+      QAI_BACKEND_URL: http://backend:8080
+      QAI_INTERNAL_TOKEN: *internal-token
+      REDIS_URL: redis://redis:6379
+      QAI_REDIS_PASSWORD: *redis-password # secret-scan:allow (alias to ${...} from .env)
+      WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-2}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://localhost:8091/health/ready').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  automation-engine:
+    profiles: [app]
+    build:
+      context: .
+      dockerfile: infrastructure/docker/worker.Dockerfile
+      args:
+        WORKSPACE: automation-engine
+        RUNTIME_IMAGE: mcr.microsoft.com/playwright:v1.65.2-noble
+        RUN_AS: pwuser
+    restart: unless-stopped
+    init: true
+    ipc: host # recommended by Playwright for Chromium stability
+    depends_on:
+      backend: { condition: service_healthy }
+    environment: *worker-env
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://localhost:8092/health/ready').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  frontend:
+    profiles: [app]
+    build:
+      context: .
+      dockerfile: infrastructure/docker/frontend.Dockerfile
+    restart: unless-stopped
+    depends_on:
+      backend: { condition: service_healthy }
+    ports:
+      - "127.0.0.1:${QAI_FRONTEND_HOST_PORT:-8088}:80"
+
+volumes:
+  mysql-data:
+  redis-data:
+  storage-data:
