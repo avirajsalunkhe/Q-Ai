@@ -175,7 +175,7 @@ class JobLifecycleIT {
             "SELECT COUNT(*) FROM flyway_schema_history WHERE success = 1 AND version IS NOT NULL",
             Integer.class
         );
-        assertThat(applied).isEqualTo(10);
+        assertThat(applied).isEqualTo(11);
         ResponseEntity<String> readiness = http.getForEntity(
             "/actuator/health/readiness",
             String.class

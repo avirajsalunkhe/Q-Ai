@@ -474,7 +474,7 @@ class ObservabilityIT {
     void studioRecordsAQueuedJobThatWaitsForACapableWorker() {
         UUID project = createProject("studio");
         UUID env = createEnvironment(project);
-        // An automation worker is registered, but it cannot run exploration.run.
+        // A worker serves the Studio queue ("ai" since Phase 4), but it cannot run exploration.run.
         HttpHeaders internal = internalHeaders();
         assertThat(
             http
@@ -484,11 +484,11 @@ class ObservabilityIT {
                     new HttpEntity<>(
                         Map.of(
                             "workerId",
-                            "it-automation-" + suffix(),
+                            "it-ai-" + suffix(),
                             "service",
-                            "automation-engine",
+                            "ai-engine",
                             "queues",
-                            List.of("automation"),
+                            List.of("ai"),
                             "concurrency",
                             1,
                             "activeJobs",
@@ -496,7 +496,7 @@ class ObservabilityIT {
                             "version",
                             "it",
                             "jobTypes",
-                            List.of("automation.browser-check", "system.echo")
+                            List.of("system.echo")
                         ),
                         internal
                     ),

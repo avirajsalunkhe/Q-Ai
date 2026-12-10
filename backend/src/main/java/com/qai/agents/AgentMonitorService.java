@@ -70,7 +70,9 @@ public class AgentMonitorService {
         Instant lastActivityAt,
         long durationMs,
         Long totalTokens,
-        Double estimatedCostUsd
+        Double estimatedCostUsd,
+        String provider,
+        String model
     ) {}
 
     public record Unavailable(String metric, String reason) {}
@@ -151,7 +153,7 @@ public class AgentMonitorService {
         );
 
         List<AgentStatus> base = jdbc.query(
-            "SELECT id, job_id, agent_type, kind, state, attempt, max_attempts, created_at, updated_at FROM agent_tasks " +
+            "SELECT id, job_id, agent_type, kind, state, attempt, max_attempts, provider, model, created_at, updated_at FROM agent_tasks " +
                 "WHERE project_id = :p ORDER BY (state IN ('QUEUED','RUNNING','PAUSED','CANCELLING')) DESC, updated_at DESC LIMIT " +
                 MAX_TASKS,
             p,
@@ -174,7 +176,9 @@ public class AgentMonitorService {
                     updated,
                     Math.max(0, Duration.between(created, end).toMillis()),
                     null,
-                    null
+                    null,
+                    rs.getString("provider"),
+                    rs.getString("model")
                 );
             }
         );
@@ -201,7 +205,9 @@ public class AgentMonitorService {
                         a.lastActivityAt(),
                         a.durationMs(),
                         t.totalTokens(),
-                        t.costUsd()
+                        t.costUsd(),
+                        a.provider(),
+                        a.model()
                     );
                 })
                 .toList();

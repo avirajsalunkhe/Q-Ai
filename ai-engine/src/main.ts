@@ -1,7 +1,18 @@
 import { runWorkerService, systemEchoHandler } from "@qai/worker-runtime";
+import { ProviderRegistry } from "./gateway/gateway.js";
+import { defaultAdapterFactory } from "./gateway/providers/index.js";
+import { orchestrationHandler } from "./orchestrator/job.js";
 
-// Phase 1: the AI worker proves the queue/lease/heartbeat contract. AI provider adapters and
-// agent handlers are registered here in later phases (see docs/PHASE_HANDOFF.md).
+// One registry per process: provider concurrency/rate limits and circuit breakers are shared by all jobs.
+const orchestrate = orchestrationHandler({
+  adapterFactory: defaultAdapterFactory,
+  registry: new ProviderRegistry(),
+});
+
 await runWorkerService("ai-engine", ["ai"], {
   "system.echo": systemEchoHandler("ai-engine"),
+  // AI Studio requests: read-only crawl plus the multi-agent pipeline.
+  "exploration.run": orchestrate,
+  // Generic multi-agent jobs (explicit agents, categories and inputs), e.g. failure analysis or maintenance.
+  "ai.orchestrate": orchestrate,
 });

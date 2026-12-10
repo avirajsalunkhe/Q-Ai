@@ -3,6 +3,7 @@ import { BrowserRouter, Link, Route, Routes } from "react-router-dom";
 import { AuthProvider, RequireAuth, useAuth } from "@/auth/AuthContext";
 import { AppLayout } from "@/components/AppLayout";
 import { AccountPage } from "@/pages/AccountPage";
+import { AiProvidersPage } from "@/pages/AiProvidersPage";
 import { LoginPage } from "@/pages/LoginPage";
 import { NetworkAllowlistPage } from "@/pages/NetworkAllowlistPage";
 import { OneTimeLinkPage } from "@/pages/OneTimeLinkPage";
@@ -122,6 +123,14 @@ export function App() {
               element={
                 <RequireGlobal permission="network.manage">
                   <NetworkAllowlistPage />
+                </RequireGlobal>
+              }
+            />
+            <Route
+              path="/admin/ai"
+              element={
+                <RequireGlobal permission="ai.provider.manage">
+                  <AiProvidersPage />
                 </RequireGlobal>
               }
             />

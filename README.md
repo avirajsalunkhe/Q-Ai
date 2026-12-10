@@ -1,11 +1,12 @@
 # Q-AI
 
-AI-powered QA automation platform, built in 10 phases. **Phases 1–3 are complete**: the modular backend,
+AI-powered QA automation platform, built in 10 phases. **Phases 1–4 are complete**: the modular backend,
 versioned contracts, durable job system, storage, worker runtime and local infrastructure (Phase 1), plus
 authentication, RBAC, projects, environments, the credential vault, application auth profiles and SSRF-safe
-network policy with their admin UI (Phase 2), and the enterprise dashboard with a sanitized, ordered,
-project-scoped live event stream, AI Studio requests, explorer, agent monitoring and analytics (Phase 3).
-Discovery, generation and execution workers arrive in later phases; see
+network policy with their admin UI (Phase 2), the enterprise dashboard with a sanitized, ordered,
+project-scoped live event stream, AI Studio requests, explorer, agent monitoring and analytics (Phase 3), and the
+provider-independent multi-agent AI engine (Anthropic, OpenAI, Gemini) with budgets, fallback policy, a read-only
+crawler and 14 bounded agents (Phase 4). Publishing generated tests and the execution engine come next; see
 [docs/PHASE_HANDOFF.md](docs/PHASE_HANDOFF.md) and [docs/SECURITY_MODEL.md](docs/SECURITY_MODEL.md).
 
 First sign-in: the backend creates a SUPER_ADMIN from `QAI_BOOTSTRAP_ADMIN_EMAIL` / `QAI_BOOTSTRAP_ADMIN_PASSWORD`
@@ -16,8 +17,8 @@ in `.env` (setup generates the password). Change it after signing in.
 | Backend (modular monolith) | `backend/` | Java 21, Spring Boot 3.5, JPA, Flyway, MySQL 8.4, Redis Streams |
 | Contracts | `packages/contracts/` | JSON Schema 2020-12 (source of truth) → TypeScript types, Ajv validators |
 | Worker runtime | `packages/worker-runtime/` | Node 24+, TypeScript, ioredis, pino |
-| AI worker | `ai-engine/` | Node worker on queue `ai` |
-| Automation worker | `automation-engine/` | Node worker on queue `automation`, Playwright |
+| AI worker | `ai-engine/` | Node worker on queue `ai`: AI gateway + multi-agent orchestrator (official Anthropic/OpenAI/Gemini SDKs) |
+| Automation worker | `automation-engine/` | Node worker on queue `automation`, Playwright (browser check, read-only crawler) |
 | Frontend | `frontend/` | React 19, Vite 8, Tailwind 4, shadcn-style components |
 | Infrastructure | `docker-compose.yml`, `infrastructure/` | Docker Compose, Nginx |
 

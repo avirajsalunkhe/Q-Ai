@@ -7,6 +7,7 @@ import { api } from "@/lib/session";
 import type { Project } from "@/lib/types";
 import { useLoad } from "@/lib/useLoad";
 import { cn } from "@/lib/utils";
+import { AiPolicyTab } from "./AiPolicyTab";
 import { AuditTab } from "./AuditTab";
 import { AuthProfilesTab } from "./AuthProfilesTab";
 import { CredentialsTab } from "./CredentialsTab";
@@ -82,6 +83,7 @@ export function ProjectDetailPage() {
       {active === "environments" && <EnvironmentsTab {...props} />}
       {active === "credentials" && <CredentialsTab {...props} />}
       {active === "auth-profiles" && <AuthProfilesTab {...props} />}
+      {active === "ai" && <AiPolicyTab {...props} />}
       {active === "audit" && <AuditTab {...props} />}
     </>
   );

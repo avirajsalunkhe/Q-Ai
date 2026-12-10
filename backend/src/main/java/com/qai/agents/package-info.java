@@ -1,7 +1,8 @@
 /**
  * Module {@code agents}: AI agent tasks and attempts orchestrated within jobs.
  *
- * <p><b>Status:</b> boundary only (Phase 1). Implementation arrives in a later phase; see docs/PHASE_HANDOFF.md.
+ * <p><b>Status:</b> Phase 4: lease-checked runtime API for the AI engine (task graph, attempts, reuse, context,
+ * evidence) plus the agent monitor read model.
  *
  * <p><b>Owns tables:</b> agent_tasks, agent_attempts.
  *

@@ -57,6 +57,23 @@ Events are also persisted in `application_events` in the same transaction.
 | `system.echo` | ai, automation | any object; optional `delayMs` (≤ 60000) to simulate work | `{ echo: <payload>, … }` |
 | `automation.browser-check` | automation | — | `{ browserVersion, title, … }` (real headless Chromium) |
 
+Phase 4 job types: `exploration.run` (Studio) and `ai.orchestrate` (generic: `agents`, `categories`, `inputs`,
+`prompt`) on queue `ai`; `exploration.crawl` on queue `automation` (`crawl.schema.json`).
+
+### Phase 4 worker events
+
+| Event type | Stage | Meaning (metadata) |
+|---|---|---|
+| `orchestrator.started` / `orchestrator.finished` | AGENT_TASK | Start or resume (`recovering`, `providers`); end (`succeeded`, `total`, token/cost totals) |
+| `orchestrator.plan_created` / `orchestrator.plan_rejected` | AGENT_TASK | Task graph (`source` ai/deterministic, `tasks` with dependencies); invalid AI plan (`reasons`) |
+| `orchestrator.no_provider` | AI_REQUEST | No enabled, approved, allowed provider with a project key |
+| `agent.task_started` / `task_succeeded` / `task_failed` / `task_skipped` / `task_reused` / `task_retry` | per agent | `agent`, `provider`, `model`, `attempt`, `durationMs`, `inputTokens`, `outputTokens`, `cacheReadTokens`, `costMicros`, `cached`, error `code` |
+| `agent.tool_call` / `agent.tool_denied` | EXPLORATION / AGENT_TASK | Permitted crawl request; refused tool call (`tool`, reason in message) |
+| `ai.request_retry` / `ai.provider_fallback` / `ai.cache_hit` / `ai.budget_exhausted` | AI_REQUEST | `provider`, `model`, `attempt`, `delayMs`, `code`; `from`/`to` |
+| `exploration.crawl_requested` / `crawl_finished` / `crawl_failed` / `option_unsupported` / `page_visited` | EXPLORATION | Page/endpoint counts, blocked requests, truncation; auth profile or mutation mode not applied |
+
+`agentId` is the task key. Messages and metadata never contain prompts, responses, keys or model reasoning.
+
 ## Project events (Phase 3, `platform-event.schema.json`)
 
 The observable activity log of a project, separate from the internal `qai:events` stream. Stored in MySQL

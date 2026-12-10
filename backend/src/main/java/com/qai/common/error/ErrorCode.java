@@ -28,6 +28,7 @@ public enum ErrorCode {
     CSRF_REJECTED(HttpStatus.FORBIDDEN, "CSRF token missing or invalid"),
     URL_REJECTED(HttpStatus.BAD_REQUEST, "URL rejected by network policy"),
     PROJECT_ARCHIVED(HttpStatus.CONFLICT, "Project is archived"),
+    AI_BUDGET_EXHAUSTED(HttpStatus.CONFLICT, "AI budget exhausted"),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "Internal error");
 
     private final HttpStatus status;

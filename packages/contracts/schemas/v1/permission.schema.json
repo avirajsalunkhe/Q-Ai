@@ -21,6 +21,7 @@
         "role.manage",
         "network.manage",
         "environment.production_mutation",
+        "ai.provider.manage",
         "project.read",
         "project.update",
         "project.archive",

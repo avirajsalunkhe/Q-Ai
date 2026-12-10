@@ -1,0 +1,429 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.q-ai.internal/v1/agents.schema.json",
+  "title": "Agents",
+  "description": "Structured outputs of the AI engine's agents. Every definition is self-contained (no $ref), closed (additionalProperties false) and lists every property as required, so it can be sent to any provider's structured-output mode after the size bounds (maxItems, maxLength) are stripped; the engine validates the full definition locally.",
+  "$defs": {
+    "AgentType": {
+      "title": "AgentType",
+      "type": "string",
+      "enum": [
+        "orchestrator",
+        "discovery",
+        "ui-rendering",
+        "ui-functionality",
+        "api-analysis",
+        "integration",
+        "security-analysis",
+        "test-design",
+        "script-generation",
+        "validation",
+        "change-detection",
+        "failure-analysis",
+        "optimization",
+        "maintenance"
+      ]
+    },
+    "OrchestratorPlan": {
+      "title": "OrchestratorPlan",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["summary", "categories", "tasks"],
+      "properties": {
+        "summary": { "type": "string", "maxLength": 2000 },
+        "categories": {
+          "type": "array",
+          "maxItems": 11,
+          "items": {
+            "type": "string",
+            "enum": [
+              "FUNCTIONAL",
+              "SMOKE",
+              "REGRESSION",
+              "UI",
+              "API",
+              "ACCESSIBILITY",
+              "PERFORMANCE",
+              "SECURITY",
+              "NEGATIVE",
+              "BOUNDARY",
+              "END_TO_END"
+            ]
+          }
+        },
+        "tasks": {
+          "type": "array",
+          "maxItems": 24,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["key", "agent", "objective", "dependsOn"],
+            "properties": {
+              "key": { "type": "string", "maxLength": 64 },
+              "agent": {
+                "type": "string",
+                "enum": [
+                  "discovery",
+                  "ui-rendering",
+                  "ui-functionality",
+                  "api-analysis",
+                  "integration",
+                  "security-analysis",
+                  "test-design",
+                  "script-generation",
+                  "validation",
+                  "change-detection",
+                  "failure-analysis",
+                  "optimization",
+                  "maintenance"
+                ]
+              },
+              "objective": { "type": "string", "maxLength": 1000 },
+              "dependsOn": {
+                "type": "array",
+                "maxItems": 24,
+                "items": { "type": "string", "maxLength": 64 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "DiscoveryOutput": {
+      "title": "DiscoveryOutput",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["summary", "modules", "userFlows"],
+      "properties": {
+        "summary": { "type": "string", "maxLength": 4000 },
+        "modules": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "description", "pageUrls"],
+            "properties": {
+              "name": { "type": "string", "maxLength": 200 },
+              "description": { "type": "string", "maxLength": 1000 },
+              "pageUrls": {
+                "type": "array",
+                "maxItems": 50,
+                "items": { "type": "string", "maxLength": 2048 }
+              }
+            }
+          }
+        },
+        "userFlows": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "steps"],
+            "properties": {
+              "name": { "type": "string", "maxLength": 200 },
+              "steps": {
+                "type": "array",
+                "maxItems": 30,
+                "items": { "type": "string", "maxLength": 500 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "AnalysisOutput": {
+      "title": "AnalysisOutput",
+      "description": "Findings and test ideas of an analysis agent (UI rendering, UI functionality, API, integration, security, optimization).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["summary", "findings", "testIdeas"],
+      "properties": {
+        "summary": { "type": "string", "maxLength": 4000 },
+        "findings": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "title",
+              "severity",
+              "location",
+              "evidence",
+              "recommendation"
+            ],
+            "properties": {
+              "title": { "type": "string", "maxLength": 300 },
+              "severity": {
+                "type": "string",
+                "enum": ["info", "low", "medium", "high", "critical"]
+              },
+              "location": { "type": "string", "maxLength": 2048 },
+              "evidence": { "type": "string", "maxLength": 2000 },
+              "recommendation": { "type": "string", "maxLength": 2000 }
+            }
+          }
+        },
+        "testIdeas": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["title", "category", "priority", "rationale"],
+            "properties": {
+              "title": { "type": "string", "maxLength": 300 },
+              "category": {
+                "type": "string",
+                "enum": [
+                  "FUNCTIONAL",
+                  "SMOKE",
+                  "REGRESSION",
+                  "UI",
+                  "API",
+                  "ACCESSIBILITY",
+                  "PERFORMANCE",
+                  "SECURITY",
+                  "NEGATIVE",
+                  "BOUNDARY",
+                  "END_TO_END"
+                ]
+              },
+              "priority": {
+                "type": "string",
+                "enum": ["LOW", "MEDIUM", "HIGH", "CRITICAL"]
+              },
+              "rationale": { "type": "string", "maxLength": 1000 }
+            }
+          }
+        }
+      }
+    },
+    "TestDesignOutput": {
+      "title": "TestDesignOutput",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["testCases"],
+      "properties": {
+        "testCases": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "caseKey",
+              "title",
+              "category",
+              "priority",
+              "module",
+              "preconditions",
+              "steps",
+              "tags"
+            ],
+            "properties": {
+              "caseKey": { "type": "string", "maxLength": 64 },
+              "title": { "type": "string", "maxLength": 300 },
+              "category": {
+                "type": "string",
+                "enum": [
+                  "FUNCTIONAL",
+                  "SMOKE",
+                  "REGRESSION",
+                  "UI",
+                  "API",
+                  "ACCESSIBILITY",
+                  "PERFORMANCE",
+                  "SECURITY",
+                  "NEGATIVE",
+                  "BOUNDARY",
+                  "END_TO_END"
+                ]
+              },
+              "priority": {
+                "type": "string",
+                "enum": ["LOW", "MEDIUM", "HIGH", "CRITICAL"]
+              },
+              "module": { "type": "string", "maxLength": 200 },
+              "preconditions": {
+                "type": "array",
+                "maxItems": 20,
+                "items": { "type": "string", "maxLength": 500 }
+              },
+              "steps": {
+                "type": "array",
+                "maxItems": 40,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["action", "expected"],
+                  "properties": {
+                    "action": { "type": "string", "maxLength": 1000 },
+                    "expected": { "type": "string", "maxLength": 1000 }
+                  }
+                }
+              },
+              "tags": {
+                "type": "array",
+                "maxItems": 20,
+                "items": { "type": "string", "maxLength": 64 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "ScriptOutput": {
+      "title": "ScriptOutput",
+      "description": "Generated test scripts (text only; never executed or written to a repository by the engine).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["scripts"],
+      "properties": {
+        "scripts": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["caseKey", "framework", "fileName", "code"],
+            "properties": {
+              "caseKey": { "type": "string", "maxLength": 64 },
+              "framework": { "type": "string", "enum": ["playwright-ts"] },
+              "fileName": { "type": "string", "maxLength": 200 },
+              "code": { "type": "string", "maxLength": 40000 }
+            }
+          }
+        }
+      }
+    },
+    "ValidationOutput": {
+      "title": "ValidationOutput",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["summary", "verdicts"],
+      "properties": {
+        "summary": { "type": "string", "maxLength": 2000 },
+        "verdicts": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["caseKey", "valid", "issues"],
+            "properties": {
+              "caseKey": { "type": "string", "maxLength": 64 },
+              "valid": { "type": "boolean" },
+              "issues": {
+                "type": "array",
+                "maxItems": 20,
+                "items": { "type": "string", "maxLength": 1000 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "ChangeDetectionOutput": {
+      "title": "ChangeDetectionOutput",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["summary", "changes"],
+      "properties": {
+        "summary": { "type": "string", "maxLength": 2000 },
+        "changes": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["area", "kind", "description", "impactedCases"],
+            "properties": {
+              "area": { "type": "string", "maxLength": 300 },
+              "kind": {
+                "type": "string",
+                "enum": ["added", "removed", "modified"]
+              },
+              "description": { "type": "string", "maxLength": 1000 },
+              "impactedCases": {
+                "type": "array",
+                "maxItems": 50,
+                "items": { "type": "string", "maxLength": 64 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "FailureAnalysisOutput": {
+      "title": "FailureAnalysisOutput",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["analyses"],
+      "properties": {
+        "analyses": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "reference",
+              "category",
+              "rootCause",
+              "suggestedFix",
+              "confidence"
+            ],
+            "properties": {
+              "reference": { "type": "string", "maxLength": 200 },
+              "category": {
+                "type": "string",
+                "enum": [
+                  "product-bug",
+                  "test-bug",
+                  "environment",
+                  "flaky",
+                  "unknown"
+                ]
+              },
+              "rootCause": { "type": "string", "maxLength": 2000 },
+              "suggestedFix": { "type": "string", "maxLength": 2000 },
+              "confidence": {
+                "type": "string",
+                "enum": ["low", "medium", "high"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "MaintenanceOutput": {
+      "title": "MaintenanceOutput",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["summary", "updates"],
+      "properties": {
+        "summary": { "type": "string", "maxLength": 2000 },
+        "updates": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["caseKey", "action", "reason"],
+            "properties": {
+              "caseKey": { "type": "string", "maxLength": 64 },
+              "action": {
+                "type": "string",
+                "enum": ["update", "retire", "keep"]
+              },
+              "reason": { "type": "string", "maxLength": 1000 }
+            }
+          }
+        }
+      }
+    }
+  }
+}

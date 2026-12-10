@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { chromium } from "playwright";
 import { describe, expect, it } from "vitest";
 import type { Job } from "@qai/contracts";
-import { createLogger } from "@qai/worker-runtime";
+import { BackendClient, createLogger } from "@qai/worker-runtime";
 import { browserCheckHandler } from "../src/browser-check.js";
 
 // Runs against a real Chromium. Skipped (not faked) when the browser binary is not installed.
@@ -31,6 +31,8 @@ describe.skipIf(!browserInstalled)(
       const r = await browserCheckHandler({
         job,
         correlationId: job.correlationId,
+        workerId: "worker-test",
+        backend: new BackendClient({ baseUrl: "http://backend.invalid", internalToken: "unused", timeoutMs: 1000 }),
         signal: new AbortController().signal,
         logger: createLogger("test", "silent"),
         reportProgress: () => undefined,

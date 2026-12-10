@@ -2,7 +2,7 @@
   "name": "@qai/automation-engine",
   "version": "0.1.0",
   "private": true,
-  "description": "Q-AI automation worker service (Playwright). Phase 1: worker skeleton consuming the 'automation' queue plus a browser self-check job.",
+  "description": "Q-AI automation worker service (Playwright): browser self-check and the read-only application crawler (exploration.crawl).",
   "type": "module",
   "main": "./dist/main.js",
   "scripts": {

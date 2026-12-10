@@ -229,6 +229,88 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/ai/policy": {
+      "get": {
+        "tags": [
+          "AI"
+        ],
+        "summary": "The project's AI policy (allowed providers, fallback, budgets, agent overrides)",
+        "operationId": "policy",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolicyView"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "AI"
+        ],
+        "summary": "Replace the project's AI policy",
+        "operationId": "updatePolicy",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PolicyInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PolicyView"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/me/password": {
       "put": {
         "tags": [
@@ -251,6 +333,127 @@
             "description": "OK"
           }
         }
+      }
+    },
+    "/api/v1/admin/ai/providers/{providerKey}": {
+      "put": {
+        "tags": [
+          "AI"
+        ],
+        "summary": "Create or update an AI provider (approving data sharing is audited)",
+        "operationId": "upsertProvider",
+        "parameters": [
+          {
+            "name": "providerKey",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProviderInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderView"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/ai/models/{modelId}": {
+      "put": {
+        "tags": [
+          "AI"
+        ],
+        "summary": "Update a model's identifier, tier, prices or limits",
+        "operationId": "updateModel",
+        "parameters": [
+          {
+            "name": "modelId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModelInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelView"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "AI"
+        ],
+        "summary": "Remove a model from the catalogue",
+        "operationId": "deleteModel",
+        "parameters": [
+          {
+            "name": "modelId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
       }
     },
     "/api/v1/users": {
@@ -1517,6 +1720,52 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/AllowlistEntry"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/ai/providers/{providerKey}/models": {
+      "post": {
+        "tags": [
+          "AI"
+        ],
+        "summary": "Add a model with its prices (USD per million tokens)",
+        "operationId": "addModel",
+        "parameters": [
+          {
+            "name": "providerKey",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModelInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelView"
                 }
               }
             }
@@ -3470,6 +3719,35 @@
         ]
       }
     },
+    "/api/v1/admin/ai/providers": {
+      "get": {
+        "tags": [
+          "AI"
+        ],
+        "summary": "AI providers and models with prices and data-sharing approvals",
+        "operationId": "providers",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProviderView"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/roles/{code}": {
       "delete": {
         "tags": [
@@ -3678,6 +3956,118 @@
           }
         }
       },
+      "AgentOverride": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "tier": {
+            "type": "string",
+            "enum": [
+              "FAST",
+              "BALANCED",
+              "DEEP"
+            ]
+          },
+          "maxOutputTokens": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 1000000,
+            "minimum": 256
+          }
+        }
+      },
+      "PolicyInput": {
+        "type": "object",
+        "properties": {
+          "allowedProviders": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$"
+            },
+            "maxItems": 8,
+            "minItems": 0
+          },
+          "fallbackEnabled": {
+            "type": "boolean"
+          },
+          "jobTokenBudget": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "jobCostBudgetMicros": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "maxParallelAgents": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 16,
+            "minimum": 1
+          },
+          "agentOverrides": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/AgentOverride"
+            }
+          }
+        },
+        "required": [
+          "allowedProviders"
+        ]
+      },
+      "PolicyView": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "configured": {
+            "type": "boolean"
+          },
+          "allowedProviders": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "fallbackEnabled": {
+            "type": "boolean"
+          },
+          "jobTokenBudget": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "jobCostBudgetMicros": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "maxParallelAgents": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "agentOverrides": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/AgentOverride"
+            }
+          },
+          "monthlyTokenLimit": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "monthlyCostLimitUsd": {
+            "type": "number"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "ChangePasswordRequest": {
         "type": "object",
         "properties": {
@@ -3695,6 +4085,209 @@
         "required": [
           "currentPassword",
           "newPassword"
+        ]
+      },
+      "ProviderInput": {
+        "type": "object",
+        "properties": {
+          "displayName": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 0
+          },
+          "adapter": {
+            "type": "string",
+            "enum": [
+              "ANTHROPIC",
+              "OPENAI",
+              "GEMINI"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "dataSharingApproved": {
+            "type": "boolean"
+          },
+          "maxConcurrency": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 64,
+            "minimum": 1
+          },
+          "requestsPerMinute": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 10000,
+            "minimum": 1
+          },
+          "requestTimeoutMs": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 900000,
+            "minimum": 1000
+          }
+        },
+        "required": [
+          "adapter",
+          "displayName"
+        ]
+      },
+      "ModelView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "providerKey": {
+            "type": "string"
+          },
+          "modelId": {
+            "type": "string"
+          },
+          "tier": {
+            "type": "string",
+            "enum": [
+              "FAST",
+              "BALANCED",
+              "DEEP"
+            ]
+          },
+          "inputUsdPerMtok": {
+            "type": "number"
+          },
+          "outputUsdPerMtok": {
+            "type": "number"
+          },
+          "cacheReadUsdPerMtok": {
+            "type": "number"
+          },
+          "cacheWriteUsdPerMtok": {
+            "type": "number"
+          },
+          "maxOutputTokens": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "contextWindowTokens": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ProviderView": {
+        "type": "object",
+        "properties": {
+          "providerKey": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "adapter": {
+            "type": "string",
+            "enum": [
+              "ANTHROPIC",
+              "OPENAI",
+              "GEMINI"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "dataSharingApproved": {
+            "type": "boolean"
+          },
+          "approvedBy": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "approvedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "maxConcurrency": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "requestsPerMinute": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "requestTimeoutMs": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModelView"
+            }
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ModelInput": {
+        "type": "object",
+        "properties": {
+          "modelId": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 0,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,99}$"
+          },
+          "tier": {
+            "type": "string",
+            "enum": [
+              "FAST",
+              "BALANCED",
+              "DEEP"
+            ]
+          },
+          "inputUsdPerMtok": {
+            "type": "number",
+            "minimum": 0
+          },
+          "outputUsdPerMtok": {
+            "type": "number",
+            "minimum": 0
+          },
+          "cacheReadUsdPerMtok": {
+            "type": "number",
+            "minimum": 0
+          },
+          "cacheWriteUsdPerMtok": {
+            "type": "number",
+            "minimum": 0
+          },
+          "maxOutputTokens": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 1000000,
+            "minimum": 1
+          },
+          "contextWindowTokens": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 10000000,
+            "minimum": 1
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "inputUsdPerMtok",
+          "modelId",
+          "outputUsdPerMtok",
+          "tier"
         ]
       },
       "CreateUserRequest": {
@@ -5889,6 +6482,12 @@
           "estimatedCostUsd": {
             "type": "number",
             "format": "double"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
           }
         }
       },

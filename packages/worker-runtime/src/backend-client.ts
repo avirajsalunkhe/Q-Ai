@@ -179,13 +179,75 @@ export class BackendClient {
     return this.validator.assert<Job>("job.schema.json", res.body);
   }
 
+  /** Requests cancellation of a job (idempotent). Used to stop child jobs when the parent is cancelled. */
+  async cancelJob(jobId: string, correlationId: string): Promise<void> {
+    await this.request(
+      "POST",
+      `/internal/v1/jobs/${encodeURIComponent(jobId)}/cancel`,
+      {},
+      correlationId,
+      [404, 409],
+    );
+  }
+
+  /** Asks the backend's network policy (SSRF guard + allowlist) whether a project may reach a URL. */
+  async checkUrl(
+    projectId: string,
+    url: string,
+    correlationId: string,
+    redirectFrom?: string,
+  ): Promise<{ allowed: boolean; normalizedUrl?: string; reason?: string }> {
+    const res = await this.request(
+      "POST",
+      "/internal/v1/network/check",
+      redirectFrom ? { projectId, url, redirectFrom } : { projectId, url },
+      correlationId,
+    );
+    const body = isRecord(res.body) ? res.body : {};
+    return {
+      allowed: body["allowed"] === true,
+      normalizedUrl:
+        typeof body["normalizedUrl"] === "string"
+          ? body["normalizedUrl"]
+          : undefined,
+      reason: typeof body["reason"] === "string" ? body["reason"] : undefined,
+    };
+  }
+
+  /**
+   * Calls a job-scoped internal endpoint as the worker holding the job's lease (sends X-Qai-Worker-Id).
+   * Statuses in acceptedErrorStatuses are returned instead of thrown. The caller validates the body.
+   */
+  async workerRequest(
+    method: "GET" | "POST" | "PUT",
+    path: string,
+    workerId: string,
+    correlationId: string,
+    body?: unknown,
+    acceptedErrorStatuses: number[] = [],
+  ): Promise<{ status: number; body: unknown }> {
+    if (!path.startsWith("/internal/v1/")) {
+      throw new Error("workerRequest only reaches internal endpoints");
+    }
+    return this.request(
+      method,
+      path,
+      body,
+      correlationId,
+      acceptedErrorStatuses,
+      undefined,
+      workerId,
+    );
+  }
+
   private async request(
-    method: "GET" | "POST",
+    method: "GET" | "POST" | "PUT",
     path: string,
     body: unknown,
     correlationId: string,
     acceptedErrorStatuses: number[] = [],
     idempotencyKey?: string,
+    workerId?: string,
   ): Promise<{ status: number; body: unknown }> {
     let attempt = 0;
     for (;;) {
@@ -197,6 +259,7 @@ export class BackendClient {
         };
         if (body !== undefined) headers["Content-Type"] = "application/json";
         if (idempotencyKey) headers[HEADERS.idempotencyKey] = idempotencyKey;
+        if (workerId) headers[HEADERS.workerId] = workerId;
         const res = await this.fetchImpl(`${this.opts.baseUrl}${path}`, {
           method,
           headers,

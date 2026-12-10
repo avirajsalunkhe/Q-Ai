@@ -23,6 +23,10 @@ export type StopReason = "cancel" | "pause" | "lease-lost" | "shutdown";
 export interface JobContext {
   job: Job;
   correlationId: string;
+  /** Id of this worker (the lease owner); job-scoped internal endpoints require it. */
+  workerId: string;
+  /** Backend client for job-scoped internal calls (use workerRequest with workerId). */
+  backend: BackendClient;
   logger: Logger;
   /** Aborted when the job is cancelled, paused, loses its lease or the worker shuts down. Check signal.reason (a StopReason). */
   signal: AbortSignal;
@@ -326,6 +330,8 @@ export class Worker {
         const result = await handler({
           job,
           correlationId,
+          workerId: this.config.workerId,
+          backend: this.backend,
           logger: log,
           signal: controller.signal,
           reportProgress: (p) => {

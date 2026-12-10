@@ -52,14 +52,14 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * AI Studio: validates an exploration/generation request against the real platform state (preflight) and records
  * it as a QUEUED {@value #JOB_TYPE} job on the {@value #QUEUE} queue plus its exploration_jobs row. Nothing here
- * explores or generates: the job is picked up by a worker that supports {@value #JOB_TYPE} (Phase 4 engine);
- * until one is registered the job waits and says so. Pause/resume/cancel go through the regular job API.
+ * explores or generates: the AI engine's orchestrator picks the job up (and dispatches the read-only crawler);
+ * until a worker supporting {@value #JOB_TYPE} is registered the job waits and says so. Pause/resume/cancel go through the regular job API.
  */
 @Service
 public class StudioService {
 
     public static final String JOB_TYPE = "exploration.run";
-    public static final String QUEUE = "automation";
+    public static final String QUEUE = "ai";
     static final Set<String> CATEGORIES = Set.of(
         "FUNCTIONAL",
         "SMOKE",
@@ -405,12 +405,12 @@ public class StudioService {
         );
         checks.add(
             workers.hasCapableWorker(QUEUE, JOB_TYPE)
-                ? pass("worker", "An exploration worker is available")
+                ? pass("worker", "An AI orchestration worker is available")
                 : warn(
                       "worker",
                       "No worker supports " +
                           JOB_TYPE +
-                          " yet; the request will wait in the queue until an exploration engine is registered"
+                          " yet; the request will wait in the queue until the AI engine is running"
                   )
         );
         boolean ok = checks

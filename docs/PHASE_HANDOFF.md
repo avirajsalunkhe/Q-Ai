@@ -1,6 +1,75 @@
-# Phase handoff: Phase 3 → Phase 4
+# Phase handoff: Phase 4 → Phase 5
 
-## What Phase 4 can rely on
+## What Phase 5 can rely on
+
+* **AI gateway** (`ai-engine/src/gateway`): `AiGateway.generate({ agent, tier, system, prompt, output, maxOutputTokens,
+  tools?, executeTool?, signal, attemptId?, onEvent? })` returns a schema-validated value plus provider, model,
+  usage and cost. It handles provider selection by tier, fallback (only if the project enables it, only between
+  usable providers), retries with jittered backoff and Retry-After, per-provider rate limits/concurrency/circuit
+  breakers (process-wide `ProviderRegistry`), budget reservation and settlement, response cache and in-flight
+  dedup. Adding a provider = a `ProviderAdapter` + one case in `providers/index.ts`; agents do not change.
+* **Agents** (`ai-engine/src/agents/definitions.ts`): 14 declarative definitions (input context slices, output
+  schema in `agents.schema.json`, tier, tools, limits, upstream, failure behaviour). Prompts put all variable content
+  in `<untrusted_data>` blocks (`untrusted.ts`); bump `PROMPT_VERSION` when prompts change.
+* **Orchestrator** (`ai-engine/src/orchestrator`): `exploration.run` (Studio) and `ai.orchestrate` (generic:
+  `agents`, `categories`, `inputs`, `prompt`) jobs on the `ai` queue. Plans are deterministic from categories or an
+  AI plan validated as a DAG (≤ 24 tasks, no orchestrator node, allowed agents only, canonical edges added); runs
+  with bounded parallelism; persists every task in `agent_tasks` (unique per job + task key) so a restarted worker
+  resumes; reuses outputs whose input hash is unchanged.
+* **Validated outputs** are stored per task in `agent_tasks.output` (test cases, scripts, findings, verdicts,
+  change impact, failure diagnoses, maintenance proposals). The job result is a compact consolidated summary.
+* **Crawler** (`automation-engine`, `exploration.crawl` child job): read-only, policy-checked map of pages, forms
+  (field names/types only), buttons and endpoints. Evidence is written to `application_pages` / `exploration_evidence`.
+* **Backend runtime API** (`/internal/v1/ai/jobs/{id}/…`, lease-bound with `X-Qai-Worker-Id`): config, budget
+  reserve/settle/release, cache, tasks, attempts, reuse, context, evidence. Admin catalogue and project AI policy
+  APIs with UI (Administration › AI providers, Project › AI policy).
+
+## Required next (Phase 5)
+
+1. **Publish agent outputs**: turn validated `TestDesignOutput` into `test_cases` rows and `ScriptOutput` into
+   repository scripts (review/approval step; scripts are text only today and are never executed or committed).
+2. **Authenticated and mutation exploration**: apply Studio auth profiles in the crawler (lease-bound credential
+   reveal, `requiresInteraction` pause) and the approved mutation mode. Today both are reported in Live Logs as
+   unsupported and the crawl stays anonymous and read-only.
+3. **DNS pinning in the crawler**: Chromium resolves names itself; every request origin is checked with the
+   network policy, but a rebinding between check and connect is not prevented. Route through a pinning proxy.
+4. **Execution engine** consuming the published scripts; feed failures into `ai.orchestrate` with
+   `agents: ["failure-analysis"]` and change sets into `change-detection` / `maintenance`.
+5. Optional: stream provider output to Live Logs as progress (the gateway uses streaming for Anthropic already;
+   only final, validated output is exposed by design).
+
+## Rules to keep (Phase 4 additions)
+
+* Agents never get tools beyond their definition; every tool call is checked (agent, call count, same origin)
+  before it runs. No shell, file system or repository tool exists.
+* Model identifiers and prices only come from the catalogue (`ai_models`); never hard-code them.
+* Never log or emit prompts, raw responses, API keys or model reasoning. Events carry provider, model, tokens,
+  cost, duration and sanitized error codes only.
+* Treat everything from the application under test (DOM, API data, documents, crawl output) as untrusted data.
+
+## Upgrade notes (Phase 3 → 4)
+
+1. No new required secrets. Optional `QAI_LIVE_AI_ADAPTER` / `QAI_LIVE_AI_MODEL` / `QAI_LIVE_AI_API_KEY` enable the
+   live-provider smoke test only.
+2. Deploy order: backend first (Flyway V11 is additive), then the ai-engine (handles `exploration.run` and
+   `ai.orchestrate` on queue `ai`) and the automation-engine (`exploration.crawl`), then the frontend.
+3. Studio requests now go to the `ai` queue. Requests recorded by Phase 3 on the `automation` queue stay QUEUED
+   (no automation worker handles `exploration.run`); cancel and resubmit them.
+4. To use AI: an admin adds a provider + models with prices (Administration › AI providers), enables it and
+   approves data sharing; each project stores its provider key as an `API_KEY` credential whose `provider` is the
+   provider key; optionally set a project AI policy (allowed providers, fallback, job budgets, agent overrides).
+5. Rollback: redeploy the Phase 3 build. V11 only adds tables/columns; Phase 3 ignores them. Studio requests made
+   after the upgrade sit on the `ai` queue until Phase 4 workers return.
+
+## Phase 4 verification record (2026-12-10, Windows 11, Docker 29.9, JDK 21.0.13, Node 26.13)
+
+See `IMPLEMENTATION_STATUS.md` for the per-area evidence. Gates: `mvnw verify` (unit + all ITs incl.
+`AiOrchestrationIT`), `npm run build` / `typecheck` / `test` for every workspace, smoke test against the host
+stack, secret scan. The live-provider smoke test was not run (no provider key configured).
+
+## Phase 3 → 4 handoff (history)
+
+### What Phase 4 could rely on
 
 * **Project events**: inject `com.qai.events.ProjectEventLog` and call `append(EventDraft.of(type, projectId,
   stage, severity, message).withJob(..).withRun(..).withMetadata(..).withModule(..))` inside the business
@@ -22,7 +91,7 @@
   `execution_results.browser`. Populate these and the UI shows real data with no frontend change.
 * Everything from Phases 1–2 (jobs, outbox, storage, auth, RBAC, `ProjectAccess`, vault, network policy).
 
-## Required next (Phase 4)
+### Required next (Phase 4) — done, see above
 
 1. **Exploration worker** (`exploration.run` on `automation`): call `/internal/v1/network/check` for every URL and
    redirect (and pin the address), reveal credentials only through the lease-bound endpoint, pause for

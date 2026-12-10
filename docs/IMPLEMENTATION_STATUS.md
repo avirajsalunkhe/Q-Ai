@@ -1,6 +1,25 @@
 # Implementation status
 
-Last updated: 2026-12-10 (end of Phase 3).
+Last updated: 2026-12-10 (end of Phase 4).
+
+## Done in Phase 4: multi-agent AI orchestration engine
+
+| Area | Status | Evidence |
+|---|---|---|
+| Provider-independent gateway: Anthropic (streaming, structured output, strict tools, prompt caching), OpenAI (strict JSON schema / tools), Gemini (JSON schema, function calling) through the official SDKs; adapters injectable, no SDK retries | ✅ | `adapters.test.ts` (6, real SDK code paths with a stubbed transport) |
+| Model routing by tier (FAST/BALANCED/DEEP) from the catalogue; no hard-coded model ids or prices | ✅ | `gateway.test.ts`, `AiOrchestrationIT` |
+| Resilience: Retry-After + full-jitter backoff (bounded), per-provider rate limit, concurrency semaphore and circuit breaker shared by all jobs of a worker, timeouts, cancellation | ✅ | `gateway.test.ts` (19) |
+| Fallback only when the project enables it and only to providers that are enabled, data-sharing approved, allowed by the project and have the project's key; never on request errors | ✅ | `gateway.test.ts`, `AiOrchestrationIT` |
+| Budgets: worst-case reservation before each request (project monthly token/cost limits, job token/cost budgets), exactly-once settlement with server-side cost, release on failure; serialized per project | ✅ | `AiOrchestrationIT` (8 concurrent reservations → exactly 2 granted), `handler.test.ts` (budget stop) |
+| Structured outputs validated against `agents.schema.json`; one repair turn, then INVALID_OUTPUT; response cache + in-flight dedup | ✅ | `gateway.test.ts` |
+| 14 agents with input/output schemas, tools, limits, failure behaviour; prompt-injection hygiene (untrusted data blocks, delimiter neutralization, secret redaction, size bounds) | ✅ | `orchestrator.test.ts` |
+| Orchestrator: deterministic or AI plan validated as a DAG (≤ 24 tasks, no recursion), bounded parallel execution, dependency gating, skip on missing required input, stop on budget exhaustion, cancellation propagation (incl. child crawl), recovery after restart, reuse of unchanged outputs | ✅ | `orchestrator.test.ts`, `handler.test.ts` |
+| Tool permissions: only Discovery may crawl, call limit, same origin only; denied calls are logged | ✅ | `gateway.test.ts` (undeclared tool rejected), code review |
+| Read-only crawler (`exploration.crawl`, real Chromium): policy check per navigation, origin and redirect; non-GET aborted; no values, bodies, cookies or headers recorded | ✅ | `crawl.test.ts` (3, local site, zero write requests reached the server) |
+| Live Logs: orchestrator/agent/AI request lifecycle with provider, model, attempts, duration, tokens, cost, sanitized errors; no prompts, responses or reasoning | ✅ | `handler.test.ts` (no secret in events/result) |
+| Backend: V11 (catalogue, project AI policies, reservations, response cache, `agent_tasks` extensions), admin catalogue + project policy APIs (audited), lease-bound engine runtime API, `ai.provider.manage` permission | ✅ | `AiOrchestrationIT` (5), `SecurityContractConformanceTest` |
+| Frontend: Administration › AI providers (models, prices, enable, audited data-sharing approval), Project › AI policy, provider/model on AI Agents | ✅ | `ai-config.test.ts`, typecheck, build |
+| Optional live-provider smoke test (env-gated) | ✅ (skipped unless configured) | `live-provider.test.ts` |
 
 ## Done in Phase 3: frontend dashboard and observability
 
@@ -51,16 +70,21 @@ runtime; ai-engine and automation-engine (real Chromium); frontend shell; Docker
 
 ## Not implemented (later phases)
 
-Exploration, AI agents and providers (no worker handles `exploration.run` yet: Studio requests wait honestly in
-QUEUED), test design and script generation, validation/publication, execution engine, scheduler, notifications and
+Publishing agent outputs into `test_cases` / the script repository (they are stored per agent task), authenticated
+and mutation-mode exploration, execution engine, scheduler, notifications and
 the integrations listed as "not available" in the UI, self-healing, S3 storage, e-mail delivery of
 activation/reset links, the MFA factor flow (TOTP/WebAuthn), KMS-backed key wrapping.
 ## Known limitations
 
 * No e-mail channel: activation and reset links are shown once to the administrator who issues them.
 * Rate limiting fails open when Redis is down (by design, D25); account lockout still applies.
-* Workers do not yet open URLs; when they do (exploration/execution), they must call `/internal/v1/network/check` for every URL
-  and redirect and pin the validated address (DNS rebinding).
+* The crawler checks every navigation, redirect and request origin with `/internal/v1/network/check` but does not
+  pin the resolved address (Chromium resolves DNS itself), so DNS rebinding between check and connect is not
+  prevented yet. It ignores Studio auth profiles and mutation mode (a Live Logs warning says so).
+* Provider token counts before a request are estimated (characters / 4) for the reservation; settlement uses the
+  provider's reported usage.
+* The circuit breaker, rate limiter and concurrency limits are per ai-engine process; with several ai-engine
+  replicas each enforces its own share (budgets are global, in MySQL).
 * Cancellation/pause latency is up to one heartbeat interval (≈ 20 s with the default 60 s lease).
 * Linux shell scripts (`*.sh`) are kept in parity but were only executed on Windows.
 * The symlink-rejection storage test is skipped on Windows without Developer Mode.

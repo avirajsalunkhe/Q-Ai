@@ -3,6 +3,7 @@ import type { Job, WorkerEvent } from "@qai/contracts";
 import {
   createLogger,
   systemEchoHandler,
+  BackendClient,
   PermanentJobError,
   type JobContext,
 } from "../src/index.js";
@@ -33,6 +34,12 @@ function ctx(
     job,
     signal,
     correlationId: job.correlationId,
+    workerId: "worker-test",
+    backend: new BackendClient({
+      baseUrl: "http://backend.invalid",
+      internalToken: "unused",
+      timeoutMs: 1000,
+    }),
     logger: createLogger("test", "silent"),
     reportProgress: () => undefined,
     emitEvent: async (e) => {

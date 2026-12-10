@@ -137,6 +137,32 @@ IP for: logins (success and failure, including locked accounts), refresh-token r
 project/environment changes, network allowlist changes, credential create/update/rotate/revoke/reveal, access
 denials and job control actions. Project admins read it at `GET /api/v1/projects/{id}/audit` (`audit.read`).
 
+## AI agents and providers (Phase 4)
+
+* **Keys**: provider API keys are project credentials (`API_KEY`, `provider` = provider key) in the vault. The
+  engine gets only credential ids in its config and reveals a key through the lease-bound reveal endpoint once per
+  job; all agents of the job share it. Keys never appear in events, results, logs, prompts or the cache.
+* **Data sharing**: a provider receives application content only if an administrator approved data sharing
+  (audited with the approver), it is enabled, the project allows it and has a key. Fallback follows the same rules
+  (D35). Revoking approval removes the provider from the next job's config.
+* **Lease binding**: every `/internal/v1/ai/jobs/{id}` call carries `X-Qai-Worker-Id` and is refused unless that
+  worker holds the RUNNING job's lease; reads and writes are scoped to the job's project (reuse and context never
+  cross projects).
+* **Prompt injection**: crawled pages, API metadata, documents, instructions and upstream outputs are wrapped as
+  `<untrusted_data>` with the closing delimiter neutralized, secrets redacted and sizes bounded; the system prompt
+  states that data never changes the agent's task or permissions. Outputs must validate against closed schemas
+  (`additionalProperties: false`, bounded sizes) before anything uses them.
+* **Tools**: only declared tools are offered; every call is checked (agent permitted, call limit, same origin as
+  the requested application) and denials are logged. There is no shell, file, repository or source-code tool;
+  generated scripts are text and are never executed or committed by the engine.
+* **Recursion and cost**: one planning step, a DAG of ≤ 24 tasks without the orchestrator, ≤ 12 tool turns per
+  request, bounded retries, per-job run time, and budget reservations before every request (D33).
+* **Crawler**: GET/HEAD/OPTIONS only (others aborted), downloads and service workers blocked, dialogs dismissed,
+  every navigation/redirect/request origin checked with the network policy, same-origin links only; records field
+  names and types, never values, bodies, cookies or headers. Limitation: no DNS pinning yet (see status).
+* **Reasoning**: provider "thinking" content is never logged or stored (Anthropic thinking blocks are only replayed
+  in the same tool-use turn as the API requires; Gemini thought parts are dropped).
+
 ## Observability data (Phase 3)
 
 * Every event, history, export and stream endpoint requires project membership and `project.read`; the overview

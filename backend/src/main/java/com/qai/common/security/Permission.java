@@ -31,6 +31,11 @@ public enum Permission {
         Scope.GLOBAL,
         "Allow automated mutation testing against a production environment"
     ),
+    AI_PROVIDER_MANAGE(
+        "ai.provider.manage",
+        Scope.GLOBAL,
+        "Manage AI providers, models, prices and data-sharing approvals"
+    ),
 
     // Project
     PROJECT_READ("project.read", Scope.PROJECT, "View the project"),

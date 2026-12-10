@@ -28,9 +28,11 @@ MySQL 8.4, `utf8mb4_0900_ai_ci`, InnoDB. Managed exclusively by Flyway
 | V7 authentication sessions (Phase 2) | users + failed_login_attempts, locked_until, password_changed_at, activated_at, mfa_enabled, mfa_secret_ciphertext, status `PENDING`; **new** user_sessions, refresh_tokens, user_tokens |
 | V8 project/environment settings (Phase 2) | projects + application_name/description, allowed_domains, execution_policy, generation_policy, artifact_retention_days, ai_monthly_token_limit, ai_monthly_cost_limit_usd, archived_at; environments + api_base_url, allowed_origins, variables, execution_restrictions, allow_mutation; credentials unique `(project_id, id)`; **new** auth_profiles, network_allowlist |
 | V9 credential vault (Phase 2) | credentials + provider, data_key_ciphertext, secret_hint, secret_version, status (ACTIVE/REVOKED), revoked_at, created_by; extended kind check |
+| V10 observability (Phase 3) | **new** project_event_sequences, event_log; workers + job_types; test_cases + category; execution_results + browser; application_modules status/timestamps |
+| V11 AI orchestration (Phase 4) | **new** ai_providers, ai_models, project_ai_policies, ai_budget_reservations, ai_response_cache; agent_tasks + task_key, depends_on, input_hash, provider, model, tokens, cost, started/finished; agent_attempts + provider |
 
-40 tables, each defined exactly once. V7–V9 are additive (new nullable/defaulted columns, new tables): a Phase 1
-binary keeps working on a V9 schema, so a backend rollback needs no database rollback.
+47 tables, each defined exactly once. V7–V11 are additive (new nullable/defaulted columns, new tables): an older
+binary keeps working on a newer schema, so a backend rollback needs no database rollback.
 
 ## Key tables (implemented in Phase 1)
 
@@ -95,6 +97,29 @@ progress_percent, created_at. Indexes on (project_id, job_id, sequence_number), 
 Added columns: `workers.job_types` (JSON), `test_cases.category` (+ CHECK, index), `execution_results.browser`
 (+ CHECK, index), `application_modules.status`, `change_status`, `last_explored_at`, `last_generated_at`,
 `last_executed_at`, `last_execution_status`. All nullable or defaulted, so Phase 2 code keeps working.
+## Key tables (Phase 4, V11, additive)
+
+**ai_providers** (provider_key PK): display_name, adapter (ANTHROPIC/OPENAI/GEMINI), enabled,
+data_sharing_approved + approved_by/approved_at (CHECK: approval needs both), max_concurrency (1–64),
+requests_per_minute, request_timeout_ms. No key material: keys are project credentials (`kind API_KEY`,
+`provider = provider_key`).
+
+**ai_models**: id, provider_key (FK, cascade), model_id (UNIQUE per provider), tier (FAST/BALANCED/DEEP), input /
+output / cache_read / cache_write USD per million tokens (DECIMAL(12,6)), max_output_tokens,
+context_window_tokens, enabled.
+
+**project_ai_policies** (project_id PK): allowed_providers JSON (order = preference), fallback_enabled,
+job_token_budget, job_cost_budget_micros, max_parallel_agents (1–16), agent_overrides JSON, version.
+
+**ai_budget_reservations**: id, project_id, job_id, provider, model, tokens, cost_micros, state
+(RESERVED/SETTLED/RELEASED), created_at, settled_at. Unsettled reservations stop counting after 20 minutes.
+
+**ai_response_cache** (project_id, cache_key PK): provider, model, response JSON, tokens, expires_at (≤ 7 days).
+
+Added columns: `agent_tasks.task_key` (UNIQUE with job_id), `depends_on` JSON, `input_hash` (reuse index with
+project/agent/state), `provider`, `model`, `input_tokens`, `output_tokens`, `cost_micros`, `started_at`,
+`finished_at`; `agent_attempts.provider`. All nullable or defaulted.
+
 ## Test database
 
 `qai_it` (created by `infrastructure/mysql/init/01-test-database.sh`) is rebuilt by the integration tests with

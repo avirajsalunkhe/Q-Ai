@@ -221,7 +221,12 @@ export interface AuditEvent {
 // --- Phase 3: observability and dashboard (contracts: platform-event, dashboard, studio, listing) ---
 
 export type EventSeverity = "DEBUG" | "INFO" | "WARN" | "ERROR";
-export const EVENT_SEVERITIES: EventSeverity[] = ["DEBUG", "INFO", "WARN", "ERROR"];
+export const EVENT_SEVERITIES: EventSeverity[] = [
+  "DEBUG",
+  "INFO",
+  "WARN",
+  "ERROR",
+];
 export type EventStage =
   | "SYSTEM"
   | "EXPLORATION"
@@ -301,7 +306,10 @@ export interface DashboardOverview {
   projectIds: string[];
   projects: { total: number; active: number; archived: number };
   modules: { total: number };
-  testCases?: { total: number; byCategory: { category: string; count: number }[] };
+  testCases?: {
+    total: number;
+    byCategory: { category: string; count: number }[];
+  };
   scripts?: { total: number; published: number };
   activeJobs: { exploration: number; generation: number; execution: number };
   results?: ResultCounts;
@@ -510,8 +518,62 @@ export interface AgentMonitor {
     durationMs: number;
     totalTokens?: number;
     estimatedCostUsd?: number;
+    provider?: string;
+    model?: string;
   }[];
   unavailable: { metric: string; reason: string }[];
+}
+
+// --- AI configuration (Phase 4) ---------------------------------------------------------------------------
+
+export type AiAdapter = "ANTHROPIC" | "OPENAI" | "GEMINI";
+export type AiTier = "FAST" | "BALANCED" | "DEEP";
+
+export interface AiModel {
+  id: string;
+  providerKey: string;
+  modelId: string;
+  tier: AiTier;
+  inputUsdPerMtok: number;
+  outputUsdPerMtok: number;
+  cacheReadUsdPerMtok?: number | null;
+  cacheWriteUsdPerMtok?: number | null;
+  maxOutputTokens: number;
+  contextWindowTokens: number;
+  enabled: boolean;
+}
+
+export interface AiProvider {
+  providerKey: string;
+  displayName: string;
+  adapter: AiAdapter;
+  enabled: boolean;
+  dataSharingApproved: boolean;
+  approvedBy?: string | null;
+  approvedAt?: string | null;
+  maxConcurrency: number;
+  requestsPerMinute: number;
+  requestTimeoutMs: number;
+  models: AiModel[];
+}
+
+export interface AiAgentOverride {
+  enabled?: boolean | null;
+  tier?: AiTier | null;
+  maxOutputTokens?: number | null;
+}
+
+export interface AiPolicy {
+  projectId: string;
+  configured: boolean;
+  allowedProviders: string[];
+  fallbackEnabled: boolean;
+  jobTokenBudget?: number | null;
+  jobCostBudgetMicros?: number | null;
+  maxParallelAgents: number;
+  agentOverrides: Record<string, AiAgentOverride>;
+  monthlyTokenLimit?: number | null;
+  monthlyCostLimitUsd?: number | null;
 }
 
 export interface TestCaseSummary {

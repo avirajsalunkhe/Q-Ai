@@ -130,3 +130,29 @@ requests that start once a capable worker exists. The UI shows unavailable metri
 
 **D30. Discovery depends on `projects` and `ai`.**
 The Studio preflight needs project policies and AI usage/limits; both are public module APIs.
+
+**D31. The orchestrator runs in the ai-engine; the backend owns policy, budgets and persistence.**
+Studio requests (`exploration.run`) go to the `ai` queue. The engine reads its configuration, reserves budget,
+persists tasks and evidence only through lease-bound internal endpoints, so a worker cannot act on a job it does not
+hold and every limit is enforced in MySQL, not in worker memory. Browsing stays in the automation-engine as a child
+`exploration.crawl` job.
+
+**D32. Official provider SDKs behind one adapter interface; SDK retries off.**
+Anthropic, OpenAI and Gemini use their official SDKs (exact versions) with `maxRetries: 0`, so retries, backoff,
+rate limits, circuit breaking and fallback are one consistent policy in the gateway. Models and prices are catalogue
+data; tiers (FAST/BALANCED/DEEP) let agents ask for capability instead of a model name.
+
+**D33. Reserve-then-settle budgets.**
+Before each request the worst case (estimated prompt + max output tokens, priced from the catalogue) is reserved
+under a project row lock (read-committed, lock first); afterwards the provider's reported usage is settled once and
+priced by the server. Parallel agents therefore cannot overshoot a limit, and a crashed worker's reservations expire.
+
+**D34. Bounded, declarative agents; plans are data.**
+Agents are definitions (schemas, context slices, tools, limits), not free-running loops. The orchestrator plans once
+(deterministically, or with an AI plan validated as a DAG of ≤ 24 tasks that cannot contain the orchestrator), and
+agents exchange only validated outputs along graph edges. No agent-to-agent chat, no recursive planning.
+
+**D35. Fallback requires the same approvals as the primary provider.**
+A fallback candidate must be enabled, approved for data sharing by an administrator, allowed by the project, and have
+the project's key; fallback happens only for provider-side failures (rate limit, overload, timeout, outage, auth,
+refusal), never for request errors or budget exhaustion.

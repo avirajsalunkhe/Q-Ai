@@ -63,7 +63,7 @@ export const NAV_SECTIONS: NavSection[] = [
   {
     to: "/admin",
     label: "Administration",
-    anyGlobal: ["user.manage", "role.manage", "network.manage"],
+    anyGlobal: ["user.manage", "role.manage", "network.manage", "ai.provider.manage"],
   },
 ];
 
@@ -93,6 +93,7 @@ export const ADMIN_ITEMS: NavItem[] = [
     label: "Network allowlist",
     requires: "network.manage",
   },
+  { to: "/admin/ai", label: "AI providers", requires: "ai.provider.manage" },
   { to: "/system", label: "System status" },
 ];
 
@@ -102,6 +103,7 @@ export type ProjectTab =
   | "environments"
   | "credentials"
   | "auth-profiles"
+  | "ai"
   | "audit";
 
 export interface ProjectTabItem {
@@ -117,6 +119,7 @@ export const PROJECT_TABS: ProjectTabItem[] = [
   { key: "environments", label: "Environments", requires: "environment.read" },
   { key: "credentials", label: "Credentials", requires: "credential.read" },
   { key: "auth-profiles", label: "Auth profiles", requires: "credential.read" },
+  { key: "ai", label: "AI policy", requires: "ai.usage.read" },
   { key: "audit", label: "Audit log", requires: "audit.read" },
 ];
 

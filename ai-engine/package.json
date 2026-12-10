@@ -1,23 +1,28 @@
-﻿{
+{
   "name": "@qai/ai-engine",
   "version": "0.1.0",
   "private": true,
-  "description": "Q-AI AI worker service. Phase 1: worker skeleton consuming the 'ai' queue. AI provider integration arrives in a later phase.",
+  "description": "Q-AI AI worker service: provider-independent AI gateway (Anthropic, OpenAI, Gemini) and the multi-agent orchestrator.",
   "type": "module",
   "main": "./dist/main.js",
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "start": "node dist/main.js",
-    "dev": "tsx watch src/main.ts"
+    "dev": "tsx watch src/main.ts",
+    "test": "vitest run"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.19.0",
+    "@google/genai": "3.9.0",
     "@qai/contracts": "1.0.0",
-    "@qai/worker-runtime": "0.1.0"
+    "@qai/worker-runtime": "0.1.0",
+    "openai": "7.72.0"
   },
   "devDependencies": {
     "@types/node": "26.6.11",
     "tsx": "4.23.15",
-    "typescript": "6.0.3"
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
   }
 }

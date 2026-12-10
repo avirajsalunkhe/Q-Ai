@@ -17,6 +17,23 @@
 * **Workers**: stateless Node services built on `@qai/worker-runtime`; scale horizontally.
 * **Contracts**: JSON Schemas in `packages/contracts/schemas/v1` are the single source of truth for both sides.
 
+### AI orchestration (Phase 4)
+
+```
+ Studio / API ─► exploration.run | ai.orchestrate (queue ai) ─► ai-engine Orchestrator
+   1. GET config (usable providers, budgets, overrides)          ─┐
+   2. exploration.crawl child job (queue automation) ─► crawler   │ all via /internal/v1/ai/jobs/{id}/…
+   3. plan: categories → deterministic DAG, or AI plan validated  │ (lease-bound, X-Qai-Worker-Id)
+   4. runGraph: bounded parallel agents, validated outputs only   │
+      each agent ─► AiGateway ─► reserve budget ─► provider SDK ─► settle usage / cache
+   5. tasks + attempts + evidence persisted; consolidated result  ─┘
+```
+
+`ai-engine/src`: `gateway/` (types, errors, resilience, schema, provider adapters, gateway), `agents/` (14
+definitions, prompts, untrusted-data handling, deterministic preprocessing), `orchestrator/` (dag, planner,
+executor, job handler), `tools/crawl.ts`, `runtime.ts` (backend port). Provider limits and circuit breakers are
+process-wide (`ProviderRegistry`); budgets, tasks and caches live in MySQL.
+
 ## Modules
 
 Each module is a package `com.qai.<module>` with a `package-info.java` stating responsibility, owned tables and

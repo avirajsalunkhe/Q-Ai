@@ -35,11 +35,7 @@
     "projects": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "total",
-        "active",
-        "archived"
-      ],
+      "required": ["total", "active", "archived"],
       "properties": {
         "total": {
           "$ref": "#/$defs/Count"
@@ -55,9 +51,7 @@
     "modules": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "total"
-      ],
+      "required": ["total"],
       "properties": {
         "total": {
           "$ref": "#/$defs/Count"
@@ -67,10 +61,7 @@
     "testCases": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "total",
-        "byCategory"
-      ],
+      "required": ["total", "byCategory"],
       "properties": {
         "total": {
           "$ref": "#/$defs/Count"
@@ -80,10 +71,7 @@
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": [
-              "category",
-              "count"
-            ],
+            "required": ["category", "count"],
             "properties": {
               "category": {
                 "type": "string",
@@ -101,10 +89,7 @@
     "scripts": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "total",
-        "published"
-      ],
+      "required": ["total", "published"],
       "properties": {
         "total": {
           "$ref": "#/$defs/Count"
@@ -119,11 +104,7 @@
     "activeJobs": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "exploration",
-        "generation",
-        "execution"
-      ],
+      "required": ["exploration", "generation", "execution"],
       "description": "Jobs in QUEUED, RUNNING, PAUSED or CANCELLING.",
       "properties": {
         "exploration": {
@@ -146,10 +127,7 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "browser",
-          "counts"
-        ],
+        "required": ["browser", "counts"],
         "properties": {
           "browser": {
             "type": "string",
@@ -210,10 +188,7 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "section",
-          "reason"
-        ],
+        "required": ["section", "reason"],
         "properties": {
           "section": {
             "type": "string"
@@ -377,28 +352,15 @@
         },
         "source": {
           "type": "string",
-          "enum": [
-            "DISCOVERED",
-            "MANUAL"
-          ]
+          "enum": ["DISCOVERED", "MANUAL"]
         },
         "status": {
           "type": "string",
-          "enum": [
-            "ACTIVE",
-            "DEPRECATED",
-            "REMOVED"
-          ]
+          "enum": ["ACTIVE", "DEPRECATED", "REMOVED"]
         },
         "changeStatus": {
           "type": "string",
-          "enum": [
-            "UNKNOWN",
-            "UNCHANGED",
-            "CHANGED",
-            "NEW",
-            "REMOVED"
-          ]
+          "enum": ["UNKNOWN", "UNCHANGED", "CHANGED", "NEW", "REMOVED"]
         },
         "pageCount": {
           "$ref": "#/$defs/Count"
@@ -439,10 +401,7 @@
       "title": "ModuleTree",
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "modules",
-        "unassignedPageCount"
-      ],
+      "required": ["modules", "unassignedPageCount"],
       "properties": {
         "modules": {
           "type": "array",
@@ -460,13 +419,7 @@
       "description": "GET /api/v1/projects/{projectId}/agents/monitor. Metrics that are not collected are listed in unavailable instead of being estimated.",
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "generatedAt",
-        "workers",
-        "queues",
-        "agents",
-        "unavailable"
-      ],
+      "required": ["generatedAt", "workers", "queues", "agents", "unavailable"],
       "properties": {
         "generatedAt": {
           "$ref": "common.schema.json#/$defs/Timestamp"
@@ -506,10 +459,7 @@
               },
               "status": {
                 "type": "string",
-                "enum": [
-                  "ACTIVE",
-                  "STALE"
-                ]
+                "enum": ["ACTIVE", "STALE"]
               },
               "concurrency": {
                 "$ref": "#/$defs/Count"
@@ -532,12 +482,7 @@
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": [
-              "queue",
-              "queued",
-              "running",
-              "paused"
-            ],
+            "required": ["queue", "queued", "running", "paused"],
             "properties": {
               "queue": {
                 "type": "string"
@@ -615,6 +560,16 @@
               "estimatedCostUsd": {
                 "type": "number",
                 "minimum": 0
+              },
+              "provider": {
+                "description": "AI provider that answered the task (absent until it has run).",
+                "type": "string",
+                "maxLength": 64
+              },
+              "model": {
+                "description": "Configured model identifier that answered the task.",
+                "type": "string",
+                "maxLength": 100
               }
             }
           }
@@ -624,10 +579,7 @@
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": [
-              "metric",
-              "reason"
-            ],
+            "required": ["metric", "reason"],
             "properties": {
               "metric": {
                 "type": "string"
@@ -645,10 +597,7 @@
       "description": "GET /api/v1/projects/{projectId}/analytics/trends?days=. One entry per UTC day, oldest first, zero-filled.",
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "windowDays",
-        "days"
-      ],
+      "required": ["windowDays", "days"],
       "properties": {
         "windowDays": {
           "type": "integer",

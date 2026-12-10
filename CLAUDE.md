@@ -1,12 +1,12 @@
 # Q-Ai
 
-AI-powered QA automation platform, built in 10 phases. Phases 1 (core architecture + infrastructure), 2 (auth, RBAC, projects/environments, credential vault, SSRF policy) and 3 (dashboard UI, project event log + SSE, AI Studio requests, read models) are complete.
+AI-powered QA automation platform, built in 10 phases. Phases 1 (core architecture + infrastructure), 2 (auth, RBAC, projects/environments, credential vault, SSRF policy), 3 (dashboard UI, project event log + SSE, AI Studio requests, read models) and 4 (multi-agent AI engine: gateway, budgets, 14 agents, DAG orchestrator, read-only crawler) are complete.
 Read `AGENTS.md` (rules) and `docs/IMPLEMENTATION_STATUS.md` / `docs/PHASE_HANDOFF.md` (state, next steps) first.
 
 ## Stack
 - `backend/`: Java 21, Spring Boot 3.5 modular monolith (24 modules under `com.qai`), JPA, Flyway, MySQL 8.4, Redis Streams. Maven wrapper + `lockfile.json`.
 - `packages/contracts`: JSON Schemas (source of truth) → TS types; `packages/worker-runtime`: Node worker runtime.
-- `ai-engine/`, `automation-engine/` (Playwright): Node workers. `frontend/`: React 19 + Vite 8 + Tailwind 4.
+- `ai-engine/` (AI gateway + orchestrator, official provider SDKs; Studio `exploration.run` runs on queue `ai`), `automation-engine/` (Playwright; `exploration.crawl`): Node workers. AI keys are project `API_KEY` credentials, never `.env`. `frontend/`: React 19 + Vite 8 + Tailwind 4.
 - `docker-compose.yml` (mysql, redis; profile `app` for the full stack), `infrastructure/`, `scripts/`.
 
 ## Commands (PowerShell, repo root)

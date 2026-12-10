@@ -1,0 +1,148 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.q-ai.internal/v1/crawl.schema.json",
+  "title": "Crawl",
+  "description": "Payload and result of the read-only exploration.crawl job (automation engine). The crawler only performs GET navigations to URLs the project's network policy allows, never submits forms or clicks, and never records request or response bodies, cookies, headers or field values.",
+  "$defs": {
+    "CrawlRequest": {
+      "title": "CrawlRequest",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["url", "maxPages", "maxDepth", "maxRunSeconds"],
+      "properties": {
+        "url": { "type": "string", "maxLength": 2048 },
+        "maxPages": { "type": "integer", "minimum": 1, "maximum": 50 },
+        "maxDepth": { "type": "integer", "minimum": 0, "maximum": 5 },
+        "maxRunSeconds": { "type": "integer", "minimum": 10, "maximum": 1800 },
+        "viewport": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["width", "height"],
+          "properties": {
+            "width": { "type": "integer", "minimum": 320, "maximum": 3840 },
+            "height": { "type": "integer", "minimum": 320, "maximum": 2160 }
+          }
+        }
+      }
+    },
+    "CrawlPage": {
+      "title": "CrawlPage",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "url",
+        "title",
+        "depth",
+        "status",
+        "headings",
+        "linkCount",
+        "forms",
+        "buttons"
+      ],
+      "properties": {
+        "url": { "type": "string", "maxLength": 2048 },
+        "title": { "type": "string", "maxLength": 500 },
+        "depth": { "type": "integer", "minimum": 0 },
+        "status": { "type": ["integer", "null"] },
+        "headings": {
+          "type": "array",
+          "maxItems": 30,
+          "items": { "type": "string", "maxLength": 200 }
+        },
+        "linkCount": { "type": "integer", "minimum": 0 },
+        "forms": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["method", "action", "fields"],
+            "properties": {
+              "method": { "type": "string", "maxLength": 16 },
+              "action": { "type": "string", "maxLength": 2048 },
+              "fields": {
+                "type": "array",
+                "maxItems": 50,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["name", "type", "required"],
+                  "properties": {
+                    "name": { "type": "string", "maxLength": 200 },
+                    "type": { "type": "string", "maxLength": 32 },
+                    "required": { "type": "boolean" }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "buttons": {
+          "type": "array",
+          "maxItems": 50,
+          "items": { "type": "string", "maxLength": 200 }
+        }
+      }
+    },
+    "CrawlResult": {
+      "title": "CrawlResult",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["startUrl", "pages", "endpoints", "blocked", "stats"],
+      "properties": {
+        "startUrl": { "type": "string", "maxLength": 2048 },
+        "pages": {
+          "type": "array",
+          "maxItems": 50,
+          "items": { "$ref": "#/$defs/CrawlPage" }
+        },
+        "endpoints": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["method", "url", "status", "resourceType"],
+            "properties": {
+              "method": { "type": "string", "maxLength": 16 },
+              "url": { "type": "string", "maxLength": 2048 },
+              "status": { "type": ["integer", "null"] },
+              "resourceType": { "type": "string", "maxLength": 32 }
+            }
+          }
+        },
+        "blocked": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["url", "reason"],
+            "properties": {
+              "url": { "type": "string", "maxLength": 2048 },
+              "reason": { "type": "string", "maxLength": 200 }
+            }
+          }
+        },
+        "stats": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "pagesVisited",
+            "requestsBlocked",
+            "consoleErrors",
+            "durationMs",
+            "truncated"
+          ],
+          "properties": {
+            "pagesVisited": { "type": "integer", "minimum": 0 },
+            "requestsBlocked": { "type": "integer", "minimum": 0 },
+            "consoleErrors": { "type": "integer", "minimum": 0 },
+            "durationMs": { "type": "integer", "minimum": 0 },
+            "truncated": { "type": "boolean" }
+          }
+        }
+      }
+    }
+  }
+}

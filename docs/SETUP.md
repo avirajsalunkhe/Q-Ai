@@ -66,6 +66,23 @@ to the variables do not modify it.
 Cookies are `Secure` by default (`QAI_COOKIE_SECURE=true`); browsers accept Secure cookies on `http://localhost`.
 Serve the UI over HTTPS anywhere else.
 
+## Enabling AI agents (Phase 4)
+
+No AI key goes into `.env`. As an administrator:
+
+1. **Administration › AI providers**: add a provider (key, adapter ANTHROPIC/OPENAI/GEMINI, concurrency and
+   requests/minute), add at least one model with its exact API identifier, tier and current prices (USD per
+   million tokens), then enable it and approve data sharing.
+2. In each project, **Credentials**: add an `API_KEY` credential whose provider is the provider key.
+3. Optional, **Project › AI policy**: allowed providers (order = preference), fallback, job token/cost budgets,
+   parallel agents, per-agent tier/max output/enabled. Monthly limits stay under **Settings**.
+4. Start the workers (`scripts\start.ps1` starts both); the automation-engine needs Chromium
+   (`npm run browsers:install -w @qai/automation-engine`). AI Studio requests then run on the `ai` queue.
+
+Optional live-provider smoke test (sends one small billed request): set `QAI_LIVE_AI_ADAPTER`, `QAI_LIVE_AI_MODEL`
+and `QAI_LIVE_AI_API_KEY` in the shell (or `.env`, loaded into the shell) and run `npm test -w @qai/ai-engine`.
+Without them the test is skipped.
+
 ## Profiles
 
 | Profile | Use | Differences |

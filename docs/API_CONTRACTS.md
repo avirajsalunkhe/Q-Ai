@@ -134,6 +134,21 @@ Project-scoped routes answer **404** to non-members and **403** to members witho
 
 Contracts: `platform-event`, `dashboard` (Overview, Trends, ModuleTree, AgentMonitor), `studio`, `listing`
 schemas; `common` gained EventSeverity, EventStage, TestCategory, Browser.
+
+### Phase 4: AI configuration
+
+| Route | Purpose [permission] |
+|---|---|
+| `GET /admin/ai/providers` | Provider catalogue with models and prices [ai.provider.manage] |
+| `PUT /admin/ai/providers/{providerKey}` | Create/update `{displayName, adapter: ANTHROPIC\|OPENAI\|GEMINI, enabled?, dataSharingApproved?, maxConcurrency?, requestsPerMinute?, requestTimeoutMs?}`; approval/revocation audited with the approver [ai.provider.manage] |
+| `POST /admin/ai/providers/{providerKey}/models` | Add `{modelId, tier: FAST\|BALANCED\|DEEP, inputUsdPerMtok, outputUsdPerMtok, cacheReadUsdPerMtok?, cacheWriteUsdPerMtok?, maxOutputTokens, contextWindowTokens, enabled?}` → 201 [ai.provider.manage] |
+| `PUT` / `DELETE /admin/ai/models/{modelId}` | Update / remove a catalogued model (by row id) [ai.provider.manage] |
+| `GET /projects/{p}/ai/policy` | Effective policy (`configured:false` = defaults) plus the project's monthly limits [ai.usage.read] |
+| `PUT /projects/{p}/ai/policy` | `{allowedProviders[] (order = preference), fallbackEnabled, jobTokenBudget?, jobCostBudgetMicros?, maxParallelAgents 1–16, agentOverrides{agent:{enabled?, tier?, maxOutputTokens?}}}`; unknown providers/agents and disabling the orchestrator → 400; audited [ai.configure] |
+
+Provider API keys are project credentials (`kind: API_KEY`, `provider: <providerKey>`), never catalogue fields.
+`AgentMonitor.agents[]` gained optional `provider` and `model`.
+
 ## Internal API (`/internal/v1`, header `X-Qai-Internal-Token`, never exposed by nginx)
 
 Phase 3 added `POST /internal/v1/jobs/{jobId}/events` (`WorkerEventsRequest` → `{accepted}`; 409 unless the
@@ -156,6 +171,29 @@ caller holds the lease of a RUNNING project job) and `jobTypes` on the worker he
 
 `Job` = `job.schema.json`. Outcomes in `CompleteRequest`: SUCCEEDED, PARTIALLY_SUCCEEDED, FAILED (with
 `error.retryable`), CANCELLED (only after a cancel request), PAUSED (with checkpoint).
+
+### AI engine runtime (Phase 4): `/internal/v1/ai/jobs/{jobId}`, header `X-Qai-Worker-Id` required
+
+Every call returns 409 `LEASE_NOT_HELD` unless the worker holds the lease of the RUNNING job; data is scoped to
+the job's project.
+
+| Method | Path | Body | Result |
+|---|---|---|---|
+| GET | `/config` | — | `{projectId, jobId, providers[{providerKey, adapter, credentialId, maxConcurrency, requestsPerMinute, requestTimeoutMs, models[{modelId, tier, maxOutputTokens, contextWindowTokens}]}], fallbackEnabled, jobTokenBudget?, jobCostBudgetMicros?, maxParallelAgents, agentOverrides}`: only usable, allowed providers with an ACTIVE project key, in policy order; `no-store` |
+| POST | `/budget/reserve` | `{provider, model, promptTokens, maxOutputTokens}` | `{id, tokens, costMicros}` / 409 `AI_BUDGET_EXHAUSTED` |
+| POST | `/budget/{id}/settle` | `{provider, model, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens, latencyMs?, agentAttemptId?}` | `{costMicros}` (server-priced; 409 if already closed) |
+| POST | `/budget/{id}/release` | — | 204 (idempotent) |
+| GET / PUT | `/cache/{sha256}` | PUT `{provider, model, response, inputTokens, outputTokens, ttlSeconds?}` | GET `{provider, model, response (JSON text), inputTokens, outputTokens}` / 404 |
+| GET | `/tasks` | — | persisted task graph of the job |
+| PUT | `/tasks/{taskKey}` | `{agentType, kind, state, dependsOn[], inputHash?, input?, output?, error?, attempt, maxAttempts, provider?, model?, inputTokens, outputTokens, costMicros, startedAt?, finishedAt?}` | 204 (upsert; ≤ 64 tasks per job, 256 KB JSON) |
+| POST | `/tasks/{taskKey}/attempts` | `{attemptNumber, provider?, model?}` | `{attemptId}` |
+| POST | `/attempts/{attemptId}/finish` | `{outcome, error?}` | 204 |
+| GET | `/reuse?agentType=&inputHash=` | — | latest SUCCEEDED output of the same project with that hash / 404 |
+| GET | `/context` | — | bounded project context (exploration, modules, pages, test cases, evidence, change sets) |
+| POST | `/evidence` | `{pages[≤100]{url, title}, notes[≤200]{kind, summary}}` | 204 |
+
+Job types: `exploration.run` and `ai.orchestrate` (queue `ai`), `exploration.crawl` (queue `automation`,
+`crawl.schema.json` `CrawlRequest` → `CrawlResult`). Agent output formats: `agents.schema.json`.
 
 ## Phase 2 contracts
 

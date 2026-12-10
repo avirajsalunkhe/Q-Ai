@@ -364,7 +364,7 @@ if (ADMIN_EMAIL && ADMIN_PASSWORD) {
 
   // --- Phase 3: studio request, project event stream (SSE), job controls, dashboard ----------------------
   await step(
-    "studio request is queued honestly and streamed live; cancel emits CANCELLED",
+    "studio request runs on the AI engine: no approved provider -> orchestrator.no_provider, FAILED, streamed in order",
     async () => {
       const env = await http(
         "POST",
@@ -455,22 +455,15 @@ if (ADMIN_EMAIL && ADMIN_PASSWORD) {
           sub.json.job.job.state === "QUEUED",
           `studio job state ${sub.json.job.job.state}`,
         );
-        const cancel = await http(
-          "POST",
-          `/api/v1/projects/${projectId}/jobs/${jobId}/cancel`,
-          { headers: bearer() },
-        );
-        assert(
-          cancel.status === 200 && cancel.json.job.state === "CANCELLED",
-          `cancel HTTP ${cancel.status} ${JSON.stringify(cancel.json)}`,
-        );
 
+        // The ai-engine leases the job (queue "ai"), finds no enabled + approved provider for the project's key
+        // ("smoke-provider" is not in the catalogue) and fails it permanently without calling any provider.
         let buffer = "";
         let last = 0;
         const seen = [];
         while (
           !seen.some(
-            (e) => e.jobId === jobId && e.message.endsWith("-> CANCELLED"),
+            (e) => e.jobId === jobId && /-> (FAILED|CANCELLED|SUCCEEDED)\b/.test(e.message),
           )
         ) {
           const { value, done } = await reader.read();
@@ -502,9 +495,18 @@ if (ADMIN_EMAIL && ADMIN_PASSWORD) {
           .filter((e) => e.jobId === jobId)
           .map((e) => e.eventType);
         assert(
-          types.includes("job.awaiting_worker") &&
-            types.includes("studio.request_submitted"),
+          types.includes("studio.request_submitted") &&
+            types.includes("orchestrator.no_provider"),
           `missing events for the studio job: ${types.join(", ")}`,
+        );
+        const job = await http(
+          "GET",
+          `/api/v1/projects/${projectId}/jobs/${jobId}`,
+          { headers: bearer() },
+        );
+        assert(
+          job.status === 200 && job.json.job.state === "FAILED",
+          `studio job HTTP ${job.status} ${JSON.stringify(job.json?.job?.state)}`,
         );
         assert(
           !JSON.stringify(seen).includes("sk-smoke-"),

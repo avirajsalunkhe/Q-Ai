@@ -126,6 +126,23 @@ function Agents({ projectId }: { projectId: string }) {
                     `${a.retryCount} (attempt ${a.attempt}/${a.maxAttempts})`,
                 },
                 {
+                  key: "model",
+                  header: "Provider / model",
+                  render: (a) =>
+                    a.provider ? (
+                      <span className="text-xs">
+                        {a.provider}
+                        {a.model && (
+                          <span className="text-muted block font-mono">
+                            {a.model}
+                          </span>
+                        )}
+                      </span>
+                    ) : (
+                      <span className="text-muted">—</span>
+                    ),
+                },
+                {
                   key: "tokens",
                   header: "Tokens",
                   render: (a) =>

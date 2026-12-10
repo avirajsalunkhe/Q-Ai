@@ -9,4 +9,5 @@ export const HEADERS = Object.freeze({
   correlationId: "X-Correlation-Id",
   internalToken: "X-Qai-Internal-Token",
   idempotencyKey: "Idempotency-Key",
+  workerId: "X-Qai-Worker-Id",
 });
