@@ -44,7 +44,7 @@ public class SystemController {
     @GetMapping("/info")
     @Operation(summary = "Platform name, version and contract version")
     public SystemInfo info() {
-        return new SystemInfo("Q-AI", version, "v1", 2, clock.instant());
+        return new SystemInfo("Q-AI", version, "v1", 5, clock.instant());
     }
 
     @GetMapping(path = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)

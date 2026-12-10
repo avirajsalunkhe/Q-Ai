@@ -149,7 +149,11 @@ services:
     ipc: host # recommended by Playwright for Chromium stability
     depends_on:
       backend: { condition: service_healthy }
-    environment: *worker-env
+    environment:
+      <<: *worker-env
+      QAI_BROWSER_MAX_CONTEXTS: ${QAI_BROWSER_MAX_CONTEXTS:-4}
+      # Containers have no display: manual sign-in needs a worker on a desktop (see docs/SETUP.md).
+      QAI_BROWSER_ALLOW_HEADED: "false"
     healthcheck:
       test:
         [

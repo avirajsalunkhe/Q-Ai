@@ -1,12 +1,12 @@
 # Q-Ai
 
-AI-powered QA automation platform, built in 10 phases. Phases 1 (core architecture + infrastructure), 2 (auth, RBAC, projects/environments, credential vault, SSRF policy), 3 (dashboard UI, project event log + SSE, AI Studio requests, read models) and 4 (multi-agent AI engine: gateway, budgets, 14 agents, DAG orchestrator, read-only crawler) are complete.
+AI-powered QA automation platform, built in 10 phases. Phases 1 (core architecture + infrastructure), 2 (auth, RBAC, projects/environments, credential vault, SSRF policy), 3 (dashboard UI, project event log + SSE, AI Studio requests, read models), 4 (multi-agent AI engine: gateway, budgets, 14 agents, DAG orchestrator, read-only crawler) and 5 (application discovery: browser manager, safe sign-in, reveal-only exploration, redacted evidence, knowledge graph V12) are complete.
 Read `AGENTS.md` (rules) and `docs/IMPLEMENTATION_STATUS.md` / `docs/PHASE_HANDOFF.md` (state, next steps) first.
 
 ## Stack
 - `backend/`: Java 21, Spring Boot 3.5 modular monolith (24 modules under `com.qai`), JPA, Flyway, MySQL 8.4, Redis Streams. Maven wrapper + `lockfile.json`.
 - `packages/contracts`: JSON Schemas (source of truth) → TS types; `packages/worker-runtime`: Node worker runtime.
-- `ai-engine/` (AI gateway + orchestrator, official provider SDKs; Studio `exploration.run` runs on queue `ai`), `automation-engine/` (Playwright; `exploration.crawl`): Node workers. AI keys are project `API_KEY` credentials, never `.env`. `frontend/`: React 19 + Vite 8 + Tailwind 4.
+- `ai-engine/` (AI gateway + orchestrator, official provider SDKs; Studio `exploration.run` runs on queue `ai`), `automation-engine/` (Playwright; `exploration.discover`, legacy `exploration.crawl`): Node workers. `samples/demo-app`: discovery test target (never deploy). AI keys are project `API_KEY` credentials, never `.env`. `frontend/`: React 19 + Vite 8 + Tailwind 4.
 - `docker-compose.yml` (mysql, redis; profile `app` for the full stack), `infrastructure/`, `scripts/`.
 
 ## Commands (PowerShell, repo root)
@@ -20,6 +20,7 @@ Read `AGENTS.md` (rules) and `docs/IMPLEMENTATION_STATUS.md` / `docs/PHASE_HANDO
 - Port 3306 is a native MySQL (compose uses 3307). Port 8080 is often used by another local app: local `.env` sets `SERVER_PORT=8081` / `QAI_BACKEND_URL=http://localhost:8081`; run the UI with `VITE_BACKEND_URL=http://localhost:8081`.
 - Integration tests silently skip unless `.env` is loaded into the same PowerShell call that runs `mvnw verify`.
 - Never edit applied Flyway migrations (checksums); `.prettierignore` keeps the formatter off them.
+- Discovery tests need Chromium/Firefox/WebKit (`npm run browsers:install -w @qai/automation-engine`); the smoke test's discovery step needs a private IPv4 on this machine (loopback is never allowed by the network policy).
 
 ## Config & secrets
 - Secrets only in `.env` (gitignored); all keys documented in `.env.example`. Required: `MYSQL_ROOT_PASSWORD`, `QAI_DB_PASSWORD`, `QAI_REDIS_PASSWORD`, `QAI_INTERNAL_TOKEN`, `QAI_JWT_SECRET`, `QAI_MASTER_KEY` (+ bootstrap admin). `scripts\setup.ps1` appends missing keys to an existing `.env`.

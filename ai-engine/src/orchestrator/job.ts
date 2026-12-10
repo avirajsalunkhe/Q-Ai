@@ -15,7 +15,7 @@ import {
   isAgentType,
   type AgentDefinition,
 } from "../agents/definitions.js";
-import { compactCrawl, type CompactCrawl } from "../agents/preprocess.js";
+import { compactCrawl, compactReport, type CompactCrawl } from "../agents/preprocess.js";
 import {
   PROMPT_VERSION,
   systemPrompt,
@@ -44,12 +44,13 @@ import {
   type EngineConfig,
   type PersistedTask,
 } from "../runtime.js";
-import { CRAWL_TOOL_SCHEMA, runCrawl } from "../tools/crawl.js";
+import { CRAWL_TOOL_SCHEMA, runCrawl, runDiscovery, type CrawlDeps } from "../tools/crawl.js";
 import type { PlanNode } from "./dag.js";
 import { runGraph, type TaskOutcome, type UpstreamOutput } from "./executor.js";
 import {
   acceptPlan,
   deterministicPlan,
+  type DiscoveryOptions,
   type OrchestrationRequest,
   type PlanDecision,
 } from "./planner.js";
@@ -84,6 +85,27 @@ const FINAL_CODES = new Set([
   "TOOL_DENIED",
   "BACKEND_ERROR",
 ]);
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const BROWSERS = new Set(["CHROMIUM", "FIREFOX", "WEBKIT"]);
+
+/** Studio exploration options for application discovery (needs the environment; ignored otherwise). */
+function discoveryOptions(payload: Record<string, unknown>): DiscoveryOptions | undefined {
+  const env = payload["environmentId"];
+  if (typeof env !== "string" || !UUID.test(env)) return undefined;
+  const opts: DiscoveryOptions = { environmentId: env, mode: payload["mode"] === "MUTATION" ? "MUTATION" : "READ_ONLY" };
+  const profile = payload["authProfileId"];
+  if (typeof profile === "string" && UUID.test(profile)) opts.authProfileId = profile;
+  // Discovery maps the application once; the first requested browser is used (later phases run every browser).
+  const browser = Array.isArray(payload["browsers"]) ? payload["browsers"].find((b) => typeof b === "string" && BROWSERS.has(b)) : undefined;
+  if (browser) opts.browser = browser as DiscoveryOptions["browser"];
+  const vp = payload["viewport"] as { width?: unknown; height?: unknown } | undefined;
+  if (vp && Number.isInteger(vp.width) && Number.isInteger(vp.height)) {
+    opts.viewport = { width: vp.width as number, height: vp.height as number };
+  }
+  if (typeof payload["headless"] === "boolean") opts.headless = payload["headless"];
+  return opts;
+}
 
 /** Normalizes the job payload (Studio's exploration.run or a generic ai.orchestrate job). */
 export function parseRequest(
@@ -126,8 +148,7 @@ export function parseRequest(
         ? int(payload["maxTokens"], 256, 200_000, 16_000)
         : undefined,
     maxRunMinutes: int(payload["maxRunMinutes"], 1, 240, 60),
-    authProfileRequested: typeof payload["authProfileId"] === "string",
-    mutationRequested: payload["mode"] === "MUTATION",
+    discovery: discoveryOptions(payload),
   };
 }
 
@@ -433,62 +454,100 @@ class Orchestration {
 
   // --- crawl (deterministic evidence collection) ---------------------------------------------------------------
 
-  private async crawlTarget(
+  private childDeps(signal: AbortSignal): CrawlDeps {
+    return {
+      backend: this.ctx.backend,
+      projectId: this.rt.projectId,
+      parentJobId: this.ctx.job.id,
+      correlationId: this.ctx.correlationId,
+      signal,
+      clock: this.clock,
+      ...(this.deps.crawlPollMs ? { pollMs: this.deps.crawlPollMs } : {}),
+    };
+  }
+
+  /**
+   * Collects evidence about a URL: application discovery (environment, sign-in profile, safety policy, knowledge
+   * graph) for Studio explorations, the anonymous read-only crawl for generic jobs without an environment.
+   */
+  private async collect(
     url: string,
-    recovering: boolean,
+    limits: { maxPages: number; maxDepth: number; maxRunSeconds: number },
     signal: AbortSignal,
-  ): Promise<void> {
-    if (this.req.authProfileRequested || this.req.mutationRequested) {
-      await this.event(
-        "exploration.option_unsupported",
-        "EXPLORATION",
-        "WARN",
-        "The crawler is anonymous and read-only in this version: the selected auth profile and mutation mode are not applied",
-        { authProfile: Boolean(this.req.authProfileRequested), mutation: Boolean(this.req.mutationRequested) },
-      );
+  ): Promise<{ compact: CompactCrawl; discovery: boolean; pages: Array<{ url: string; title: string }>; blocked: number; truncated: boolean }> {
+    const d: DiscoveryOptions | undefined = this.req.discovery;
+    if (d) {
+      const report = await runDiscovery(this.childDeps(signal), {
+        environmentId: d.environmentId,
+        url,
+        maxPages: limits.maxPages,
+        maxDepth: limits.maxDepth,
+        maxRunSeconds: limits.maxRunSeconds,
+        mode: d.mode,
+        parentJobId: this.ctx.job.id,
+        ...(this.req.moduleName ? { moduleName: this.req.moduleName } : {}),
+        ...(d.authProfileId ? { authProfileId: d.authProfileId } : {}),
+        ...(d.browser ? { browser: d.browser } : {}),
+        ...(d.viewport ? { viewport: d.viewport } : {}),
+        ...(d.headless !== undefined ? { headless: d.headless } : {}),
+      });
+      return {
+        compact: compactReport(report),
+        discovery: true,
+        pages: report.pages,
+        blocked: report.stats.actionsBlocked + report.stats.requestsBlocked,
+        truncated: report.coverage.status !== "BOUNDED",
+      };
     }
+    const result = await runCrawl(this.childDeps(signal), { url, ...limits });
+    return {
+      compact: compactCrawl(result),
+      discovery: false,
+      pages: result.pages,
+      blocked: result.stats.requestsBlocked,
+      truncated: result.stats.truncated,
+    };
+  }
+
+  private async crawlTarget(url: string, recovering: boolean, signal: AbortSignal): Promise<void> {
+    const discovery = Boolean(this.req.discovery);
     await this.event(
-      "exploration.crawl_requested",
+      discovery ? "exploration.discovery_requested" : "exploration.crawl_requested",
       "EXPLORATION",
       "INFO",
-      "Read-only crawl requested",
-      { maxPages: this.req.maxPages, maxDepth: this.req.explorationDepth },
+      discovery ? "Application discovery requested" : "Read-only crawl requested",
+      {
+        maxPages: this.req.maxPages,
+        maxDepth: this.req.explorationDepth,
+        ...(this.req.discovery ? { authProfile: Boolean(this.req.discovery.authProfileId), mode: this.req.discovery.mode } : {}),
+      },
     );
     try {
-      const result = await runCrawl(
+      const got = await this.collect(
+        url,
         {
-          backend: this.ctx.backend,
-          projectId: this.rt.projectId,
-          parentJobId: this.ctx.job.id,
-          correlationId: this.ctx.correlationId,
-          signal,
-          clock: this.clock,
-          ...(this.deps.crawlPollMs ? { pollMs: this.deps.crawlPollMs } : {}),
-        },
-        {
-          url,
           maxPages: this.req.maxPages,
           maxDepth: this.req.explorationDepth,
           maxRunSeconds: Math.min(1800, this.req.maxRunMinutes * 30),
         },
+        signal,
       );
-      this.crawl = compactCrawl(result);
-      if (!recovering) {
+      this.crawl = got.compact;
+      // Discovery stores pages, evidence and the knowledge graph itself; only the legacy crawl is recorded here.
+      if (!recovering && !got.discovery) {
         await this.rt.recordEvidence(
-          result.pages.map((p) => ({ url: p.url, title: p.title })),
+          got.pages.map((p) => ({ url: p.url, title: p.title })),
           [
             {
               kind: "NOTE",
-              summary: `Crawled ${result.stats.pagesVisited} pages; ${result.stats.requestsBlocked} requests blocked by policy`,
+              summary: `Crawled ${got.pages.length} pages; ${got.blocked} requests blocked by policy`,
             },
             ...(this.crawl.endpoints.length
               ? [
                   {
                     kind: "NETWORK_LOG",
                     summary: this.crawl.endpoints
-                      .map(
-                        (e) => `${e.method} ${e.path} ${e.statuses.join("/")}`,
-                      )
+                      .map((e) => `${e.method} ${e.path} ${e.statuses.join("/")}`)
                       .join("\n")
                       .slice(0, 8000),
                   },
@@ -498,28 +557,23 @@ class Orchestration {
         );
       }
       await this.event(
-        "exploration.crawl_finished",
+        discovery ? "exploration.discovery_finished" : "exploration.crawl_finished",
         "EXPLORATION",
         "INFO",
-        `Crawl finished: ${result.stats.pagesVisited} pages, ${this.crawl.endpoints.length} endpoints`,
-        {
-          pages: result.stats.pagesVisited,
-          blocked: result.stats.requestsBlocked,
-          truncated: result.stats.truncated,
-        },
+        `${discovery ? "Discovery" : "Crawl"} finished: ${got.pages.length} pages, ${this.crawl.endpoints.length} endpoints`,
+        { pages: got.pages.length, blocked: got.blocked, truncated: got.truncated },
       );
     } catch (err) {
       if (signal.aborted) throw err;
       // Agents still run on the existing project context; the gap is visible in Live Logs.
       await this.event(
-        "exploration.crawl_failed",
+        discovery ? "exploration.discovery_failed" : "exploration.crawl_failed",
         "EXPLORATION",
         "WARN",
-        `Crawl unavailable (${err instanceof AiError ? err.message : "crawler error"}); continuing with known project context`,
+        `${discovery ? "Discovery" : "Crawl"} unavailable (${err instanceof AiError ? err.message : "worker error"}); continuing with known project context`,
       );
     }
   }
-
   // --- one agent task ------------------------------------------------------------------------------------------
 
   private async runTask(
@@ -801,20 +855,9 @@ class Orchestration {
       node.key,
     );
     try {
-      const result = await runCrawl(
-        {
-          backend: this.ctx.backend,
-          projectId: this.rt.projectId,
-          parentJobId: this.ctx.job.id,
-          correlationId: this.ctx.correlationId,
-          signal,
-          clock: this.clock,
-          ...(this.deps.crawlPollMs ? { pollMs: this.deps.crawlPollMs } : {}),
-        },
-        { url: target, maxPages: 5, maxDepth: 1, maxRunSeconds: 120 },
-      );
+      const got = await this.collect(target, { maxPages: 5, maxDepth: 1, maxRunSeconds: 120 }, signal);
       return {
-        content: untrusted("crawl_evidence", compactCrawl(result), 20_000),
+        content: untrusted("crawl_evidence", got.compact, 20_000),
       };
     } catch (err) {
       if (signal.aborted) throw err;

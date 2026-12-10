@@ -1165,6 +1165,126 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/discovery/requests": {
+      "post": {
+        "tags": [
+          "Discovery"
+        ],
+        "summary": "Start read-only application discovery (exploration.discover, no AI agents). Send an Idempotency-Key header to make retries safe.",
+        "operationId": "submit_1",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DiscoveryInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectJobView"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/discovery/jobs/{jobId}/auth-interaction/{interactionId}": {
+      "post": {
+        "tags": [
+          "Discovery"
+        ],
+        "summary": "Confirm (COMPLETE) or cancel (CANCEL) a pending manual sign-in. Q-AI never bypasses MFA or CAPTCHA: the person completes them in the browser the automation worker opened.",
+        "operationId": "decide",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "interactionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InteractionDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthInteraction"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/credentials": {
       "get": {
         "tags": [
@@ -3441,6 +3561,52 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/discovery/jobs/{jobId}/auth-interaction": {
+      "get": {
+        "tags": [
+          "Discovery"
+        ],
+        "summary": "Latest manual sign-in request of a discovery job (204 when none)",
+        "operationId": "interaction",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthInteraction"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/audit": {
       "get": {
         "tags": [
@@ -4975,6 +5141,130 @@
           "version": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "DiscoveryInput": {
+        "type": "object",
+        "properties": {
+          "environmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "url": {
+            "type": "string",
+            "maxLength": 2048,
+            "minLength": 0,
+            "pattern": "^https?://.+"
+          },
+          "moduleName": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 0
+          },
+          "authProfileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "browser": {
+            "type": "string",
+            "pattern": "^(CHROMIUM|FIREFOX|WEBKIT|CHROME|EDGE)$"
+          },
+          "device": {
+            "type": "string",
+            "pattern": "^(DESKTOP|MOBILE|TABLET)$"
+          },
+          "viewport": {
+            "$ref": "#/components/schemas/Viewport"
+          },
+          "headless": {
+            "type": "boolean"
+          },
+          "maxPages": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 200,
+            "minimum": 1
+          },
+          "maxDepth": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 10,
+            "minimum": 0
+          },
+          "maxRunMinutes": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 60,
+            "minimum": 1
+          },
+          "concurrency": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 4,
+            "minimum": 1
+          },
+          "captureScreenshots": {
+            "type": "boolean"
+          },
+          "mode": {
+            "type": "string",
+            "pattern": "^(READ_ONLY|MUTATION)$"
+          }
+        },
+        "required": [
+          "environmentId",
+          "url"
+        ]
+      },
+      "InteractionDecision": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^(COMPLETE|CANCEL)$"
+          }
+        },
+        "required": [
+          "action"
+        ]
+      },
+      "AuthInteraction": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "jobId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "authProfileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "authProfileName": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "requestedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "completedAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },

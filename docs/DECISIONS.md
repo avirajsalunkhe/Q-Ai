@@ -156,3 +156,24 @@ agents exchange only validated outputs along graph edges. No agent-to-agent chat
 A fallback candidate must be enabled, approved for data sharing by an administrator, allowed by the project, and have
 the project's key; fallback happens only for provider-side failures (rate limit, overload, timeout, outage, auth,
 refusal), never for request errors or budget exhaustion.
+
+## Phase 5
+
+**D36. Discovery is read-only by classification, not by trust.**
+Links, requests and controls are classified by URL words, labels and ARIA/HTML semantics. Only reveal controls
+(tabs, disclosures, menus, dialog openers) are clicked; GETs naming a state change are blocked like non-GET
+requests; anything unclassified is skipped and reported. Mutation approval lets non-GET requests through but does not
+make discovery submit forms.
+
+**D37. Module identity from navigation evidence, with strength-ranked placement.**
+Modules have canonical ids and slug paths; URLs are aliases and evidence. Breadcrumbs outrank navigation, which
+outranks the requested module name and route prefixes; weaker evidence never moves a module placed by stronger
+evidence, a duplicate sibling is merged into the older module, and all writes run under a project row lock.
+
+**D38. Shared browser processes, isolated contexts.**
+Launching browsers is slow, so processes are shared per engine; each job gets a fresh BrowserContext (cookies,
+storage, cache, credentials) and closes it on every exit path. Visible browsers are never shared.
+
+**D39. People sign in; the platform keeps the session.**
+MFA and CAPTCHA are never automated. A manual profile opens a visible browser on a worker that allows it; the person
+confirms in the UI; the captured storage state is encrypted into the vault and reused until it expires.

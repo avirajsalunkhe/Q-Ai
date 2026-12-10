@@ -1,4 +1,4 @@
-import type { CrawlResult } from "@qai/contracts";
+import type { CrawlResult, ExplorationReport } from "@qai/contracts";
 
 /**
  * Deterministic preprocessing (no AI): compacts crawl evidence and project context before anything reaches a
@@ -11,6 +11,10 @@ export interface CompactPage {
   headings: string[];
   forms: Array<{ method: string; fields: string[] }>;
   buttons: string[];
+  /** Discovery only: canonical module path, access seen by the signed-in role, component counts. */
+  module?: string;
+  access?: string;
+  components?: Record<string, number>;
 }
 
 export interface CompactCrawl {
@@ -24,6 +28,10 @@ export interface CompactCrawl {
   }>;
   blockedCount: number;
   truncated: boolean;
+  /** Discovery only: what was not explored and why (never a claim of complete coverage). */
+  coverage?: string;
+  modules?: string[];
+  blockedActions?: string[];
 }
 
 const ID_SEGMENT =
@@ -84,6 +92,37 @@ export function compactCrawl(crawl: CrawlResult): CompactCrawl {
       .map((e) => ({ ...e, statuses: [...e.statuses].sort((a, b) => a - b) })),
     blockedCount: crawl.blocked.length,
     truncated: crawl.stats.truncated,
+  };
+}
+
+/** Compacts a discovery report into the shape agents already consume (plus modules, access and coverage). */
+export function compactReport(report: ExplorationReport): CompactCrawl {
+  return {
+    startUrl: report.startUrl,
+    pages: report.pages.slice(0, 60).map((p) => ({
+      url: p.url,
+      title: p.title,
+      headings: [],
+      forms: [],
+      buttons: [],
+      ...(p.modulePath ? { module: p.modulePath } : {}),
+      access: p.access,
+      ...(p.components ? { components: p.components as Record<string, number> } : {}),
+    })),
+    endpoints: report.apis
+      .map((a) => ({
+        method: a.method,
+        path: a.route,
+        statuses: a.statuses.filter((s): s is number => typeof s === "number").sort((x, y) => x - y),
+        count: 1,
+      }))
+      .sort((a, b) => a.path.localeCompare(b.path) || a.method.localeCompare(b.method))
+      .slice(0, 80),
+    blockedCount: report.stats.actionsBlocked + report.stats.requestsBlocked,
+    truncated: report.coverage.status !== "BOUNDED",
+    coverage: report.coverage.statement,
+    modules: report.modules.map((m) => m.path).slice(0, 100),
+    blockedActions: report.blockedActions.slice(0, 30).map((b) => `${b.kind} ${b.target}: ${b.reason}`),
   };
 }
 

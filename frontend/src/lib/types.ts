@@ -647,3 +647,30 @@ export interface ScheduleSummary {
   nextRunAt?: string;
   lastRunAt?: string;
 }
+
+/** POST /api/v1/projects/{p}/discovery/requests (mirrors DiscoveryRequest in discovery.schema.json). */
+export interface DiscoveryInput {
+  environmentId: string;
+  url: string;
+  moduleName?: string;
+  authProfileId?: string;
+  browser: "CHROMIUM" | "FIREFOX" | "WEBKIT" | "CHROME" | "EDGE";
+  device: "DESKTOP" | "MOBILE" | "TABLET";
+  headless: boolean;
+  maxPages: number;
+  maxDepth: number;
+  mode: "READ_ONLY" | "MUTATION";
+}
+
+/** A manual sign-in a discovery job waits for (AuthInteraction in discovery.schema.json). */
+export interface AuthInteraction {
+  id: string;
+  jobId: string;
+  authProfileId: string;
+  authProfileName?: string;
+  status: "PENDING" | "COMPLETED" | "CANCELLED" | "EXPIRED";
+  reason?: string;
+  requestedAt: string;
+  expiresAt: string;
+  completedAt?: string | null;
+}

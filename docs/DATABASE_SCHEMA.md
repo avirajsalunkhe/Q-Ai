@@ -30,8 +30,9 @@ MySQL 8.4, `utf8mb4_0900_ai_ci`, InnoDB. Managed exclusively by Flyway
 | V9 credential vault (Phase 2) | credentials + provider, data_key_ciphertext, secret_hint, secret_version, status (ACTIVE/REVOKED), revoked_at, created_by; extended kind check |
 | V10 observability (Phase 3) | **new** project_event_sequences, event_log; workers + job_types; test_cases + category; execution_results + browser; application_modules status/timestamps |
 | V11 AI orchestration (Phase 4) | **new** ai_providers, ai_models, project_ai_policies, ai_budget_reservations, ai_response_cache; agent_tasks + task_key, depends_on, input_hash, provider, model, tokens, cost, started/finished; agent_attempts + provider |
+| V12 application knowledge graph (Phase 5) | **new** module_aliases, page_urls, ui_elements, api_endpoints, graph_edges, page_access, auth_interactions; application_modules + slug, hierarchy_source, merged_into_id, status MERGED; application_pages + route_key/route_sha256, dom_signature, breadcrumbs, headings, http_status, last_exploration_id; exploration_evidence + content_sha256; exploration_jobs + parent_job_id, auth_profile_id; credentials.secret_ciphertext → MEDIUMBLOB |
 
-47 tables, each defined exactly once. V7–V11 are additive (new nullable/defaulted columns, new tables): an older
+54 tables, each defined exactly once. V7–V12 are additive (new nullable/defaulted columns, new tables): an older
 binary keeps working on a newer schema, so a backend rollback needs no database rollback.
 
 ## Key tables (implemented in Phase 1)
@@ -120,6 +121,31 @@ Added columns: `agent_tasks.task_key` (UNIQUE with job_id), `depends_on` JSON, `
 project/agent/state), `provider`, `model`, `input_tokens`, `output_tokens`, `cost_micros`, `started_at`,
 `finished_at`; `agent_attempts.provider`. All nullable or defaulted.
 
+## Key tables (Phase 5, V12, additive)
+
+**application_modules** gained `slug` (lower_snake, unique among ACTIVE siblings via generated `parent_scope` /
+`active_slug` columns), `hierarchy_source` (MANUAL/BREADCRUMB/NAVIGATION/REQUEST/ROUTE: weaker evidence never moves
+a module placed by stronger evidence; MANUAL never moves) and `merged_into_id`; status MERGED.
+
+**module_aliases**: project, module, kind (ROUTE / NAME_PATH), alias + `alias_sha256` (UNIQUE per project and
+kind): routes and display-name paths that resolve to a canonical module, so re-exploration, child-before-parent and
+different URLs reuse one module.
+
+**application_pages** gained `route_key` / `route_sha256` (UNIQUE per project + environment; the page identity),
+`dom_signature`, `breadcrumbs`, `headings`, `http_status`, `last_exploration_id`. **page_urls**: concrete URLs seen
+for a page.
+
+**ui_elements** (UNIQUE project, page, element_key = sha(kind|locator)): kind, role, name, locator, attributes JSON
+(validation attributes, never values), revealed_by, safety. **api_endpoints** (UNIQUE project, environment,
+endpoint_sha256 of method + route): method, route, statuses JSON, content type, response shape (keys/types only),
+blocked. **graph_edges** (UNIQUE project, from_ref, relation, to_ref): PAGE/MODULE → PAGE_ROUTE / ENDPOINT /
+EVIDENCE / MODULE with NAVIGATES_TO / CALLS / EVIDENCED_BY / DEPENDS_ON. **page_access** (project, page, app_role):
+VISIBLE / DENIED / LOGIN_REDIRECT / ERROR as seen by each tested-application role.
+
+**auth_interactions**: job, auth profile, status (PENDING/COMPLETED/CANCELLED/EXPIRED), reason, requested/expires/
+completed at, completed_by (user). **exploration_evidence** gained `content_sha256` (UNIQUE per project, job, kind);
+**exploration_jobs** gained `parent_job_id`, `auth_profile_id`. **credentials.secret_ciphertext** widened to
+MEDIUMBLOB (storage states up to 256 KiB; other kinds keep their limits).
 ## Test database
 
 `qai_it` (created by `infrastructure/mysql/init/01-test-database.sh`) is rebuilt by the integration tests with

@@ -74,6 +74,23 @@ Phase 4 job types: `exploration.run` (Studio) and `ai.orchestrate` (generic: `ag
 
 `agentId` is the task key. Messages and metadata never contain prompts, responses, keys or model reasoning.
 
+### Phase 5 discovery events (job type `exploration.discover`, queue `automation`)
+
+| Event type | Stage | Meaning (metadata) |
+|---|---|---|
+| `discovery.requested` | EXPLORATION | Direct request accepted (browser, device, limits, mode) |
+| `exploration.started` / `exploration.completed` | EXPLORATION | Start (browser, device, headless, mode, limits); end (coverage, `limitsReached`), progress 100 |
+| `exploration.page_discovered` | EXPLORATION | Route + title, `depth`, `status`, `access`, element/API/evidence counts; progress percent |
+| `exploration.module_discovered` | EXPLORATION | New canonical module path (`moduleName`) |
+| `exploration.error` | EXPLORATION | A page could not be explored (navigation or extraction error); the run continues |
+| `discovery.module_created` / `module_moved` / `module_merged` / `hierarchy_conflict` | EXPLORATION | Knowledge-graph changes recorded by the backend |
+| `auth.session_valid` / `session_expired` / `signed_in` / `sign_in_failed` / `session_lost` | EXPLORATION | Sign-in status for the profile (never values) |
+| `auth.challenge_detected` | EXPLORATION | MFA or CAPTCHA met during automated sign-in; the job stops (never bypassed) |
+| `auth.interaction_required` / `waiting_for_user` / `interaction_completed` / `interaction_cancelled` / `session_stored` | EXPLORATION | Manual sign-in lifecycle (interaction id, expiry); the UI prompt is driven by these |
+
+Blocked actions are listed in the report (`blockedActions`) and counted in `exploration.completed`; Studio
+orchestrations emit `exploration.discovery_requested` / `discovery_finished` / `discovery_failed` instead of the
+crawl events when the request has an environment.
 ## Project events (Phase 3, `platform-event.schema.json`)
 
 The observable activity log of a project, separate from the internal `qai:events` stream. Stored in MySQL

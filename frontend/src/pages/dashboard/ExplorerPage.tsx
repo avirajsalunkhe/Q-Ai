@@ -1,5 +1,6 @@
 import { useMemo, useState, type KeyboardEvent } from "react";
-import { ChevronDown, ChevronRight, ExternalLink } from "lucide-react";
+import { ChevronDown, ChevronRight, ExternalLink, Radar } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
 import { PageTitle } from "@/components/AppLayout";
 import { Badge } from "@/components/ui/badge";
@@ -13,6 +14,7 @@ import { useLoad } from "@/lib/useLoad";
 import { cn } from "@/lib/utils";
 import { useProject } from "@/project/ProjectContext";
 import { ProjectGate, query, Section, StatusBadge } from "./common";
+import { DiscoveryForm, SignInPrompts } from "./DiscoveryPanel";
 
 export function ExplorerPage() {
   return (
@@ -52,6 +54,7 @@ function Explorer({ projectId }: { projectId: string }) {
   );
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [selected, setSelected] = useState<string | "unassigned" | null>(null);
+  const [discovering, setDiscovering] = useState(false);
 
   const rows = useMemo(
     () => (tree.data ? visibleNodes(tree.data.modules, expanded) : []),
@@ -104,14 +107,35 @@ function Explorer({ projectId }: { projectId: string }) {
       <PageTitle
         title="Application explorer"
         description="Modules and pages discovered in the application under test."
-      />
+      >
+        {can("exploration.run") && (
+          <Button variant="outline" size="sm" onClick={() => setDiscovering((d) => !d)} aria-expanded={discovering}>
+            <Radar className="size-4" aria-hidden /> Discover application
+          </Button>
+        )}
+      </PageTitle>
+      <SignInPrompts projectId={projectId} canRun={can("exploration.run")} />
+      {discovering && (
+        <Section title="Discover application" className="mb-4">
+          <p className="mb-3 text-sm text-muted">
+            Maps pages, modules, components and APIs read-only (no AI). Results update this tree; progress appears in Live logs.
+          </p>
+          <DiscoveryForm
+            projectId={projectId}
+            onSubmitted={() => {
+              setDiscovering(false);
+              tree.reload();
+            }}
+          />
+        </Section>
+      )}
       {tree.error && <ErrorText>{tree.error}</ErrorText>}
       {tree.data &&
       tree.data.modules.length === 0 &&
       tree.data.unassignedPageCount === 0 ? (
         <EmptyState
           title="Nothing discovered yet"
-          description="Modules and pages appear after an exploration run. Start one from AI Studio."
+          description="Modules and pages appear after discovery. Use Discover application above, or AI Studio."
           action={
             can("exploration.run") ? (
               <Link to="/studio" className="text-sm text-primary underline">

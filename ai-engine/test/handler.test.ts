@@ -97,6 +97,48 @@ const CRAWL_RESULT = {
   },
 };
 
+const DISCOVERY_REPORT = {
+  explorationId: "01936b1e-7a3c-7cc2-9b1e-0000000000e1",
+  startUrl: "https://app.example.test/",
+  browser: "WEBKIT",
+  device: "DESKTOP",
+  mode: "READ_ONLY",
+  coverage: { status: "PARTIAL", statement: "Explored 1 page. Coverage is not complete." },
+  auth: { status: "SIGNED_IN", profileName: "QA admin", appRole: "admin" },
+  stats: {
+    pagesVisited: 1,
+    statesVisited: 1,
+    elements: 3,
+    apiEndpoints: 1,
+    evidence: 2,
+    actionsBlocked: 2,
+    requestsBlocked: 1,
+    revealClicks: 0,
+    durationMs: 10,
+    queueRemaining: 0,
+    limitsReached: [],
+  },
+  pages: [
+    {
+      pageId: "01936b1e-7a3c-7cc2-9b1e-0000000000e2",
+      moduleId: "01936b1e-7a3c-7cc2-9b1e-0000000000e3",
+      modulePath: "Inventory > Products",
+      url: "https://app.example.test/inventory/products",
+      title: "Products",
+      depth: 0,
+      access: "VISIBLE",
+      elementCount: 3,
+      components: { tables: 1 },
+      evidenceIds: ["01936b1e-7a3c-7cc2-9b1e-0000000000e4"],
+    },
+  ],
+  modules: [{ moduleId: "01936b1e-7a3c-7cc2-9b1e-0000000000e3", name: "Products", path: "Inventory > Products", pages: 1 }],
+  apis: [{ method: "GET", route: "/api/products", statuses: [200], blocked: false }],
+  relationships: [],
+  blockedActions: [{ kind: "CLICK", target: "Delete", reason: "label names a state-changing action" }],
+  limitations: ["Read-only."],
+  incompleteAreas: [],
+};
 /** In-memory stand-in for the backend's internal AI endpoints (lease checks are covered by backend ITs). */
 class FakeBackend extends BackendClient {
   tasks = new Map<string, PersistedTask & { attempts: number }>();
@@ -112,6 +154,7 @@ class FakeBackend extends BackendClient {
     cancelled: boolean;
   }> = [];
   crawlState: JobState = "SUCCEEDED";
+  evidenceCalls = 0;
   cache = new Map<string, unknown>();
 
   constructor() {
@@ -150,7 +193,10 @@ class FakeBackend extends BackendClient {
     if (rel === "/tasks")
       return { status: 200, body: [...this.tasks.values()] };
     if (rel === "/context") return { status: 200, body: {} };
-    if (rel === "/evidence") return { status: 204, body: undefined };
+    if (rel === "/evidence") {
+      this.evidenceCalls++;
+      return { status: 204, body: undefined };
+    }
     if (rel.startsWith("/reuse")) return { status: 404, body: undefined };
     if (rel.startsWith("/cache/")) {
       const key = rel.slice(7);
@@ -253,7 +299,9 @@ class FakeBackend extends BackendClient {
       pauseRequested: false,
       createdAt: "2026-12-10T10:00:00Z",
       updatedAt: "2026-12-10T10:00:00Z",
-      ...(c.state === "SUCCEEDED" ? { result: CRAWL_RESULT } : {}),
+      ...(c.state === "SUCCEEDED"
+        ? { result: c.body.type === "exploration.discover" ? DISCOVERY_REPORT : CRAWL_RESULT }
+        : {}),
     };
   }
 }
@@ -361,6 +409,32 @@ describe("orchestration handler", () => {
     expect(JSON.stringify(res)).not.toContain(SECRET);
   });
 
+  it("runs application discovery for Studio explorations with the environment's options", async () => {
+    const backend = new FakeBackend();
+    const events: WorkerEvent[] = [];
+    const env = "01936b1e-7a3c-7cc2-9b1e-0000000000f1";
+    const profile = "01936b1e-7a3c-7cc2-9b1e-0000000000f2";
+    const res = await engine()(
+      context(
+        backend,
+        { ...PAYLOAD, environmentId: env, authProfileId: profile, browsers: ["WEBKIT", "CHROMIUM"], headless: true, mode: "READ_ONLY", moduleName: "Inventory" },
+        new AbortController().signal,
+        events,
+      ),
+    );
+    expect(res.outcome).toBe("SUCCEEDED");
+    expect(backend.children[0]?.body).toMatchObject({
+      type: "exploration.discover",
+      queue: "automation",
+      payload: { environmentId: env, authProfileId: profile, browser: "WEBKIT", headless: true, mode: "READ_ONLY", moduleName: "Inventory", parentJobId: JOB },
+    });
+    // Discovery records pages and evidence itself; the orchestrator does not duplicate them.
+    expect(backend.evidenceCalls).toBe(0);
+    const types = events.map((e) => e.eventType);
+    expect(types).toContain("exploration.discovery_finished");
+    expect(types).not.toContain("exploration.option_unsupported");
+    expect(res.result?.["summary"]).toMatchObject({ crawledPages: 1, endpoints: 1 });
+  });
   it("recovers after a restart: finished tasks are not run again", async () => {
     const backend = new FakeBackend();
     await engine()(context(backend, PAYLOAD, new AbortController().signal, []));

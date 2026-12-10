@@ -1,0 +1,1078 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.q-ai.internal/v1/discovery.schema.json",
+  "title": "Discovery",
+  "description": "Autonomous application discovery (exploration.discover, automation engine). Read-only by default: the explorer follows same-origin links and clicks only controls that reveal content (tabs, disclosure toggles, menus, dialogs openers that pass the safety check); it never submits forms or clicks unclassified controls, and non-GET requests are blocked unless the environment policy approves mutation. Everything posted to the backend is sanitized: no field values, request bodies, cookies, headers or response values, and text is redacted for secrets and personal data before storage or AI processing.",
+  "$defs": {
+    "DiscoveryBrowser": {
+      "title": "DiscoveryBrowser",
+      "description": "Playwright engine, or an installed branded channel (CHROME, EDGE: Chromium-based, used only when installed on the worker).",
+      "type": "string",
+      "enum": ["CHROMIUM", "FIREFOX", "WEBKIT", "CHROME", "EDGE"]
+    },
+    "DiscoveryDevice": {
+      "title": "DiscoveryDevice",
+      "type": "string",
+      "enum": ["DESKTOP", "MOBILE", "TABLET"]
+    },
+    "DiscoveryRequest": {
+      "title": "DiscoveryRequest",
+      "description": "Payload of an exploration.discover job.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "environmentId",
+        "url",
+        "maxPages",
+        "maxDepth",
+        "maxRunSeconds"
+      ],
+      "properties": {
+        "environmentId": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "url": {
+          "type": "string",
+          "maxLength": 2048,
+          "pattern": "^https?://"
+        },
+        "moduleName": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "authProfileId": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "browser": {
+          "$ref": "#/$defs/DiscoveryBrowser"
+        },
+        "device": {
+          "$ref": "#/$defs/DiscoveryDevice"
+        },
+        "viewport": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["width", "height"],
+          "properties": {
+            "width": {
+              "type": "integer",
+              "minimum": 320,
+              "maximum": 3840
+            },
+            "height": {
+              "type": "integer",
+              "minimum": 320,
+              "maximum": 2160
+            }
+          }
+        },
+        "headless": {
+          "type": "boolean",
+          "description": "false opens a visible browser for debugging; only on workers that allow headed browsers."
+        },
+        "maxPages": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200
+        },
+        "maxDepth": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "maxRunSeconds": {
+          "type": "integer",
+          "minimum": 10,
+          "maximum": 3600
+        },
+        "concurrency": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4
+        },
+        "captureScreenshots": {
+          "type": "boolean"
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["READ_ONLY", "MUTATION"],
+          "description": "MUTATION is only effective when the backend\u0027s environment policy approves it; the explorer itself still never submits forms."
+        },
+        "parentJobId": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        }
+      }
+    },
+    "AuthProfileContext": {
+      "title": "AuthProfileContext",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "kind", "requiresInteraction", "settings"],
+      "properties": {
+        "id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "MANUAL_BROWSER",
+            "USERNAME_PASSWORD",
+            "COOKIE_SESSION",
+            "TOKEN",
+            "STORAGE_STATE"
+          ]
+        },
+        "appRole": {
+          "type": ["string", "null"],
+          "maxLength": 100
+        },
+        "loginUrl": {
+          "type": ["string", "null"],
+          "maxLength": 2048
+        },
+        "credentialId": {
+          "oneOf": [
+            {
+              "$ref": "common.schema.json#/$defs/Uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "requiresInteraction": {
+          "type": "boolean"
+        },
+        "settings": {
+          "type": "object",
+          "description": "Non-secret profile settings (selectors, session check URL).",
+          "additionalProperties": true
+        }
+      }
+    },
+    "DiscoveryContext": {
+      "title": "DiscoveryContext",
+      "description": "What the backend allows the leased exploration.discover job to do.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "explorationId",
+        "projectId",
+        "environment",
+        "mutationAllowed",
+        "denyPatterns"
+      ],
+      "properties": {
+        "explorationId": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "projectId": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "environment": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "name", "kind", "baseUrl"],
+          "properties": {
+            "id": {
+              "$ref": "common.schema.json#/$defs/Uuid"
+            },
+            "name": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "kind": {
+              "type": "string",
+              "maxLength": 16
+            },
+            "baseUrl": {
+              "type": "string",
+              "maxLength": 2048
+            }
+          }
+        },
+        "mutationAllowed": {
+          "type": "boolean",
+          "description": "True only when the request asked for MUTATION and the environment policy approves it (never for PROD without production approval)."
+        },
+        "denyPatterns": {
+          "type": "array",
+          "description": "Extra case-insensitive substrings; URLs and control labels containing one are never followed or clicked.",
+          "maxItems": 100,
+          "items": {
+            "type": "string",
+            "maxLength": 100
+          }
+        },
+        "authProfile": {
+          "$ref": "#/$defs/AuthProfileContext"
+        }
+      }
+    },
+    "LabelledLink": {
+      "title": "LabelledLink",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["label"],
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "url": {
+          "type": "string",
+          "maxLength": 2048
+        }
+      }
+    },
+    "ElementKind": {
+      "title": "ElementKind",
+      "type": "string",
+      "enum": [
+        "LINK",
+        "BUTTON",
+        "INPUT",
+        "SELECT",
+        "TEXTAREA",
+        "FORM",
+        "TABLE",
+        "TAB",
+        "ACCORDION",
+        "DIALOG",
+        "MENU",
+        "NAVIGATION",
+        "BREADCRUMB",
+        "FILTER",
+        "PAGINATION",
+        "HEADING"
+      ]
+    },
+    "ElementObservation": {
+      "title": "ElementObservation",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "name", "locator"],
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/ElementKind"
+        },
+        "role": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "locator": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "attributes": {
+          "type": "object",
+          "maxProperties": 30,
+          "additionalProperties": {
+            "type": ["string", "number", "boolean", "null"],
+            "maxLength": 300
+          }
+        },
+        "revealedBy": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "safety": {
+          "type": "string",
+          "enum": ["NAVIGATION", "REVEAL", "BLOCKED", "UNCLASSIFIED"],
+          "description": "For actionable controls: how the safety policy classified it."
+        }
+      }
+    },
+    "ApiObservation": {
+      "title": "ApiObservation",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["method", "url", "status"],
+      "properties": {
+        "method": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "url": {
+          "type": "string",
+          "maxLength": 2048,
+          "description": "Without query string."
+        },
+        "status": {
+          "type": ["integer", "null"]
+        },
+        "contentType": {
+          "type": "string",
+          "maxLength": 127
+        },
+        "responseShape": {
+          "description": "Type skeleton of a JSON response (keys and value types only, never values).",
+          "type": ["object", "array", "string", "null"]
+        },
+        "blocked": {
+          "type": "boolean"
+        }
+      }
+    },
+    "PageAccess": {
+      "title": "PageAccess",
+      "type": "string",
+      "enum": ["VISIBLE", "DENIED", "LOGIN_REDIRECT", "ERROR"]
+    },
+    "PageObservation": {
+      "title": "PageObservation",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "key",
+        "url",
+        "title",
+        "depth",
+        "access",
+        "domSignature",
+        "breadcrumbs",
+        "navPath",
+        "subNav",
+        "elements",
+        "links",
+        "apiCalls",
+        "evidenceIds"
+      ],
+      "properties": {
+        "key": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "url": {
+          "type": "string",
+          "maxLength": 2048
+        },
+        "requestedUrl": {
+          "type": "string",
+          "maxLength": 2048
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "headings": {
+          "type": "array",
+          "maxItems": 30,
+          "items": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        "depth": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 50
+        },
+        "status": {
+          "type": ["integer", "null"]
+        },
+        "access": {
+          "$ref": "#/$defs/PageAccess"
+        },
+        "domSignature": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "breadcrumbs": {
+          "type": "array",
+          "maxItems": 25,
+          "items": {
+            "$ref": "#/$defs/LabelledLink"
+          }
+        },
+        "navPath": {
+          "description": "Active entries of verified navigation (aria-current or active state), outermost first.",
+          "type": "array",
+          "maxItems": 25,
+          "items": {
+            "$ref": "#/$defs/LabelledLink"
+          }
+        },
+        "subNav": {
+          "description": "Sub-navigation of the current area (local nav or link tabs) â€” verified children.",
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "$ref": "#/$defs/LabelledLink"
+          }
+        },
+        "elements": {
+          "type": "array",
+          "maxItems": 300,
+          "items": {
+            "$ref": "#/$defs/ElementObservation"
+          }
+        },
+        "links": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "$ref": "#/$defs/LabelledLink"
+          }
+        },
+        "apiCalls": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "$ref": "#/$defs/ApiObservation"
+          }
+        },
+        "evidenceIds": {
+          "type": "array",
+          "maxItems": 25,
+          "items": {
+            "$ref": "common.schema.json#/$defs/Uuid"
+          }
+        }
+      }
+    },
+    "PageBatch": {
+      "title": "PageBatch",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["pages"],
+      "properties": {
+        "pages": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 25,
+          "items": {
+            "$ref": "#/$defs/PageObservation"
+          }
+        }
+      }
+    },
+    "ResolvedPage": {
+      "title": "ResolvedPage",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "key",
+        "pageId",
+        "moduleId",
+        "modulePath",
+        "pageCreated",
+        "modulesCreated"
+      ],
+      "properties": {
+        "key": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "pageId": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "moduleId": {
+          "oneOf": [
+            {
+              "$ref": "common.schema.json#/$defs/Uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "modulePath": {
+          "description": "Generated path of the module: lowercase underscore names joined by \u0027/\u0027. Null when no verified hierarchy exists.",
+          "type": ["string", "null"],
+          "maxLength": 1000
+        },
+        "moduleName": {
+          "type": ["string", "null"],
+          "maxLength": 200
+        },
+        "pageCreated": {
+          "type": "boolean"
+        },
+        "modulesCreated": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "modulesMoved": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "ResolvedPages": {
+      "title": "ResolvedPages",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["pages"],
+      "properties": {
+        "pages": {
+          "type": "array",
+          "maxItems": 25,
+          "items": {
+            "$ref": "#/$defs/ResolvedPage"
+          }
+        }
+      }
+    },
+    "EvidenceKind": {
+      "title": "EvidenceKind",
+      "type": "string",
+      "enum": [
+        "SCREENSHOT",
+        "DOM_SNAPSHOT",
+        "ACCESSIBILITY_TREE",
+        "NETWORK_LOG",
+        "CONSOLE_LOG",
+        "NOTE"
+      ]
+    },
+    "EvidenceUpload": {
+      "title": "EvidenceUpload",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "contentType", "contentBase64", "sha256", "summary"],
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/EvidenceKind"
+        },
+        "contentType": {
+          "type": "string",
+          "enum": [
+            "image/png",
+            "text/html",
+            "text/yaml",
+            "application/json",
+            "text/plain"
+          ]
+        },
+        "contentBase64": {
+          "type": "string",
+          "maxLength": 4194304
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "SHA-256 of the decoded content; the backend verifies it."
+        },
+        "pageUrl": {
+          "type": "string",
+          "maxLength": 2048
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 2000
+        }
+      }
+    },
+    "EvidenceReceipt": {
+      "title": "EvidenceReceipt",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["evidenceId", "sha256", "deduplicated"],
+      "properties": {
+        "evidenceId": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "deduplicated": {
+          "type": "boolean"
+        }
+      }
+    },
+    "AuthInteractionStatus": {
+      "title": "AuthInteractionStatus",
+      "type": "string",
+      "enum": ["PENDING", "COMPLETED", "CANCELLED", "EXPIRED"]
+    },
+    "AuthInteraction": {
+      "title": "AuthInteraction",
+      "description": "A manual sign-in a person must complete in the headed browser the worker opened (MFA, CAPTCHA or SSO are never bypassed).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "jobId",
+        "authProfileId",
+        "status",
+        "requestedAt",
+        "expiresAt"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "jobId": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "authProfileId": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "authProfileName": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "status": {
+          "$ref": "#/$defs/AuthInteractionStatus"
+        },
+        "reason": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "requestedAt": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        },
+        "expiresAt": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        },
+        "completedAt": {
+          "oneOf": [
+            {
+              "$ref": "common.schema.json#/$defs/Timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "CapturedSession": {
+      "title": "CapturedSession",
+      "description": "Playwright storage state captured after an authorized sign-in; stored encrypted in the vault as the profile\u0027s STORAGE_STATE credential.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["storageState"],
+      "properties": {
+        "storageState": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 262144
+        }
+      }
+    },
+    "BlockedAction": {
+      "title": "BlockedAction",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "target", "reason"],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "CLICK",
+            "NAVIGATION",
+            "REQUEST",
+            "FORM_SUBMIT",
+            "DOWNLOAD",
+            "DIALOG"
+          ]
+        },
+        "target": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "pageUrl": {
+          "type": "string",
+          "maxLength": 2048
+        },
+        "reason": {
+          "type": "string",
+          "maxLength": 300
+        }
+      }
+    },
+    "ExplorationReport": {
+      "title": "ExplorationReport",
+      "description": "Result of exploration.discover. Coverage is never reported as complete: it is BOUNDED (limits or policy applied, nothing known to be missing), PARTIAL (known gaps) or NONE.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "explorationId",
+        "startUrl",
+        "browser",
+        "device",
+        "mode",
+        "coverage",
+        "auth",
+        "stats",
+        "pages",
+        "modules",
+        "apis",
+        "relationships",
+        "blockedActions",
+        "limitations",
+        "incompleteAreas"
+      ],
+      "properties": {
+        "explorationId": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "startUrl": {
+          "type": "string",
+          "maxLength": 2048
+        },
+        "browser": {
+          "$ref": "#/$defs/DiscoveryBrowser"
+        },
+        "device": {
+          "$ref": "#/$defs/DiscoveryDevice"
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["READ_ONLY", "MUTATION_APPROVED"]
+        },
+        "coverage": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["status", "statement"],
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": ["BOUNDED", "PARTIAL", "NONE"]
+            },
+            "statement": {
+              "type": "string",
+              "maxLength": 1000
+            }
+          }
+        },
+        "auth": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["status"],
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "ANONYMOUS",
+                "SESSION_VALID",
+                "SIGNED_IN",
+                "MANUAL_SIGN_IN",
+                "FAILED"
+              ]
+            },
+            "profileName": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "appRole": {
+              "type": ["string", "null"],
+              "maxLength": 100
+            }
+          }
+        },
+        "requestedModule": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "resolution"],
+          "properties": {
+            "name": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "resolution": {
+              "type": "string",
+              "maxLength": 500
+            },
+            "moduleId": {
+              "oneOf": [
+                {
+                  "$ref": "common.schema.json#/$defs/Uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        "stats": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "pagesVisited",
+            "statesVisited",
+            "elements",
+            "apiEndpoints",
+            "evidence",
+            "actionsBlocked",
+            "requestsBlocked",
+            "revealClicks",
+            "durationMs",
+            "queueRemaining",
+            "limitsReached"
+          ],
+          "properties": {
+            "pagesVisited": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "statesVisited": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "elements": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "apiEndpoints": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "evidence": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "actionsBlocked": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "requestsBlocked": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "revealClicks": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "durationMs": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "queueRemaining": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "limitsReached": {
+              "type": "array",
+              "maxItems": 25,
+              "items": {
+                "type": "string",
+                "enum": ["MAX_PAGES", "MAX_DEPTH", "MAX_DURATION", "CANCELLED"]
+              }
+            }
+          }
+        },
+        "pages": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "pageId",
+              "url",
+              "title",
+              "depth",
+              "access",
+              "elementCount",
+              "evidenceIds"
+            ],
+            "properties": {
+              "pageId": {
+                "$ref": "common.schema.json#/$defs/Uuid"
+              },
+              "moduleId": {
+                "oneOf": [
+                  {
+                    "$ref": "common.schema.json#/$defs/Uuid"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "modulePath": {
+                "type": ["string", "null"],
+                "maxLength": 1000
+              },
+              "url": {
+                "type": "string",
+                "maxLength": 2048
+              },
+              "title": {
+                "type": "string",
+                "maxLength": 500
+              },
+              "depth": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "access": {
+                "$ref": "#/$defs/PageAccess"
+              },
+              "elementCount": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "components": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "evidenceIds": {
+                "type": "array",
+                "maxItems": 25,
+                "items": {
+                  "$ref": "common.schema.json#/$defs/Uuid"
+                }
+              }
+            }
+          }
+        },
+        "modules": {
+          "type": "array",
+          "maxItems": 500,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["moduleId", "name", "path", "pages"],
+            "properties": {
+              "moduleId": {
+                "$ref": "common.schema.json#/$defs/Uuid"
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "path": {
+                "type": "string",
+                "maxLength": 1000
+              },
+              "pages": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        },
+        "apis": {
+          "type": "array",
+          "maxItems": 300,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["method", "route", "statuses"],
+            "properties": {
+              "method": {
+                "type": "string",
+                "maxLength": 16
+              },
+              "route": {
+                "type": "string",
+                "maxLength": 2048
+              },
+              "statuses": {
+                "type": "array",
+                "maxItems": 30,
+                "items": {
+                  "type": ["integer", "null"]
+                }
+              },
+              "blocked": {
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        "relationships": {
+          "type": "array",
+          "maxItems": 1000,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["from", "to", "kind"],
+            "properties": {
+              "from": {
+                "type": "string",
+                "maxLength": 2048
+              },
+              "to": {
+                "type": "string",
+                "maxLength": 2048
+              },
+              "kind": {
+                "type": "string",
+                "enum": ["NAVIGATES_TO", "CALLS", "REVEALS"]
+              }
+            }
+          }
+        },
+        "blockedActions": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "$ref": "#/$defs/BlockedAction"
+          }
+        },
+        "limitations": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "incompleteAreas": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["url", "reason"],
+            "properties": {
+              "url": {
+                "type": "string",
+                "maxLength": 2048
+              },
+              "reason": {
+                "type": "string",
+                "maxLength": 300
+              }
+            }
+          }
+        },
+        "dependencies": {
+          "type": "array",
+          "description": "Third-party hosts the application loaded resources from (application dependencies).",
+          "maxItems": 100,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["host", "resourceTypes"],
+            "properties": {
+              "host": {
+                "type": "string",
+                "maxLength": 255
+              },
+              "resourceTypes": {
+                "type": "array",
+                "maxItems": 25,
+                "items": {
+                  "type": "string",
+                  "maxLength": 32
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

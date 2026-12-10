@@ -560,8 +560,8 @@ public class AgentRuntimeService {
                 continue;
             }
             jdbc.update(
-                "INSERT INTO application_pages (id, project_id, environment_id, url, url_sha256, title, first_seen_at, " +
-                    "last_seen_at, created_at, updated_at) VALUES (:id, :p, :env, :url, :sha, :title, :now, :now, :now, :now) " +
+                "INSERT INTO application_pages (id, project_id, environment_id, url, url_sha256, route_key, route_sha256, title, first_seen_at, " +
+                    "last_seen_at, created_at, updated_at) VALUES (:id, :p, :env, :url, :sha, LEFT(:url, 1000), :sha, :title, :now, :now, :now, :now) " +
                     "ON DUPLICATE KEY UPDATE title = VALUES(title), last_seen_at = VALUES(last_seen_at), updated_at = VALUES(updated_at)",
                 new MapSqlParameterSource()
                     .addValue("id", Ids.newId().toString())

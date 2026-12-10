@@ -30,6 +30,7 @@ import {
 } from "@/lib/types";
 import { useLoad } from "@/lib/useLoad";
 import { useProject } from "@/project/ProjectContext";
+import { SignInPrompts } from "./DiscoveryPanel";
 import { JobControls } from "./JobControls";
 import { JobList } from "./JobList";
 import { LogView } from "./LogView";
@@ -227,6 +228,7 @@ function Studio({ projectId }: { projectId: string }) {
         title="AI Studio"
         description="Describe what to explore and test. Every request is validated against the project's real policies before it is recorded."
       />
+      <SignInPrompts projectId={projectId} canRun={can("exploration.run")} />
       {!o.explorationWorkerAvailable && (
         <p
           role="note"

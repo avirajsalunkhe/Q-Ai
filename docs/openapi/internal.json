@@ -576,6 +576,249 @@
         ]
       }
     },
+    "/internal/v1/discovery/jobs/{jobId}/pages": {
+      "post": {
+        "tags": [
+          "Internal"
+        ],
+        "summary": "Resolve page observations into canonical modules, pages, elements, endpoints and relationships",
+        "operationId": "pages",
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Qai-Worker-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PageBatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResolvedPages"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/internal/v1/discovery/jobs/{jobId}/evidence": {
+      "post": {
+        "tags": [
+          "Internal"
+        ],
+        "summary": "Store one piece of sanitized evidence (hash-verified, re-redacted, deduplicated by content)",
+        "operationId": "evidence",
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Qai-Worker-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EvidenceUpload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvidenceReceipt"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/internal/v1/discovery/jobs/{jobId}/complete": {
+      "post": {
+        "tags": [
+          "Internal"
+        ],
+        "summary": "Record the exploration's final statistics",
+        "operationId": "complete_1",
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Qai-Worker-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompletionStats"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/internal/v1/discovery/jobs/{jobId}/auth/session": {
+      "post": {
+        "tags": [
+          "Internal"
+        ],
+        "summary": "Store the session captured after a person completed the sign-in (encrypted in the vault)",
+        "operationId": "session",
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Qai-Worker-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CapturedSession"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoredSession"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/internal/v1/discovery/jobs/{jobId}/auth/interaction": {
+      "post": {
+        "tags": [
+          "Internal"
+        ],
+        "summary": "Ask a person to complete the sign-in in the headed browser the worker opened",
+        "operationId": "requestInteraction",
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Qai-Worker-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InteractionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthInteraction"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/internal/v1/credentials/{credentialId}/reveal": {
       "post": {
         "tags": [
@@ -686,7 +929,7 @@
           "Internal"
         ],
         "summary": "Record crawl evidence (pages and notes) of the job's exploration",
-        "operationId": "evidence",
+        "operationId": "evidence_1",
         "parameters": [
           {
             "name": "jobId",
@@ -1003,6 +1246,95 @@
         ]
       }
     },
+    "/internal/v1/discovery/jobs/{jobId}/context": {
+      "get": {
+        "tags": [
+          "Internal"
+        ],
+        "summary": "Environment, auth profile (no secrets), mutation decision and deny patterns of the leased job",
+        "operationId": "context",
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Qai-Worker-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiscoveryContext"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/internal/v1/discovery/jobs/{jobId}/auth/interaction/{interactionId}": {
+      "get": {
+        "tags": [
+          "Internal"
+        ],
+        "summary": "State of a manual sign-in request (PENDING, COMPLETED, CANCELLED, EXPIRED)",
+        "operationId": "interaction",
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "interactionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Qai-Worker-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthInteraction"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/internal/v1/ai/jobs/{jobId}/tasks": {
       "get": {
         "tags": [
@@ -1109,7 +1441,7 @@
           "Internal"
         ],
         "summary": "Bounded project context for the job's agents",
-        "operationId": "context",
+        "operationId": "context_1",
         "parameters": [
           {
             "name": "jobId",
@@ -1833,6 +2165,421 @@
           "workerId"
         ]
       },
+      "ApiObservation": {
+        "type": "object",
+        "properties": {
+          "method": {
+            "type": "string",
+            "maxLength": 16,
+            "minLength": 0
+          },
+          "url": {
+            "type": "string",
+            "maxLength": 2048,
+            "minLength": 0
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "contentType": {
+            "type": "string",
+            "maxLength": 127,
+            "minLength": 0
+          },
+          "responseShape": {},
+          "blocked": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "method",
+          "url"
+        ]
+      },
+      "ElementObservation": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^(LINK|BUTTON|INPUT|SELECT|TEXTAREA|FORM|TABLE|TAB|ACCORDION|DIALOG|MENU|NAVIGATION|BREADCRUMB|FILTER|PAGINATION|HEADING)$"
+          },
+          "role": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 0
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 0
+          },
+          "locator": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 0
+          },
+          "attributes": {
+            "type": "object",
+            "additionalProperties": {}
+          },
+          "revealedBy": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 0
+          },
+          "safety": {
+            "type": "string",
+            "pattern": "^(NAVIGATION|REVEAL|BLOCKED|UNCLASSIFIED)$"
+          }
+        },
+        "required": [
+          "kind",
+          "locator",
+          "name"
+        ]
+      },
+      "LabelledLink": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 0
+          },
+          "url": {
+            "type": "string",
+            "maxLength": 2048,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "label"
+        ]
+      },
+      "PageBatch": {
+        "type": "object",
+        "properties": {
+          "pages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PageObservation"
+            },
+            "maxItems": 25,
+            "minItems": 0
+          }
+        },
+        "required": [
+          "pages"
+        ]
+      },
+      "PageObservation": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 0
+          },
+          "url": {
+            "type": "string",
+            "maxLength": 2048,
+            "minLength": 0
+          },
+          "requestedUrl": {
+            "type": "string",
+            "maxLength": 2048,
+            "minLength": 0
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 0
+          },
+          "headings": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 200,
+              "minLength": 0
+            },
+            "maxItems": 30,
+            "minItems": 0
+          },
+          "depth": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 50,
+            "minimum": 0
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "access": {
+            "type": "string",
+            "pattern": "^(VISIBLE|DENIED|LOGIN_REDIRECT|ERROR)$"
+          },
+          "domSignature": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "breadcrumbs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LabelledLink"
+            },
+            "maxItems": 25,
+            "minItems": 0
+          },
+          "navPath": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LabelledLink"
+            },
+            "maxItems": 25,
+            "minItems": 0
+          },
+          "subNav": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LabelledLink"
+            },
+            "maxItems": 50,
+            "minItems": 0
+          },
+          "elements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ElementObservation"
+            },
+            "maxItems": 300,
+            "minItems": 0
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LabelledLink"
+            },
+            "maxItems": 200,
+            "minItems": 0
+          },
+          "apiCalls": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApiObservation"
+            },
+            "maxItems": 100,
+            "minItems": 0
+          },
+          "evidenceIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "maxItems": 25,
+            "minItems": 0
+          }
+        },
+        "required": [
+          "access",
+          "apiCalls",
+          "breadcrumbs",
+          "domSignature",
+          "elements",
+          "evidenceIds",
+          "key",
+          "links",
+          "navPath",
+          "subNav",
+          "title",
+          "url"
+        ]
+      },
+      "ResolvedPage": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "pageId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "moduleId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "modulePath": {
+            "type": "string"
+          },
+          "moduleName": {
+            "type": "string"
+          },
+          "pageCreated": {
+            "type": "boolean"
+          },
+          "modulesCreated": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "modulesMoved": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ResolvedPages": {
+        "type": "object",
+        "properties": {
+          "pages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResolvedPage"
+            }
+          }
+        }
+      },
+      "EvidenceUpload": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^(SCREENSHOT|DOM_SNAPSHOT|ACCESSIBILITY_TREE|NETWORK_LOG|CONSOLE_LOG|NOTE)$"
+          },
+          "contentType": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^(image/png|text/html|text/yaml|application/json|text/plain)$"
+          },
+          "contentBase64": {
+            "type": "string",
+            "maxLength": 4194304,
+            "minLength": 0
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "pageUrl": {
+            "type": "string",
+            "maxLength": 2048,
+            "minLength": 0
+          },
+          "summary": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "contentBase64",
+          "contentType",
+          "kind",
+          "sha256",
+          "summary"
+        ]
+      },
+      "EvidenceReceipt": {
+        "type": "object",
+        "properties": {
+          "evidenceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "deduplicated": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CompletionStats": {
+        "type": "object",
+        "properties": {
+          "stats": {
+            "type": "object",
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "stats"
+        ]
+      },
+      "CapturedSession": {
+        "type": "object",
+        "properties": {
+          "storageState": {
+            "type": "string",
+            "maxLength": 262144,
+            "minLength": 2
+          }
+        },
+        "required": [
+          "storageState"
+        ]
+      },
+      "StoredSession": {
+        "type": "object",
+        "properties": {
+          "credentialId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "InteractionRequest": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 0
+          }
+        }
+      },
+      "AuthInteraction": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "jobId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "authProfileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "authProfileName": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "requestedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "completedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "RevealRequest": {
         "type": "object",
         "properties": {
@@ -2092,6 +2839,84 @@
           "lastHeartbeatAt": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "AuthProfileContext": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "appRole": {
+            "type": "string"
+          },
+          "loginUrl": {
+            "type": "string"
+          },
+          "credentialId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "requiresInteraction": {
+            "type": "boolean"
+          },
+          "settings": {
+            "type": "object",
+            "additionalProperties": {}
+          }
+        }
+      },
+      "DiscoveryContext": {
+        "type": "object",
+        "properties": {
+          "explorationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "environment": {
+            "$ref": "#/components/schemas/EnvironmentContext"
+          },
+          "mutationAllowed": {
+            "type": "boolean"
+          },
+          "denyPatterns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "authProfile": {
+            "$ref": "#/components/schemas/AuthProfileContext"
+          }
+        }
+      },
+      "EnvironmentContext": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "baseUrl": {
+            "type": "string"
           }
         }
       },

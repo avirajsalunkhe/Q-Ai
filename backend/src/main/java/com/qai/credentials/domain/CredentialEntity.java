@@ -37,7 +37,7 @@ public class CredentialEntity {
     @Column(length = 320)
     private String username;
 
-    @Column(name = "secret_ciphertext", nullable = false, length = 16384)
+    @Column(name = "secret_ciphertext", nullable = false, length = 300_000)
     private byte[] secretCiphertext;
 
     @Column(name = "data_key_ciphertext", length = 512)

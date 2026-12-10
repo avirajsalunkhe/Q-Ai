@@ -55,6 +55,9 @@ everyone out.
 
 Optional (Phase 3): `QAI_EVENT_STREAM_MAX` (default 500) limits live event streams per backend instance.
 
+Optional (Phase 5, automation-engine): `QAI_BROWSER_MAX_CONTEXTS` (default 4), `QAI_BROWSER_ALLOW_HEADED` (default
+false), `QAI_BROWSER_IDLE_CLOSE_MS`, `QAI_BROWSER_NAV_TIMEOUT_MS`, `QAI_BROWSER_ACTION_TIMEOUT_MS`.
+
 ## First sign-in (Phase 2)
 
 On first start the backend creates a SUPER_ADMIN from `QAI_BOOTSTRAP_ADMIN_EMAIL` (default `admin@qai.local`) and
@@ -76,13 +79,31 @@ No AI key goes into `.env`. As an administrator:
 2. In each project, **Credentials**: add an `API_KEY` credential whose provider is the provider key.
 3. Optional, **Project › AI policy**: allowed providers (order = preference), fallback, job token/cost budgets,
    parallel agents, per-agent tier/max output/enabled. Monthly limits stay under **Settings**.
-4. Start the workers (`scripts\start.ps1` starts both); the automation-engine needs Chromium
+4. Start the workers (`scripts\start.ps1` starts both); the automation-engine needs browsers
    (`npm run browsers:install -w @qai/automation-engine`). AI Studio requests then run on the `ai` queue.
 
 Optional live-provider smoke test (sends one small billed request): set `QAI_LIVE_AI_ADAPTER`, `QAI_LIVE_AI_MODEL`
 and `QAI_LIVE_AI_API_KEY` in the shell (or `.env`, loaded into the shell) and run `npm test -w @qai/ai-engine`.
 Without them the test is skipped.
 
+## Application discovery (Phase 5)
+
+1. Install the browsers the worker should offer: `npm run browsers:install -w @qai/automation-engine` (Chromium,
+   Firefox, WebKit). Chrome and Edge are used only if installed on the machine (`npx playwright install chrome` /
+   `msedge`). The container image already contains Chromium, Firefox and WebKit.
+2. Create an environment and, if the application needs sign-in, an auth profile (Project › Auth profiles) with its
+   credential. Private application addresses must be approved by an administrator (Administration › Network
+   allowlist); loopback addresses can never be explored.
+3. **Explorer › Discover application** (or an AI Studio exploration). Progress, blocked actions and sign-in status
+   stream into Live logs; the module tree fills in as pages are resolved.
+4. **Manual sign-in** (MFA, CAPTCHA, SSO): run the automation-engine on a machine with a desktop session and
+   `QAI_BROWSER_ALLOW_HEADED=true`. The job opens a browser window there; sign in, then select **I have signed in**
+   in the prompt shown on Studio, Explorer or Live logs. The session is stored encrypted and reused until it expires.
+
+Sample application for trying it out (never deploy it): `node samples/demo-app/server.mjs` prints its URL and the
+generated passwords of its `admin` and `viewer` accounts. It listens on 127.0.0.1, which the network policy never
+allows; for a full-stack run set `DEMO_HOST` to this machine's private address and approve that address (the smoke
+test does this automatically and removes the approval afterwards).
 ## Profiles
 
 | Profile | Use | Differences |

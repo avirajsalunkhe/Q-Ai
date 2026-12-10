@@ -88,6 +88,26 @@ unrelated to platform roles. Secrets are referenced by `credentialId` (kind comp
 stored in settings (secret-looking keys are refused). **Q-AI never bypasses MFA, CAPTCHA or other auth
 controls**: `MANUAL_BROWSER` always, and any profile marked `requiresInteraction`, pauses the run for an
 authorized user.
+**Phase 5 enforcement in discovery.** Secrets are revealed only to the worker holding the job's lease (audited),
+kept in memory and never logged; token headers go to the application origin only. Form sign-in may write only to
+sign-in endpoints (`login`, `signin`, `auth`, `session`, `token`, `verify`, `sso`, `oauth`, … or the profile's
+`signInRequestPattern`). MFA or CAPTCHA during automated sign-in fails the job (`AUTH_MFA_REQUIRED` /
+`AUTH_CAPTCHA_REQUIRED`). Manual sign-in needs a worker with `QAI_BROWSER_ALLOW_HEADED=true`, a PENDING interaction
+(15 min TTL) and a member with `exploration.run` confirming it (audited); only then is the storage state accepted and
+stored encrypted as the profile's STORAGE_STATE credential (`credential.session_captured`). During a manual sign-in
+the person drives the browser, so requests are not restricted to sign-in endpoints.
+
+## Discovery safety (Phase 5)
+
+* Every browser request passes the network policy per origin; loopback/link-local/metadata never, private ranges
+  only when an administrator approved them.
+* Read-only by default: non-GET requests are aborted unless the environment allows mutation and the request asked for
+  it; GETs, links and labels that name a state-changing action, environment `blockedPaths`, downloads and browser
+  dialogs are blocked; only tabs, disclosures, menus and dialog openers are clicked.
+* Each job runs in its own browser context; contexts are closed on success, failure and cancellation.
+* Evidence never contains field values, request/response bodies, cookies or headers; text is redacted (secrets,
+  tokens, e-mail addresses, phone and long numbers, IBANs, card-like numbers) in the worker and again in the backend;
+  screenshots mask inputs and text that looks sensitive; hashes are verified on upload.
 
 ## Network egress and SSRF (`UrlPolicy`, `NetworkPolicyService`)
 

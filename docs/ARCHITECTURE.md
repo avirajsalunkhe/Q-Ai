@@ -34,6 +34,24 @@ definitions, prompts, untrusted-data handling, deterministic preprocessing), `or
 executor, job handler), `tools/crawl.ts`, `runtime.ts` (backend port). Provider limits and circuit breakers are
 process-wide (`ProviderRegistry`); budgets, tasks and caches live in MySQL.
 
+### Application discovery (Phase 5)
+
+```
+ Explorer form / Studio ─► exploration.discover (queue automation) ─► automation-engine discoveryHandler
+   1. GET context (environment, deny patterns, mutation approval, auth profile)      ─┐
+   2. sign in: stored session | cookies | token | form | manual (visible browser,     │ /internal/v1/discovery/
+      person confirms in the UI, session encrypted into the vault)                   │ jobs/{id}/… and the
+   3. BrowserPool: shared engine process, isolated context; guard on every request   │ audited credential
+   4. bounded BFS lanes: extract structure, reveal-only clicks, record blocked actions │ reveal (lease-bound)
+   5. redacted evidence (PNG, DOM, ARIA, network) ─► POST /evidence (hash-verified)   │
+   6. page batches ─► POST /pages ─► KnowledgeGraphService (canonical modules)        │
+   7. validated ExplorationReport = job result; POST /complete                       ─┘
+```
+
+`automation-engine/src`: `browser/pool.ts` (browser manager), `discovery/` (`explorer.ts` handler, `auth.ts`,
+`guard.ts` request policy, `safety.ts` classification, `extract.ts` in-page extraction, `redact.ts`, `routes.ts`,
+`client.ts` backend port). The backend `discovery` module owns the knowledge graph; the ai-engine runs discovery as
+a child of Studio explorations (`tools/crawl.ts` `runDiscovery`).
 ## Modules
 
 Each module is a package `com.qai.<module>` with a `package-info.java` stating responsibility, owned tables and

@@ -21,9 +21,17 @@ export interface OrchestrationRequest {
   preferredModel?: string;
   maxOutputTokens?: number;
   maxRunMinutes: number;
-  /** Studio options the read-only crawler cannot honour yet (reported, never silently dropped). */
-  authProfileRequested?: boolean;
-  mutationRequested?: boolean;
+  /** Studio exploration in an environment: run application discovery with these options. */
+  discovery?: DiscoveryOptions;
+}
+
+export interface DiscoveryOptions {
+  environmentId: string;
+  authProfileId?: string;
+  browser?: "CHROMIUM" | "FIREFOX" | "WEBKIT";
+  viewport?: { width: number; height: number };
+  headless?: boolean;
+  mode: "READ_ONLY" | "MUTATION";
 }
 
 const EXPLORATION_AGENTS: AgentType[] = [

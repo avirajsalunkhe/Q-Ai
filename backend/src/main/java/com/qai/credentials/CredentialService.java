@@ -8,6 +8,8 @@ import com.qai.common.error.QaiException;
 import com.qai.common.ids.Ids;
 import com.qai.credentials.CredentialViews.CredentialView;
 import com.qai.credentials.CredentialViews.RevealedSecret;
+import com.qai.credentials.domain.AuthProfileEntity;
+import com.qai.credentials.domain.AuthProfileRepository;
 import com.qai.credentials.domain.CredentialEntity;
 import com.qai.credentials.domain.CredentialRepository;
 import com.qai.credentials.internal.EnvelopeCipher;
@@ -53,6 +55,8 @@ public class CredentialService {
     );
     /** Ciphertext column is VARBINARY(16384); format + IV + tag take 29 bytes. */
     public static final int MAX_SECRET_BYTES = 16_000;
+    /** Captured browser sessions (cookies + local storage of the application's origins) are larger. */
+    public static final int MAX_STORAGE_STATE_BYTES = 262_144;
     private static final String RESOURCE = "CREDENTIAL";
 
     public record CredentialInput(
@@ -70,6 +74,7 @@ public class CredentialService {
     }
 
     private final CredentialRepository credentials;
+    private final AuthProfileRepository profiles;
     private final ProjectService projects;
     private final EnvironmentService environments;
     private final JobService jobs;
@@ -79,6 +84,7 @@ public class CredentialService {
 
     public CredentialService(
         CredentialRepository credentials,
+        AuthProfileRepository profiles,
         ProjectService projects,
         EnvironmentService environments,
         JobService jobs,
@@ -87,6 +93,7 @@ public class CredentialService {
         Clock clock
     ) {
         this.credentials = credentials;
+        this.profiles = profiles;
         this.projects = projects;
         this.environments = environments;
         this.jobs = jobs;
@@ -344,6 +351,120 @@ public class CredentialService {
         }
     }
 
+    /** Profile kinds whose sessions may be captured after an authorized person signed in. */
+    private static final Set<String> SESSION_PROFILE_KINDS = Set.of(
+        "MANUAL_BROWSER",
+        "STORAGE_STATE"
+    );
+
+    /**
+     * Stores a Playwright storage state captured by a worker after an authorized person completed a manual sign-in
+     * ({@code completedBy}): rotates the profile's active STORAGE_STATE credential, or creates one and links it to
+     * the profile. Same lease rule as {@link #revealForJob}; the secret is never returned or logged.
+     */
+    @Transactional
+    public UUID storeSessionForJob(
+        UUID projectId,
+        UUID profileId,
+        UUID jobId,
+        String workerId,
+        UUID completedBy,
+        String storageState
+    ) {
+        Actor actor = Actor.worker(workerId);
+        Map<String, Object> details = Map.of(
+            "jobId",
+            jobId.toString(),
+            "authProfileId",
+            profileId.toString()
+        );
+        JobView job;
+        try {
+            job = jobs.get(jobId);
+        } catch (QaiException e) {
+            deny(actor, profileId, projectId, details, "job_not_found");
+            throw new QaiException(ErrorCode.FORBIDDEN, "Job not found");
+        }
+        boolean leaseHeld =
+            job.state() == JobState.RUNNING &&
+            workerId.equals(job.leaseOwner()) &&
+            job.leaseExpiresAt() != null &&
+            job.leaseExpiresAt().isAfter(clock.instant());
+        if (!projectId.equals(job.projectId()) || !leaseHeld) {
+            deny(actor, profileId, projectId, details, "job_not_leased_by_worker");
+            throw new QaiException(
+                ErrorCode.FORBIDDEN,
+                "Sessions are only accepted from the worker holding a running job's lease"
+            );
+        }
+        AuthProfileEntity profile = profiles
+            .findByIdAndProjectId(profileId, projectId)
+            .orElseThrow(() -> QaiException.notFound("Auth profile", profileId));
+        if (!SESSION_PROFILE_KINDS.contains(profile.getKind())) {
+            throw new QaiException(
+                ErrorCode.VALIDATION_FAILED,
+                "Sessions are only stored for MANUAL_BROWSER and STORAGE_STATE profiles"
+            );
+        }
+        Instant now = now();
+        CredentialEntity c = profile.getCredentialId() == null
+            ? null
+            : credentials
+                  .findByIdAndProjectId(profile.getCredentialId(), projectId)
+                  .filter(
+                      x -> x.isActive() && "STORAGE_STATE".equals(x.getKind())
+                  )
+                  .orElse(null);
+        boolean created = c == null;
+        if (created) {
+            c = new CredentialEntity(
+                Ids.newId(),
+                projectId,
+                "STORAGE_STATE",
+                completedBy,
+                now
+            );
+            c.setName(uniqueName(projectId, profile.getName() + " session"));
+            c.setEnvironmentId(profile.getEnvironmentId());
+            seal(c, storageState, now, false);
+            credentials.saveAndFlush(c);
+            profile.setCredentialId(c.getId());
+            profile.touch(now);
+            profiles.saveAndFlush(profile);
+        } else {
+            seal(c, storageState, now, true);
+            credentials.flush();
+        }
+        audit.record(
+            actor,
+            "credential.session_captured",
+            RESOURCE,
+            c.getId().toString(),
+            projectId,
+            Outcome.SUCCESS,
+            Map.of(
+                "jobId",
+                jobId.toString(),
+                "authProfileId",
+                profileId.toString(),
+                "created",
+                created,
+                "secretVersion",
+                c.getSecretVersion()
+            )
+        );
+        return c.getId();
+    }
+
+    private String uniqueName(UUID projectId, String base) {
+        String name = base.length() > 180 ? base.substring(0, 180) : base;
+        String candidate = name;
+        for (int i = 2; credentials.existsByProjectIdAndName(projectId, candidate); i++) {
+            candidate = name + " " + i;
+        }
+        return candidate;
+    }
+
     private void deny(
         Actor actor,
         UUID credentialId,
@@ -393,10 +514,11 @@ public class CredentialService {
         }
         byte[] plain = secret.getBytes(StandardCharsets.UTF_8);
         try {
-            if (plain.length > MAX_SECRET_BYTES) {
+            int limit = "STORAGE_STATE".equals(c.getKind()) ? MAX_STORAGE_STATE_BYTES : MAX_SECRET_BYTES;
+            if (plain.length > limit) {
                 throw new QaiException(
                     ErrorCode.VALIDATION_FAILED,
-                    "secret must be at most " + MAX_SECRET_BYTES + " bytes"
+                    "secret must be at most " + limit + " bytes"
                 );
             }
             c.nextSecretVersion();

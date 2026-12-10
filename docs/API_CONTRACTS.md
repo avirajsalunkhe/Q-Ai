@@ -149,6 +149,16 @@ schemas; `common` gained EventSeverity, EventStage, TestCategory, Browser.
 Provider API keys are project credentials (`kind: API_KEY`, `provider: <providerKey>`), never catalogue fields.
 `AgentMonitor.agents[]` gained optional `provider` and `model`.
 
+### Phase 5: application discovery (`discovery.schema.json`)
+
+| Route | Purpose [permission] |
+|---|---|
+| `POST /projects/{p}/discovery/requests` | Start discovery without AI: `DiscoveryRequest` {environmentId, url, moduleName?, authProfileId?, browser? CHROMIUM\|FIREFOX\|WEBKIT\|CHROME\|EDGE, device? DESKTOP\|MOBILE\|TABLET, viewport?, headless?, maxPages 1–200, maxDepth 0–10, maxRunSeconds 10–3600, concurrency 1–4, captureScreenshots?, mode READ_ONLY\|MUTATION}; optional `Idempotency-Key`; URL checked by the network policy; MUTATION on an environment that does not allow it → 400 → 201 `ProjectJob` (`exploration.discover`, queue `automation`) [exploration.run] |
+| `GET /projects/{p}/discovery/jobs/{jobId}/auth-interaction` | Latest manual sign-in request of the job (`AuthInteraction`, stale ones reported EXPIRED) / 204 [exploration.read] |
+| `POST /projects/{p}/discovery/jobs/{jobId}/auth-interaction/{id}` | `{action: COMPLETE\|CANCEL}` by the person who signed in (audited `auth.interaction_complete` / `cancel`); 409 unless PENDING → `AuthInteraction` [exploration.run] |
+
+Studio `exploration.run` jobs now start `exploration.discover` as a child job (environment, auth profile, first
+browser, viewport, headless, mode). The job result is an `ExplorationReport`.
 ## Internal API (`/internal/v1`, header `X-Qai-Internal-Token`, never exposed by nginx)
 
 Phase 3 added `POST /internal/v1/jobs/{jobId}/events` (`WorkerEventsRequest` → `{accepted}`; 409 unless the
@@ -192,7 +202,21 @@ the job's project.
 | GET | `/context` | — | bounded project context (exploration, modules, pages, test cases, evidence, change sets) |
 | POST | `/evidence` | `{pages[≤100]{url, title}, notes[≤200]{kind, summary}}` | 204 |
 
-Job types: `exploration.run` and `ai.orchestrate` (queue `ai`), `exploration.crawl` (queue `automation`,
+### Discovery runtime (Phase 5): `/internal/v1/discovery/jobs/{jobId}`, header `X-Qai-Worker-Id` required
+
+409 `LEASE_NOT_HELD` unless the worker holds the lease of the RUNNING `exploration.discover` job.
+
+| Method | Path | Body | Result |
+|---|---|---|---|
+| GET | `/context` | — | `DiscoveryContext` {explorationId, projectId, environment{id, name, kind, baseUrl}, mutationAllowed, denyPatterns (environment blocked paths), authProfile? (no secrets; `credentialId` for the audited reveal)}; `no-store` |
+| POST | `/evidence` | `EvidenceUpload` {kind, contentType, contentBase64 ≤ 4 MiB, sha256, pageUrl?, summary} | `EvidenceReceipt` {evidenceId, sha256, deduplicated}; hash verified, PNG only for screenshots, text re-redacted, deduplicated per job/kind/hash |
+| POST | `/pages` | `PageBatch` (≤ 25 `PageObservation`) | `ResolvedPages` (pageId, canonical moduleId/modulePath, created/moved counts) |
+| POST | `/auth/interaction` | `{reason?}` | `AuthInteraction` (PENDING, 15 min TTL; idempotent while pending) |
+| GET | `/auth/interaction/{id}` | — | `AuthInteraction` |
+| POST | `/auth/session` | `CapturedSession` {storageState ≤ 256 KiB} | `{credentialId}`; only after a COMPLETED interaction; stored encrypted as the profile's STORAGE_STATE credential (rotated) |
+| POST | `/complete` | `{stats}` (≤ 40 keys) | 204 |
+Job types: `exploration.run` and `ai.orchestrate` (queue `ai`), `exploration.discover` (queue `automation`,
+`discovery.schema.json` `DiscoveryRequest` → `ExplorationReport`), `exploration.crawl` (queue `automation`,
 `crawl.schema.json` `CrawlRequest` → `CrawlResult`). Agent output formats: `agents.schema.json`.
 
 ## Phase 2 contracts

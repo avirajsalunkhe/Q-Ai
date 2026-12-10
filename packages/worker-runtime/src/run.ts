@@ -8,11 +8,18 @@ import { Worker, type JobHandler } from "./worker.js";
  * Standard entry point for a worker service: load config, register handlers, start the health
  * server and consumer loops, and shut down gracefully on SIGINT/SIGTERM.
  */
+/** Optional lifecycle hooks of a worker service (e.g. closing browser processes). */
+export interface WorkerServiceHooks {
+  /** Runs after running jobs were stopped, before the process exits. */
+  onShutdown?: () => Promise<void>;
+}
+
 export async function runWorkerService(
   service: WorkerService,
   defaultQueues: Queue[],
   handlers: Record<string, JobHandler>,
   version = "0.1.0",
+  hooks: WorkerServiceHooks = {},
 ): Promise<void> {
   const config = loadWorkerConfig(service, defaultQueues, process.env, version);
   const logger = createLogger(service, config.logLevel, config.workerId);
@@ -29,6 +36,11 @@ export async function runWorkerService(
     stopping = true;
     logger.info({ signal }, "shutdown requested");
     await worker.stop();
+    if (hooks.onShutdown) {
+      await hooks.onShutdown().catch((err: unknown) =>
+        logger.error({ err: String(err) }, "shutdown hook failed"),
+      );
+    }
     health.close();
     process.exit(0);
   };

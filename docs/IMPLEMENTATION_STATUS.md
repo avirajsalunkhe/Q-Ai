@@ -1,7 +1,22 @@
 # Implementation status
 
-Last updated: 2026-12-10 (end of Phase 4).
+Last updated: 2026-12-10 (end of Phase 5).
 
+## Done in Phase 5: autonomous application discovery
+
+| Area | Status | Evidence |
+|---|---|---|
+| Browser manager: Chromium, Firefox, WebKit (+ installed Chrome/Edge channels), shared processes with one isolated context per job, desktop/mobile/tablet emulation, context semaphore, idle close, timeouts, headed only when allowed, shutdown cleanup | ✅ | `discovery.test.ts` (one shared Chromium, two roles in separate contexts, contexts released after cancel/failure; Firefox and WebKit runs) |
+| Sign-in: stored session (expiry + validation), cookie session, token header (same origin only), form sign-in (only sign-in endpoints may write), manual sign-in with visible browser + UI confirmation + encrypted session capture; MFA/CAPTCHA stop, never bypassed | ✅ | `discovery.test.ts` (signed in, stored/expired session, MFA stop, manual refused without display), `DiscoveryIT` (interaction + session storage), `discovery-policy.test.ts` |
+| Exploration: bounded BFS queue (pages, depth, duration, concurrency), route + DOM-signature visited states, menus, breadcrumbs, sub-navigation, tabs, accordions, dialogs, tables, filters, pagination, forms and validation attributes, buttons, links, API calls with response shapes, third-party dependencies, permission evidence (DENIED / LOGIN_REDIRECT) | ✅ | `discovery.test.ts` against `samples/demo-app` |
+| Safety: read-only default; non-GET aborted unless the environment approved mutation; GETs/links/labels naming state changes, environment blocked paths, downloads and dialogs blocked; reveal-only clicks; every block reported | ✅ | `discovery.test.ts` (sample app write counter stays 0, incl. a background POST and a GET reset link), `discovery-policy.test.ts`, smoke test |
+| Evidence: masked screenshots, sanitized DOM, accessibility tree, network log; redacted in worker and backend; SHA-256 verified; deduplicated; stable ids | ✅ | `discovery.test.ts`, `DiscoveryIT`, `EvidenceRedactorTest` |
+| Knowledge graph (V12): canonical module ids, slug paths + display names, aliases, merge, hierarchy precedence (breadcrumb > navigation > request > route), pages by route template, elements, endpoints, edges, per-role access | ✅ | `DiscoveryIT` (re-exploration, child before parent, parent after child, subsection URL as module, several URLs per page, same name in two branches), `RouteKeysTest`, smoke test (re-run adds no module) |
+| Report: `ExplorationReport` with coverage statement, limitations and incomplete areas (never "complete") | ✅ | contract validation in worker + ai-engine tests |
+| Live events: exploration started/page/module/error/completed, auth (valid, expired, signed in, challenge, waiting, stored), blocked-action counts, progress, graph changes | ✅ | `discovery.test.ts`, `DiscoveryIT`, smoke test |
+| ai-engine: Studio explorations run `exploration.discover` with environment, auth profile, browser, viewport, headless and mode; generic jobs keep the anonymous crawl | ✅ | `handler.test.ts` |
+| Frontend: Explorer › Discover application form; sign-in prompt (I have signed in / Cancel) on Studio, Explorer and Live logs | ✅ | typecheck, vitest, production build |
+| Controlled sample app (`samples/demo-app`) | ✅ | used by worker tests and the smoke test |
 ## Done in Phase 4: multi-agent AI orchestration engine
 
 | Area | Status | Evidence |
@@ -70,8 +85,8 @@ runtime; ai-engine and automation-engine (real Chromium); frontend shell; Docker
 
 ## Not implemented (later phases)
 
-Publishing agent outputs into `test_cases` / the script repository (they are stored per agent task), authenticated
-and mutation-mode exploration, execution engine, scheduler, notifications and
+Publishing agent outputs into `test_cases` / the script repository (they are stored per agent task), form
+submission in approved mutation environments, per-role comparison views, execution engine, scheduler, notifications and
 the integrations listed as "not available" in the UI, self-healing, S3 storage, e-mail delivery of
 activation/reset links, the MFA factor flow (TOTP/WebAuthn), KMS-backed key wrapping.
 ## Known limitations
@@ -80,7 +95,12 @@ activation/reset links, the MFA factor flow (TOTP/WebAuthn), KMS-backed key wrap
 * Rate limiting fails open when Redis is down (by design, D25); account lockout still applies.
 * The crawler checks every navigation, redirect and request origin with `/internal/v1/network/check` but does not
   pin the resolved address (Chromium resolves DNS itself), so DNS rebinding between check and connect is not
-  prevented yet. It ignores Studio auth profiles and mutation mode (a Live Logs warning says so).
+  prevented yet. The same applies to discovery.
+* Discovery identifies pages by route template: screens that differ only by query parameters share one page.
+* Discovery screenshots cover the viewport only; content below the fold is in the DOM snapshot and accessibility tree.
+* Manual sign-in needs a worker with a desktop session (`QAI_BROWSER_ALLOW_HEADED=true`); it was not exercised in
+  automated runs. Chrome/Edge channels run only where those browsers are installed.
+* During a manual sign-in the person drives the browser: requests are not limited to sign-in endpoints then.
 * Provider token counts before a request are estimated (characters / 4) for the reservation; settlement uses the
   provider's reported usage.
 * The circuit breaker, rate limiter and concurrency limits are per ai-engine process; with several ai-engine

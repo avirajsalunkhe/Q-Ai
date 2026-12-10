@@ -1,6 +1,87 @@
-# Phase handoff: Phase 4 → Phase 5
+# Phase handoff: Phase 5 → Phase 6
 
-## What Phase 5 can rely on
+## What Phase 6 can rely on
+
+* **Application discovery** (`exploration.discover`, queue `automation`, `automation-engine/src/discovery`):
+  bounded breadth-first exploration (pages, depth, duration, concurrency 1–4 lanes in one isolated browser context)
+  with a route-template + DOM-signature visited set. Requested directly (`POST /api/v1/projects/{p}/discovery/requests`,
+  no AI) or as a child of a Studio `exploration.run` (the orchestrator passes environment, auth profile, first
+  browser, viewport, headless and mode). The job result is a validated `ExplorationReport` (pages, modules, APIs,
+  relationships, blocked actions, dependencies, evidence ids, limitations, incomplete areas; coverage is `BOUNDED`,
+  `PARTIAL` or `NONE` and never claims completeness).
+* **Browser manager** (`automation-engine/src/browser/pool.ts`): Chromium, Firefox, WebKit, plus installed Chrome
+  and Edge channels; shared processes per engine, one `BrowserContext` per job (cookies, storage, credentials and
+  projects never mix); desktop/mobile/tablet emulation; `QAI_BROWSER_MAX_CONTEXTS` semaphore; idle close; visible
+  browsers only with `QAI_BROWSER_ALLOW_HEADED=true`; all processes closed on worker shutdown.
+* **Sign-in** (`discovery/auth.ts`): STORAGE_STATE / MANUAL_BROWSER (stored session validated, expiry checked),
+  COOKIE_SESSION, TOKEN (header sent to the application origin only), USERNAME_PASSWORD (form sign-in; only
+  sign-in endpoints may write). MFA and CAPTCHA stop the job (`AUTH_MFA_REQUIRED` / `AUTH_CAPTCHA_REQUIRED`);
+  MANUAL_BROWSER opens a visible browser on the worker, waits for a person to confirm in the UI, then encrypts the
+  captured storage state into the vault (`credential.session_captured` audit).
+* **Safety policy** (`discovery/safety.ts`, `guard.ts`): read-only by default; every request passes the network
+  policy; non-GET requests are aborted unless the environment approved mutation; same-origin GETs, links and labels
+  that name a state-changing action (delete, reset, approve, logout, …) and environment `blockedPaths` are never
+  followed; only tabs, disclosures, menus and dialog openers are clicked; dialogs are dismissed; downloads refused.
+* **Knowledge graph** (backend `KnowledgeGraphService`, Flyway V12): canonical module ids (not folder names) with
+  slug paths (`inventory/products`), display names, ROUTE/NAME_PATH aliases, merge of duplicates, hierarchy from
+  breadcrumbs > navigation > request > route; pages keyed by route template; UI elements, API endpoints (method,
+  route, statuses, response shape), `NAVIGATES_TO` / `CALLS` / `EVIDENCED_BY` edges, per-role page access.
+* **Evidence**: masked screenshots, sanitized DOM, accessibility tree (ARIA snapshot), network log (no bodies) —
+  redacted in the worker and again in the backend, SHA-256 verified, deduplicated per job, stored under
+  `explorations/<job>/<kind>/<sha>.<ext>`.
+* **Controlled sample app** (`samples/demo-app`): nested modules, roles, JS navigation, forms, APIs, an MFA
+  account and disguised destructive actions; counts every write (`stats.mutations`).
+
+## Required next (Phase 6)
+
+1. **Publish agent outputs** (carried over): `TestDesignOutput` → `test_cases`, `ScriptOutput` → repository
+   scripts, with review/approval; the knowledge graph now gives stable module ids and locators to attach them to.
+2. **Execution engine** using the browser manager (`BrowserPool`, isolated contexts, auth sessions) to run
+   published scripts; feed failures into `ai.orchestrate` (`failure-analysis`) and graph changes into
+   `change-detection` / `maintenance`.
+3. **Mutation flows**: an approved environment lets non-GET requests through, but discovery still only clicks
+   reveal controls. Submitting forms needs explicit per-action approval and test data management.
+4. **Role comparison**: run discovery once per auth profile and diff `page_access` / module visibility per role
+   (data is stored; no comparison view yet).
+5. **DNS pinning** (carried over): the browser resolves names itself; route through a pinning proxy.
+6. Query-parameter screens share one page record (route templates); add per-route query keys if an application
+   needs them.
+
+## Rules to keep (Phase 5 additions)
+
+* Never trust a GET or a label: classify by URL, label and ARIA semantics; anything unclassified is not clicked.
+* Never bypass MFA or CAPTCHA; a person signs in (MANUAL_BROWSER) and the session is stored only in the vault.
+* Module identity comes from navigation evidence, never from URLs or folder names alone; never create a sibling
+  with the same slug — merge into the older module.
+* Redact before evidence leaves the worker and again before storage or AI processing; never capture field values,
+  request/response bodies, cookies or headers.
+* The sample app is a test fixture only: never deploy it.
+
+## Upgrade notes (Phase 4 → 5)
+
+1. No new required secrets. Optional worker settings: `QAI_BROWSER_MAX_CONTEXTS`, `QAI_BROWSER_ALLOW_HEADED`,
+   `QAI_BROWSER_IDLE_CLOSE_MS`, `QAI_BROWSER_NAV_TIMEOUT_MS`, `QAI_BROWSER_ACTION_TIMEOUT_MS` (`.env.example`).
+2. Deploy order: backend first (Flyway V12 is additive except widening `credentials.secret_ciphertext` to
+   MEDIUMBLOB for storage states), then automation-engine (registers `exploration.discover`), ai-engine (Studio
+   explorations now run discovery), frontend.
+3. Manual sign-in needs an automation worker on a machine with a desktop session and
+   `QAI_BROWSER_ALLOW_HEADED=true`; container workers keep it false and fail such jobs with
+   `MANUAL_SIGN_IN_UNAVAILABLE`.
+4. `exploration.crawl` stays registered for jobs queued by Phase 4 orchestrators and generic `ai.orchestrate`
+   jobs without an environment.
+5. Rollback: redeploy the Phase 4 build. V12 only adds tables/columns (the widened column still holds the old
+   values); Phase 4 ignores them. Queued `exploration.discover` jobs wait until a Phase 5 worker returns.
+
+## Phase 5 verification record (2026-12-10, Windows 11, Docker 29.9, JDK 21.0.13, Node 26.13)
+
+`mvnw verify` (180 unit tests, 45 ITs incl. `DiscoveryIT`), `npm run build` / `typecheck` / `test` for every
+workspace (automation-engine against the sample app on real Chromium, Firefox and WebKit), smoke test 21/21
+against the host stack (discovery signed in to the sample app on an approved private address, re-run without new
+modules, zero writes), secret scan. Not run: headed manual sign-in (no visible-browser worker in CI; covered by
+`DiscoveryIT` for the backend flow and by the refusal test in the worker), installed Chrome/Edge channels.
+## Phase 4 → 5 handoff (history)
+
+### What Phase 5 could rely on
 
 * **AI gateway** (`ai-engine/src/gateway`): `AiGateway.generate({ agent, tier, system, prompt, output, maxOutputTokens,
   tools?, executeTool?, signal, attemptId?, onEvent? })` returns a schema-validated value plus provider, model,
@@ -24,7 +105,7 @@
   reserve/settle/release, cache, tasks, attempts, reuse, context, evidence. Admin catalogue and project AI policy
   APIs with UI (Administration › AI providers, Project › AI policy).
 
-## Required next (Phase 5)
+### Required next (Phase 5) — item 2 (authenticated and mutation-aware exploration) done in Phase 5
 
 1. **Publish agent outputs**: turn validated `TestDesignOutput` into `test_cases` rows and `ScriptOutput` into
    repository scripts (review/approval step; scripts are text only today and are never executed or committed).

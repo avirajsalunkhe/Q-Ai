@@ -3,6 +3,8 @@ import { PageTitle } from "@/components/AppLayout";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/form";
 import type { ProjectJob } from "@/lib/types";
+import { useProject } from "@/project/ProjectContext";
+import { SignInPrompts } from "./DiscoveryPanel";
 import { JobList } from "./JobList";
 import { LogView } from "./LogView";
 import { ProjectGate, Section } from "./common";
@@ -26,6 +28,7 @@ function LiveLogs({
   projectId: string;
   projectName: string;
 }) {
+  const { can } = useProject();
   const [job, setJob] = useState<ProjectJob | null>(null);
   const [runInput, setRunInput] = useState("");
   const [runId, setRunId] = useState<string | undefined>();
@@ -51,6 +54,7 @@ function LiveLogs({
           </Button>
         )}
       </PageTitle>
+      <SignInPrompts projectId={projectId} canRun={can("exploration.run")} />
       <div className="grid gap-4 xl:grid-cols-[1fr_22rem]">
         <LogView
           key={`${job?.job.id ?? ""}:${runId ?? ""}`}

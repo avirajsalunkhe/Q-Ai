@@ -2,7 +2,7 @@
   "name": "@qai/automation-engine",
   "version": "0.1.0",
   "private": true,
-  "description": "Q-AI automation worker service (Playwright): browser self-check and the read-only application crawler (exploration.crawl).",
+  "description": "Q-AI automation worker service (Playwright): browser manager, autonomous read-only application discovery (exploration.discover), browser self-check and the Phase 4 crawler (exploration.crawl).",
   "type": "module",
   "main": "./dist/main.js",
   "scripts": {
@@ -11,7 +11,7 @@
     "start": "node dist/main.js",
     "dev": "tsx watch src/main.ts",
     "test": "vitest run",
-    "browsers:install": "playwright install chromium"
+    "browsers:install": "playwright install chromium firefox webkit"
   },
   "dependencies": {
     "@qai/contracts": "1.0.0",

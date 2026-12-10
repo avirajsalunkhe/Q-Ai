@@ -8,8 +8,10 @@
 //   Sign-in checks need QAI_BOOTSTRAP_ADMIN_EMAIL / QAI_BOOTSTRAP_ADMIN_PASSWORD (from .env).
 // Usage: node --env-file=.env scripts/smoke-test.mjs   (QAI_BACKEND_URL defaults to http://localhost:8080)
 import { mkdir, writeFile } from "node:fs/promises";
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
+import { networkInterfaces } from "node:os";
 import { ContractValidator, HEADERS } from "@qai/contracts";
+import { startDemoApp } from "../samples/demo-app/server.mjs";
 
 const BASE = (process.env.QAI_BACKEND_URL ?? "http://localhost:8080").replace(
   /\/+$/,
@@ -527,6 +529,111 @@ if (ADMIN_EMAIL && ADMIN_PASSWORD) {
     },
   );
 
+  // --- Phase 5: application discovery against the controlled sample app (samples/demo-app) -------------------
+  // Loopback is never reachable through the network policy, so the sample app listens on this machine's private
+  // LAN address, which the admin approves for the duration of this step (the approval is removed afterwards).
+  const lanAddress = Object.values(networkInterfaces())
+    .flat()
+    .find(
+      (a) =>
+        a &&
+        a.family === "IPv4" &&
+        !a.internal &&
+        /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(a.address),
+    )?.address;
+  if (lanAddress) {
+    await step(
+      "discovery maps the sample app signed in, read-only, without duplicate modules",
+      async () => {
+        const password = randomBytes(12).toString("base64url");
+        const app = await startDemoApp({
+          host: lanAddress,
+          users: { qa: { password, role: "admin" } },
+        });
+        let allowId;
+        try {
+          const allow = await http("POST", "/api/v1/admin/network-allowlist", {
+            body: { kind: "CIDR", value: `${lanAddress}/32`, description: "smoke: Q-AI sample app" },
+            headers: bearer(),
+          });
+          assert(allow.status === 201 || allow.status === 200, `allowlist HTTP ${allow.status}: ${JSON.stringify(allow.json)}`);
+          allowId = allow.json.id;
+          const env = await http("POST", `/api/v1/projects/${projectId}/environments`, {
+            body: { key: "demo", name: "Sample app", kind: "QA", baseUrl: `${app.url}/` },
+            headers: bearer(),
+          });
+          assert(env.status === 201, `create sample env HTTP ${env.status}: ${JSON.stringify(env.json)}`);
+          const cred = await http("POST", `/api/v1/projects/${projectId}/credentials`, {
+            body: { name: "sample-qa", kind: "USERNAME_PASSWORD", username: "qa", environmentId: env.json.id, secret: password },
+            headers: bearer(),
+          });
+          assert(cred.status === 201, `create sample credential HTTP ${cred.status}`);
+          const profile = await http("POST", `/api/v1/projects/${projectId}/auth-profiles`, {
+            body: {
+              environmentId: env.json.id,
+              name: "Sample QA admin",
+              kind: "USERNAME_PASSWORD",
+              appRole: "admin",
+              credentialId: cred.json.id,
+              loginUrl: `${app.url}/login`,
+              requiresInteraction: false,
+            },
+            headers: bearer(),
+          });
+          assert(profile.status === 201, `create auth profile HTTP ${profile.status}: ${JSON.stringify(profile.json)}`);
+
+          const discover = async () => {
+            const r = await http("POST", `/api/v1/projects/${projectId}/discovery/requests`, {
+              body: {
+                environmentId: env.json.id,
+                url: `${app.url}/`,
+                authProfileId: profile.json.id,
+                maxPages: 12,
+                maxDepth: 2,
+                maxRunSeconds: 180,
+              },
+              headers: { ...bearer(), "Idempotency-Key": randomUUID() },
+            });
+            assert(r.status === 201, `discovery request HTTP ${r.status}: ${JSON.stringify(r.json)}`);
+            const done = await waitForState(r.json.job.id, ["SUCCEEDED", "PARTIALLY_SUCCEEDED", "FAILED", "CANCELLED", "DEAD_LETTERED"], 240_000);
+            assert(
+              done.state === "SUCCEEDED" || done.state === "PARTIALLY_SUCCEEDED",
+              `discovery ended ${done.state}: ${JSON.stringify(done.error ?? {})}`,
+            );
+            return validator.assert("discovery.schema.json", done.result, "ExplorationReport");
+          };
+          const countModules = (nodes) => nodes.reduce((n, m) => n + 1 + countModules(m.children ?? []), 0);
+          const tree = async () => {
+            const r = await http("GET", `/api/v1/projects/${projectId}/modules/tree`, { headers: bearer() });
+            assert(r.status === 200, `module tree HTTP ${r.status}`);
+            return r.json.modules;
+          };
+
+          const first = await discover();
+          assert(first.auth.status === "SIGNED_IN", `auth ${first.auth.status}`);
+          assert(first.stats.pagesVisited >= 5, `only ${first.stats.pagesVisited} pages`);
+          assert(
+            first.modules.some((m) => m.path === "inventory/products"),
+            `modules: ${first.modules.map((m) => m.path).join(", ")}`,
+          );
+          assert(first.stats.evidence > 0, "no evidence stored");
+          assert(app.stats.mutations === 0, `sample app received writes: ${app.stats.mutationLog.join(", ")}`);
+          const before = countModules(await tree());
+          const second = await discover();
+          const after = countModules(await tree());
+          assert(after === before, `re-exploration changed the module count ${before} -> ${after}`);
+          assert(second.modules.length > 0, "second run resolved no modules");
+          assert(app.stats.mutations === 0, `sample app received writes: ${app.stats.mutationLog.join(", ")}`);
+          assert(!JSON.stringify([first, second]).includes(password), "password leaked into the report");
+        } finally {
+          if (allowId) await http("DELETE", `/api/v1/admin/network-allowlist/${allowId}`, { headers: bearer() });
+          await app.close();
+        }
+      },
+    );
+  } else {
+    console.log("  skip discovery step: no private IPv4 address on this machine");
+  }
   await step(
     "archive smoke project, then logout revokes the access token",
     async () => {
