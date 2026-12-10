@@ -118,6 +118,21 @@ test does this automatically and removes the approval afterwards).
    Excel/CSV/JSON and re-import (preview first). **Coverage & traceability** shows what the cases cover.
 
 No new environment variables or secrets.
+## Script generation (Phase 7)
+
+1. Move reviewed cases to VALIDATED or READY_FOR_AUTOMATION (Phase 6).
+2. **Script repository › Generate**: deterministic rendering runs without AI; with an approved provider and
+   **Use AI** the `script-authoring` agent writes bodies for cases without a rendering. Every file passes the
+   validation pipeline before it is published; failures appear under Runs and Quarantine.
+3. Browse the tree, view and compare versions, edit a file (published only when it passes validation) and roll back
+   from Publications. The published repository lives in `QAI_REPOSITORIES_ROOT/{project}/tests` and runs with
+   `npm install; npx playwright test` after setting `QAI_BASE_URL` (and optionally `QAI_API_BASE_URL`,
+   `QAI_ENVIRONMENT`, `QAI_AUTH_DIR`). The platform does not run the tests itself yet.
+
+New optional environment variables: `QAI_REPOSITORIES_ROOT` (published repositories) and `QAI_TEMPORARY_ROOT`
+(generation runs' temporary trees); blank keeps both under `QAI_STORAGE_ROOT`. The automation engine now needs
+`typescript` at run time (a regular dependency).
+
 ## Profiles
 
 | Profile | Use | Differences |

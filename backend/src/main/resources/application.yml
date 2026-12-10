@@ -127,6 +127,9 @@ qai:
   storage:
     backend: local
     root: ${QAI_STORAGE_ROOT:../workspace/storage}
+    # Phase 7 workspace layout: published test repositories and generation runs' temporary trees.
+    repositories-root: ${QAI_REPOSITORIES_ROOT:../workspace/projects}
+    temporary-root: ${QAI_TEMPORARY_ROOT:../workspace/temporary}
   jobs:
     queues: [ai, automation]
     default-lease: 60s

@@ -87,6 +87,6 @@ describe("AI configuration UI", () => {
   });
 
   it("lists all fourteen agents", () => {
-    expect(AGENT_TYPES).toHaveLength(14);
+    expect(AGENT_TYPES).toHaveLength(15);
   });
 });

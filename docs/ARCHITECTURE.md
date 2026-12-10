@@ -52,6 +52,31 @@ process-wide (`ProviderRegistry`); budgets, tasks and caches live in MySQL.
 `guard.ts` request policy, `safety.ts` classification, `extract.ts` in-page extraction, `redact.ts`, `routes.ts`,
 `client.ts` backend port). The backend `discovery` module owns the knowledge graph; the ai-engine runs discovery as
 a child of Studio explorations (`tools/crawl.ts` `runDiscovery`).
+### Script generation and repository (Phase 7)
+
+```
+ Script repository › Generate ─► POST /script-runs ─► script_runs (QUEUED) ─► script.build (queue automation)
+   automation-engine scriptBuildHandler:
+     GET /internal/v1/scripts/jobs/{id}/context ─► render (framework + specs + test data, carried bodies)
+     ─► validate: paths, secrets, AST policy, imports, env, tsc, ESLint, identity, traceability
+        ─► only if clean: sandboxed `playwright test --list` ─► compare listed tests
+     ─► attribute errors to cases, exclude, re-render (≤ 4 rounds) ─► POST /result
+   backend ScriptRunService decides:
+     cases without rendering / rejected, useAi, repairs < 2 ─► script.author (queue ai, script-authoring agent)
+        ─► POST /bodies ─► next script.build
+     valid ─► PublicationService: PREPARED journal (head lock, base check) ─► staging tree ─► atomic rename
+        ─► COMMITTED (versions, case mappings, manifest, head); unresolved cases ─► script_quarantine
+     unattributable errors ─► FAILED, nothing published
+ Manual edit: PUT /repository/files/{id} ─► VALIDATE run ─► same pipeline ─► EDIT publication or REJECTED
+```
+
+Backend: `generation.ScriptRunService` (runs, state machine, context, authoring rounds), `testrepository`
+(`PublicationService` atomic publication + recovery, `RepositoryService` / `RepositoryQueryService` reads, rollback,
+quarantine, `ScriptPaths` path policy, `internal.PublicationRecovery` scheduled sweep). automation-engine
+`src/scripts/`: `paths.ts`, `templates.ts`, `render.ts`, `policy.ts`, `validate.ts`, `build.ts`. ai-engine
+`src/scripts/handler.ts` (agent `script-authoring`, excluded from generic planning). Frontend
+`pages/dashboard/RepositoryPage.tsx` + `lib/scripts.ts` (tree, highlighter, line diff).
+
 ### Test case generation (Phase 6)
 
 ```

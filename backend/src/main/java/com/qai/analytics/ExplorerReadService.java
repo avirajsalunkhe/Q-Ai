@@ -136,8 +136,9 @@ public class ExplorerReadService {
         );
         Map<String, Long> scripts = new HashMap<>();
         jdbc.query(
-            "SELECT c.module_id m, COUNT(*) n FROM test_scripts s JOIN test_cases c ON c.project_id = s.project_id " +
-                "AND c.id = s.test_case_id WHERE s.project_id = :p AND c.module_id IS NOT NULL AND s.status <> 'DEPRECATED' GROUP BY c.module_id",
+            "SELECT c.module_id m, COUNT(DISTINCT s.test_script_id) n FROM test_script_cases s JOIN test_cases c " +
+                "ON c.project_id = s.project_id AND c.id = s.test_case_id WHERE s.project_id = :p AND c.module_id IS NOT NULL " +
+                "GROUP BY c.module_id",
             p,
             rs -> {
                 scripts.put(rs.getString("m"), rs.getLong("n"));

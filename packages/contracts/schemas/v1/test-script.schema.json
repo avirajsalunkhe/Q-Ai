@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://contracts.q-ai.internal/v1/test-script.schema.json",
   "title": "TestScript",
-  "description": "An executable automation script stored in the project's test repository. path is repository-relative and validated; it is never a filesystem path supplied by a user.",
+  "description": "An executable automation script stored in the project's test repository. path is repository-relative and validated; it is never a filesystem path supplied by a user. $defs: Phase 7 Playwright script generation (jobs script.build on queue automation and script.author on queue ai), validation, atomic versioned publication and the test repository views.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -34,7 +34,872 @@
     },
     "currentVersion": { "type": "integer", "minimum": 1 },
     "contentSha256": { "$ref": "common.schema.json#/$defs/Sha256" },
+    "kind": { "$ref": "#/$defs/FileKind" },
+    "source": { "$ref": "#/$defs/FileSource" },
     "createdAt": { "$ref": "common.schema.json#/$defs/Timestamp" },
     "updatedAt": { "$ref": "common.schema.json#/$defs/Timestamp" }
+  },
+  "$defs": {
+    "RepositoryPath": {
+      "title": "RepositoryPath",
+      "description": "Repository-relative path: lowercase_underscore directories (plus the test-data root), lowercase file names with an extension; no leading dot, '..' or backslash.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300,
+      "pattern": "^(?:test-data/)?(?:[a-z0-9][a-z0-9_]{0,63}/){0,11}[a-z0-9][a-z0-9_]{0,63}(?:\\.[a-z0-9]{1,16}){1,3}$"
+    },
+    "FileKind": {
+      "title": "FileKind",
+      "type": "string",
+      "enum": [
+        "SPEC",
+        "FIXTURE",
+        "HELPER",
+        "TEST_DATA",
+        "CONFIG",
+        "MANIFEST",
+        "DOC"
+      ]
+    },
+    "FileSource": {
+      "title": "FileSource",
+      "description": "Who produced a script version: the generator, a person (manual edit) or a rollback.",
+      "type": "string",
+      "enum": ["GENERATED", "MANUAL", "ROLLBACK"]
+    },
+    "RunKind": {
+      "title": "RunKind",
+      "description": "GENERATE renders scripts from test cases; VALIDATE checks a manually edited file before it is published.",
+      "type": "string",
+      "enum": ["GENERATE", "VALIDATE"]
+    },
+    "RunState": {
+      "title": "RunState",
+      "type": "string",
+      "enum": [
+        "QUEUED",
+        "BUILDING",
+        "AUTHORING",
+        "PUBLISHING",
+        "PUBLISHED",
+        "NO_CHANGES",
+        "REJECTED",
+        "FAILED",
+        "CANCELLED"
+      ]
+    },
+    "CheckName": {
+      "title": "CheckName",
+      "description": "Validation pipeline stages, in order.",
+      "type": "string",
+      "enum": [
+        "paths",
+        "secrets",
+        "policy",
+        "imports",
+        "typescript",
+        "eslint",
+        "identity",
+        "traceability",
+        "environment",
+        "discovery"
+      ]
+    },
+    "Diagnostic": {
+      "title": "Diagnostic",
+      "description": "One sanitized validation finding (repository-relative paths only, bounded text).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["check", "severity", "message"],
+      "properties": {
+        "check": { "$ref": "#/$defs/CheckName" },
+        "severity": { "type": "string", "enum": ["ERROR", "WARNING"] },
+        "path": { "type": "string", "maxLength": 300 },
+        "line": { "type": "integer", "minimum": 1 },
+        "column": { "type": "integer", "minimum": 1 },
+        "rule": { "type": "string", "maxLength": 100 },
+        "caseId": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "message": { "type": "string", "maxLength": 1000 }
+      }
+    },
+    "CheckResult": {
+      "title": "CheckResult",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "status", "issues"],
+      "properties": {
+        "name": { "$ref": "#/$defs/CheckName" },
+        "status": { "type": "string", "enum": ["PASSED", "FAILED", "SKIPPED"] },
+        "issues": { "type": "integer", "minimum": 0 },
+        "durationMs": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "RepositoryFile": {
+      "title": "RepositoryFile",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "kind", "content"],
+      "properties": {
+        "path": { "$ref": "#/$defs/RepositoryPath" },
+        "kind": { "$ref": "#/$defs/FileKind" },
+        "content": { "type": "string", "maxLength": 400000 },
+        "sha256": { "$ref": "common.schema.json#/$defs/Sha256" },
+        "caseIds": {
+          "type": "array",
+          "maxItems": 2000,
+          "items": { "$ref": "common.schema.json#/$defs/Uuid" }
+        }
+      }
+    },
+    "BuildPage": {
+      "title": "BuildPage",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "routeKey", "title", "headings", "access"],
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "routeKey": { "type": "string", "maxLength": 2048 },
+        "title": { "type": "string", "maxLength": 1000 },
+        "headings": {
+          "type": "array",
+          "maxItems": 50,
+          "items": { "type": "string", "maxLength": 500 }
+        },
+        "access": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["role", "access"],
+            "properties": {
+              "role": { "type": "string", "maxLength": 100 },
+              "access": { "type": "string", "maxLength": 32 },
+              "httpStatus": { "type": "integer" }
+            }
+          }
+        }
+      }
+    },
+    "BuildElement": {
+      "title": "BuildElement",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "pageId", "kind", "name", "locator"],
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "pageId": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "kind": { "type": "string", "maxLength": 32 },
+        "role": { "type": "string", "maxLength": 64 },
+        "name": { "type": "string", "maxLength": 500 },
+        "locator": { "type": "string", "maxLength": 1000 },
+        "attributes": {
+          "type": "object",
+          "additionalProperties": {
+            "type": ["string", "number", "boolean", "null"]
+          }
+        },
+        "revealedBy": { "type": "string", "maxLength": 1000 }
+      }
+    },
+    "BuildEndpoint": {
+      "title": "BuildEndpoint",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "method", "route", "statuses"],
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "method": { "type": "string", "maxLength": 16 },
+        "route": { "type": "string", "maxLength": 2048 },
+        "statuses": {
+          "type": "array",
+          "maxItems": 20,
+          "items": { "type": "integer" }
+        },
+        "contentType": { "type": "string", "maxLength": 200 },
+        "responseShape": {}
+      }
+    },
+    "BuildCase": {
+      "title": "BuildCase",
+      "description": "An automation-eligible test case with the evidence its script may use. All text is untrusted application or user content.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "key",
+        "title",
+        "category",
+        "directory",
+        "steps",
+        "expectedResults",
+        "evidence"
+      ],
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "key": { "type": "string", "maxLength": 32 },
+        "title": { "type": "string", "maxLength": 500 },
+        "category": { "$ref": "common.schema.json#/$defs/TestCategory" },
+        "subcategory": { "type": "string", "maxLength": 24 },
+        "intent": { "type": "string", "maxLength": 500 },
+        "directory": {
+          "type": "string",
+          "maxLength": 200,
+          "pattern": "^[a-z0-9][a-z0-9_]*(/[a-z0-9][a-z0-9_]*)*$",
+          "description": "Repository directory of the case's module (lowercase_underscore canonical module path)."
+        },
+        "requiredRole": { "type": "string", "maxLength": 100 },
+        "priority": { "type": "string", "maxLength": 4 },
+        "tags": {
+          "type": "array",
+          "maxItems": 20,
+          "items": { "type": "string", "maxLength": 64 }
+        },
+        "preconditions": {
+          "type": "array",
+          "maxItems": 30,
+          "items": { "type": "string", "maxLength": 1000 }
+        },
+        "steps": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["action"],
+            "properties": {
+              "action": { "type": "string", "maxLength": 2000 },
+              "expected": { "type": "string", "maxLength": 2000 },
+              "basis": { "type": "string", "maxLength": 12 }
+            }
+          }
+        },
+        "expectedResults": {
+          "type": "array",
+          "maxItems": 30,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["text"],
+            "properties": {
+              "text": { "type": "string", "maxLength": 2000 },
+              "basis": { "type": "string", "maxLength": 12 }
+            }
+          }
+        },
+        "testData": {
+          "type": "array",
+          "maxItems": 30,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name"],
+            "properties": {
+              "name": { "type": "string", "maxLength": 100 },
+              "description": { "type": "string", "maxLength": 500 },
+              "sensitive": { "type": "boolean" }
+            }
+          }
+        },
+        "evidence": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["pages", "elements", "endpoints"],
+          "properties": {
+            "pages": {
+              "type": "array",
+              "maxItems": 20,
+              "items": { "$ref": "#/$defs/BuildPage" }
+            },
+            "elements": {
+              "type": "array",
+              "maxItems": 60,
+              "items": { "$ref": "#/$defs/BuildElement" }
+            },
+            "endpoints": {
+              "type": "array",
+              "maxItems": 20,
+              "items": { "$ref": "#/$defs/BuildEndpoint" }
+            }
+          }
+        },
+        "body": {
+          "type": "string",
+          "maxLength": 20000,
+          "description": "Test body statements authored by the script-authoring agent (validated like any other code)."
+        }
+      }
+    },
+    "ScriptBuildContext": {
+      "title": "ScriptBuildContext",
+      "description": "Input of a script.build job (GET /internal/v1/scripts/jobs/{jobId}/context).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "runId",
+        "mode",
+        "attempt",
+        "basePublication",
+        "cases",
+        "preserved",
+        "files",
+        "roles"
+      ],
+      "properties": {
+        "runId": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "mode": { "$ref": "#/$defs/RunKind" },
+        "attempt": { "type": "integer", "minimum": 1 },
+        "basePublication": { "type": "integer", "minimum": 0 },
+        "cases": {
+          "type": "array",
+          "maxItems": 2000,
+          "items": { "$ref": "#/$defs/BuildCase" }
+        },
+        "preserved": {
+          "type": "array",
+          "maxItems": 500,
+          "description": "GENERATE: files the generator must keep as they are (manual edits unless overwriteManual, and files outside the module scope).",
+          "items": { "$ref": "#/$defs/RepositoryFile" }
+        },
+        "files": {
+          "type": "array",
+          "maxItems": 500,
+          "description": "VALIDATE: the complete candidate repository (without the manifest). GENERATE: the currently published generated specs, whose test bodies are carried forward for cases without a new rendering.",
+          "items": { "$ref": "#/$defs/RepositoryFile" }
+        },
+        "roles": {
+          "type": "array",
+          "maxItems": 50,
+          "description": "Application roles that have an auth profile (storage state) slot.",
+          "items": { "type": "string", "maxLength": 100 }
+        },
+        "knownCaseIds": {
+          "type": "array",
+          "maxItems": 5000,
+          "description": "Every case a script may reference (others fail traceability).",
+          "items": { "$ref": "common.schema.json#/$defs/Uuid" }
+        }
+      }
+    },
+    "BuiltTest": {
+      "title": "BuiltTest",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["caseId", "path", "title"],
+      "properties": {
+        "caseId": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "path": { "$ref": "#/$defs/RepositoryPath" },
+        "title": { "type": "string", "maxLength": 600 },
+        "line": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "RejectedCase": {
+      "title": "RejectedCase",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["stage", "diagnostics"],
+      "properties": {
+        "caseId": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "path": { "type": "string", "maxLength": 300 },
+        "stage": { "$ref": "#/$defs/CheckName" },
+        "content": {
+          "type": "string",
+          "maxLength": 400000,
+          "description": "The rejected code, kept in quarantine for review."
+        },
+        "diagnostics": {
+          "type": "array",
+          "maxItems": 50,
+          "items": { "$ref": "#/$defs/Diagnostic" }
+        }
+      }
+    },
+    "UnrenderedCase": {
+      "title": "UnrenderedCase",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["caseId", "code", "reason"],
+      "properties": {
+        "caseId": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "code": {
+          "type": "string",
+          "enum": [
+            "NO_RENDERER",
+            "EVIDENCE_MISSING",
+            "MANUAL_FILE",
+            "ALREADY_AUTOMATED"
+          ],
+          "description": "NO_RENDERER: no deterministic rendering (the script-authoring agent may write it); EVIDENCE_MISSING: the evidence it needs is gone; MANUAL_FILE: its file is a manual edit that is kept; ALREADY_AUTOMATED: a kept file already automates it."
+        },
+        "reason": { "type": "string", "maxLength": 500 }
+      }
+    },
+    "ScriptBuildResult": {
+      "title": "ScriptBuildResult",
+      "description": "Output of a script.build job (POST /internal/v1/scripts/jobs/{jobId}/result). Only files that passed every check are listed in files.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "valid",
+        "files",
+        "tests",
+        "rejected",
+        "unrendered",
+        "checks",
+        "diagnostics"
+      ],
+      "properties": {
+        "valid": {
+          "type": "boolean",
+          "description": "Every listed file passed every check (VALIDATE: the whole candidate)."
+        },
+        "files": {
+          "type": "array",
+          "maxItems": 600,
+          "items": { "$ref": "#/$defs/RepositoryFile" }
+        },
+        "tests": {
+          "type": "array",
+          "maxItems": 5000,
+          "items": { "$ref": "#/$defs/BuiltTest" }
+        },
+        "rejected": {
+          "type": "array",
+          "maxItems": 2000,
+          "items": { "$ref": "#/$defs/RejectedCase" }
+        },
+        "unrendered": {
+          "type": "array",
+          "maxItems": 2000,
+          "items": { "$ref": "#/$defs/UnrenderedCase" }
+        },
+        "checks": {
+          "type": "array",
+          "maxItems": 30,
+          "items": { "$ref": "#/$defs/CheckResult" }
+        },
+        "diagnostics": {
+          "type": "array",
+          "maxItems": 500,
+          "items": { "$ref": "#/$defs/Diagnostic" }
+        },
+        "listedTests": { "type": "integer", "minimum": 0 },
+        "playwrightVersion": { "type": "string", "maxLength": 32 }
+      }
+    },
+    "AuthorCase": {
+      "title": "AuthorCase",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["case"],
+      "properties": {
+        "case": { "$ref": "#/$defs/BuildCase" },
+        "diagnostics": {
+          "type": "array",
+          "maxItems": 50,
+          "items": { "$ref": "#/$defs/Diagnostic" }
+        }
+      }
+    },
+    "ScriptAuthorContext": {
+      "title": "ScriptAuthorContext",
+      "description": "Input of a script.author job: cases without a deterministic rendering, or whose authored body failed validation (with sanitized diagnostics).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["runId", "attempt", "cases"],
+      "properties": {
+        "runId": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "attempt": { "type": "integer", "minimum": 1 },
+        "cases": {
+          "type": "array",
+          "maxItems": 200,
+          "items": { "$ref": "#/$defs/AuthorCase" }
+        },
+        "provider": { "type": "string", "maxLength": 64 },
+        "model": { "type": "string", "maxLength": 200 }
+      }
+    },
+    "AuthoredBodies": {
+      "title": "AuthoredBodies",
+      "description": "Result of a script.author job (POST /internal/v1/scripts/jobs/{jobId}/bodies).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bodies", "ai"],
+      "properties": {
+        "bodies": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["caseId", "body"],
+            "properties": {
+              "caseId": { "$ref": "common.schema.json#/$defs/Uuid" },
+              "body": { "type": "string", "maxLength": 20000 }
+            }
+          }
+        },
+        "ai": {
+          "type": "string",
+          "enum": ["USED", "NO_PROVIDER", "BUDGET_EXHAUSTED", "FAILED"]
+        }
+      }
+    },
+    "ScriptRunRequest": {
+      "title": "ScriptRunRequest",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "moduleIds": {
+          "type": "array",
+          "maxItems": 50,
+          "uniqueItems": true,
+          "items": { "$ref": "common.schema.json#/$defs/Uuid" },
+          "description": "Only regenerate the files of these modules (and their submodules); other files are kept."
+        },
+        "useAi": {
+          "type": "boolean",
+          "description": "Let the script-authoring agent write and repair cases without a deterministic rendering. Default true."
+        },
+        "overwriteManual": {
+          "type": "boolean",
+          "description": "Regenerate files whose current version is a manual edit. Default false."
+        },
+        "provider": { "type": "string", "maxLength": 64 },
+        "model": { "type": "string", "maxLength": 200 }
+      }
+    },
+    "RunTotals": {
+      "title": "RunTotals",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cases",
+        "rendered",
+        "authored",
+        "rejected",
+        "unrendered",
+        "files",
+        "added",
+        "updated",
+        "unchanged",
+        "removed"
+      ],
+      "properties": {
+        "cases": { "type": "integer", "minimum": 0 },
+        "rendered": { "type": "integer", "minimum": 0 },
+        "authored": { "type": "integer", "minimum": 0 },
+        "rejected": { "type": "integer", "minimum": 0 },
+        "unrendered": { "type": "integer", "minimum": 0 },
+        "files": { "type": "integer", "minimum": 0 },
+        "added": { "type": "integer", "minimum": 0 },
+        "updated": { "type": "integer", "minimum": 0 },
+        "unchanged": { "type": "integer", "minimum": 0 },
+        "removed": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "ScriptRun": {
+      "title": "ScriptRun",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind",
+        "state",
+        "attempt",
+        "totals",
+        "checks",
+        "createdAt",
+        "updatedAt"
+      ],
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "kind": { "$ref": "#/$defs/RunKind" },
+        "state": { "$ref": "#/$defs/RunState" },
+        "attempt": { "type": "integer", "minimum": 0 },
+        "input": { "type": "object" },
+        "targetPath": { "type": "string", "maxLength": 300 },
+        "totals": { "$ref": "#/$defs/RunTotals" },
+        "checks": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/CheckResult" }
+        },
+        "diagnostics": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/Diagnostic" }
+        },
+        "publicationNumber": { "type": "integer", "minimum": 1 },
+        "jobId": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "error": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "$ref": "common.schema.json#/$defs/Timestamp" },
+        "updatedAt": { "$ref": "common.schema.json#/$defs/Timestamp" },
+        "finishedAt": { "$ref": "common.schema.json#/$defs/Timestamp" }
+      }
+    },
+    "RepositoryEntry": {
+      "title": "RepositoryEntry",
+      "description": "One file of the active repository tree.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scriptId",
+        "path",
+        "kind",
+        "status",
+        "currentVersion",
+        "contentSha256",
+        "sizeBytes",
+        "source",
+        "caseCount",
+        "updatedAt"
+      ],
+      "properties": {
+        "scriptId": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "path": { "type": "string", "maxLength": 512 },
+        "kind": { "$ref": "#/$defs/FileKind" },
+        "category": { "type": "string", "maxLength": 24 },
+        "status": {
+          "type": "string",
+          "enum": ["DRAFT", "ACTIVE", "QUARANTINED", "DEPRECATED"]
+        },
+        "currentVersion": { "type": "integer", "minimum": 1 },
+        "contentSha256": { "$ref": "common.schema.json#/$defs/Sha256" },
+        "sizeBytes": { "type": "integer", "minimum": 0 },
+        "source": { "$ref": "#/$defs/FileSource" },
+        "caseCount": { "type": "integer", "minimum": 0 },
+        "updatedAt": { "$ref": "common.schema.json#/$defs/Timestamp" }
+      }
+    },
+    "RepositoryTree": {
+      "title": "RepositoryTree",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["publicationNumber", "files"],
+      "properties": {
+        "publicationNumber": { "type": "integer", "minimum": 0 },
+        "manifestSha256": { "$ref": "common.schema.json#/$defs/Sha256" },
+        "publishedAt": { "$ref": "common.schema.json#/$defs/Timestamp" },
+        "files": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/RepositoryEntry" }
+        }
+      }
+    },
+    "MappedCase": {
+      "title": "MappedCase",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["testCaseId", "key", "title", "testTitle"],
+      "properties": {
+        "testCaseId": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "key": { "type": "string", "maxLength": 32 },
+        "title": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "maxLength": 24 },
+        "testTitle": { "type": "string", "maxLength": 600 }
+      }
+    },
+    "ScriptVersion": {
+      "title": "ScriptVersion",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "versionNumber",
+        "contentSha256",
+        "sizeBytes",
+        "source",
+        "createdAt"
+      ],
+      "properties": {
+        "versionNumber": { "type": "integer", "minimum": 1 },
+        "contentSha256": { "$ref": "common.schema.json#/$defs/Sha256" },
+        "sizeBytes": { "type": "integer", "minimum": 0 },
+        "source": { "$ref": "#/$defs/FileSource" },
+        "publicationNumber": { "type": "integer", "minimum": 1 },
+        "runId": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "$ref": "common.schema.json#/$defs/Timestamp" }
+      }
+    },
+    "ScriptFile": {
+      "title": "ScriptFile",
+      "description": "A repository file with its content, case mappings and version history.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["entry", "content", "cases", "versions"],
+      "properties": {
+        "entry": { "$ref": "#/$defs/RepositoryEntry" },
+        "content": { "type": "string" },
+        "cases": { "type": "array", "items": { "$ref": "#/$defs/MappedCase" } },
+        "versions": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/ScriptVersion" }
+        }
+      }
+    },
+    "ScriptVersionComparison": {
+      "title": "ScriptVersionComparison",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scriptId",
+        "path",
+        "from",
+        "to",
+        "fromContent",
+        "toContent"
+      ],
+      "properties": {
+        "scriptId": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "path": { "type": "string", "maxLength": 512 },
+        "from": { "type": "integer", "minimum": 1 },
+        "to": { "type": "integer", "minimum": 1 },
+        "fromContent": { "type": "string" },
+        "toContent": { "type": "string" }
+      }
+    },
+    "ScriptEditRequest": {
+      "title": "ScriptEditRequest",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["content", "baseVersion"],
+      "properties": {
+        "content": { "type": "string", "maxLength": 400000 },
+        "baseVersion": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The version the edit was made on; a newer current version is a conflict."
+        }
+      }
+    },
+    "PublicationKind": {
+      "title": "PublicationKind",
+      "type": "string",
+      "enum": ["GENERATE", "EDIT", "ROLLBACK", "RESTORE"]
+    },
+    "RepositoryPublication": {
+      "title": "RepositoryPublication",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "number",
+        "kind",
+        "state",
+        "added",
+        "updated",
+        "removed",
+        "fileCount",
+        "createdAt"
+      ],
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "number": { "type": "integer", "minimum": 1 },
+        "kind": { "$ref": "#/$defs/PublicationKind" },
+        "state": {
+          "type": "string",
+          "enum": ["PREPARED", "COMMITTED", "ABORTED"]
+        },
+        "runId": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "rollbackOf": { "type": "integer", "minimum": 1 },
+        "added": { "type": "integer", "minimum": 0 },
+        "updated": { "type": "integer", "minimum": 0 },
+        "removed": { "type": "integer", "minimum": 0 },
+        "fileCount": { "type": "integer", "minimum": 0 },
+        "manifestSha256": { "$ref": "common.schema.json#/$defs/Sha256" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "$ref": "common.schema.json#/$defs/Timestamp" },
+        "finishedAt": { "$ref": "common.schema.json#/$defs/Timestamp" }
+      }
+    },
+    "RollbackRequest": {
+      "title": "RollbackRequest",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["publicationNumber"],
+      "properties": {
+        "publicationNumber": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "QuarantineEntry": {
+      "title": "QuarantineEntry",
+      "description": "Generated or edited code that failed validation after the allowed repairs; never published.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "runId", "stage", "diagnostics", "createdAt"],
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "runId": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "testCaseId": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "testCaseKey": { "type": "string", "maxLength": 32 },
+        "path": { "type": "string", "maxLength": 300 },
+        "stage": { "type": "string", "maxLength": 32 },
+        "diagnostics": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/Diagnostic" }
+        },
+        "content": { "type": "string" },
+        "createdAt": { "$ref": "common.schema.json#/$defs/Timestamp" },
+        "resolvedAt": { "$ref": "common.schema.json#/$defs/Timestamp" }
+      }
+    },
+    "RepositoryManifest": {
+      "title": "RepositoryManifest",
+      "description": "manifests/manifest.json of a published repository: every file's hash and every test's case mapping.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "projectId",
+        "publication",
+        "publishedAt",
+        "files",
+        "tests"
+      ],
+      "properties": {
+        "schemaVersion": { "const": 1 },
+        "projectId": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "publication": { "type": "integer", "minimum": 1 },
+        "previousPublication": { "type": "integer", "minimum": 0 },
+        "publishedAt": { "$ref": "common.schema.json#/$defs/Timestamp" },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "path",
+              "kind",
+              "sha256",
+              "size",
+              "scriptId",
+              "version"
+            ],
+            "properties": {
+              "path": { "type": "string", "maxLength": 300 },
+              "kind": { "$ref": "#/$defs/FileKind" },
+              "sha256": { "$ref": "common.schema.json#/$defs/Sha256" },
+              "size": { "type": "integer", "minimum": 0 },
+              "scriptId": { "$ref": "common.schema.json#/$defs/Uuid" },
+              "version": { "type": "integer", "minimum": 1 },
+              "source": { "$ref": "#/$defs/FileSource" }
+            }
+          }
+        },
+        "tests": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["caseId", "path", "title"],
+            "properties": {
+              "caseId": { "$ref": "common.schema.json#/$defs/Uuid" },
+              "key": { "type": "string", "maxLength": 32 },
+              "path": { "type": "string", "maxLength": 300 },
+              "title": { "type": "string", "maxLength": 600 }
+            }
+          }
+        }
+      }
+    }
   }
 }

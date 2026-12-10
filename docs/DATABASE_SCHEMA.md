@@ -32,6 +32,7 @@ MySQL 8.4, `utf8mb4_0900_ai_ci`, InnoDB. Managed exclusively by Flyway
 | V11 AI orchestration (Phase 4) | **new** ai_providers, ai_models, project_ai_policies, ai_budget_reservations, ai_response_cache; agent_tasks + task_key, depends_on, input_hash, provider, model, tokens, cost, started/finished; agent_attempts + provider |
 | V12 application knowledge graph (Phase 5) | **new** module_aliases, page_urls, ui_elements, api_endpoints, graph_edges, page_access, auth_interactions; application_modules + slug, hierarchy_source, merged_into_id, status MERGED; application_pages + route_key/route_sha256, dom_signature, breadcrumbs, headings, http_status, last_exploration_id; exploration_evidence + content_sha256; exploration_jobs + parent_job_id, auth_profile_id; credentials.secret_ciphertext → MEDIUMBLOB |
 | V13 test case generation (Phase 6) | **new** test_case_links, test_case_similarities, requirement_sources, requirements, test_generation_policies; test_cases + subcategory, severity, basis, mutation_risk, automation_feasibility, confidence, required_role, fingerprint, content_sha256, blocked_reason, last_generation_job_id, status widened to VARCHAR(24) with the Phase 6 lifecycle (`ACTIVE` rows → `VALIDATED`), category/status checks; test_case_versions + content JSON, content_sha256, fingerprint, source, change_note, generation_job_id; generation_results + reason_code, fingerprint, module_id, similar_case_id, agent, decided_by/at, extended status check |
+| V14 script repository (Phase 7) | **new** script_runs, repository_heads, repository_publications, test_script_cases, script_quarantine; test_scripts + kind, category, source, size_bytes; test_script_versions + source, publication_number, run_id |
 
 59 tables, each defined exactly once. V7–V12 are additive (new nullable/defaulted columns, new tables): an older
 binary keeps working on a newer schema, so a backend rollback needs no database rollback. V13 is additive except
@@ -176,6 +177,25 @@ low-confidence, hold unverified, max cases per run (1–1000), optimistic `versi
 `reason_code` (CREATED / UPDATED / SAME_RUN / NEAR_DUPLICATE / APPROVAL_REQUIRED / HIGH_RISK / LOW_CONFIDENCE /
 UNVERIFIED / REVIEWED_CASE_UPDATE / RETIRED / SCHEMA / LIMIT), fingerprint, module, similar case, agent and the
 reviewer's decision.
+
+## Key tables (Phase 7, V14, additive)
+
+**test_scripts** gained `kind` (SPEC / FIXTURE / HELPER / TEST_DATA / CONFIG / MANIFEST / DOC), `category` (top-level
+folder of a spec), `source` of the current version (GENERATED / MANUAL / ROLLBACK) and `size_bytes`; every repository
+file is one row and `script_path` is its repository path. **test_script_versions** gained `source`,
+`publication_number` and `run_id`; contents are content-addressed blobs under the repository's `history/`.
+
+**script_runs** (UNIQUE project + id): kind GENERATE / VALIDATE, state machine QUEUED → BUILDING ⇄ AUTHORING →
+PUBLISHING / REJECTING → PUBLISHED / NO_CHANGES / REJECTED / FAILED / CANCELLED, build attempts (≤ 5) and authoring
+rounds (≤ 2), the current job, authored bodies and pending cases, totals, checks, sanitized diagnostics,
+`base_publication` (stale-base detection) and, for VALIDATE, the edited file, its base version and the candidate's
+storage key. **repository_heads** (one row per project): current publication number and manifest hash; its row lock
+serialises publications. **repository_publications** (UNIQUE project + number): kind GENERATE / EDIT / ROLLBACK /
+RESTORE, state PREPARED / COMMITTED / ABORTED (a journal: at most one PREPARED per project), the full plan (every
+file's path, hash, kind, source and cases), manifest hash and counts. **test_script_cases** (PK project + case): which
+file holds a case's test (V14 backfills it from `test_scripts.test_case_id`). **script_quarantine**: cases or files
+that stayed invalid after repair, with stage, diagnostics and the rejected content's key; dismissed by setting
+`resolved_at`.
 ## Test database
 
 `qai_it` (created by `infrastructure/mysql/init/01-test-database.sh`) is rebuilt by the integration tests with

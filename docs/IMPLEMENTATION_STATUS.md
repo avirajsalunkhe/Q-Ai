@@ -1,6 +1,19 @@
 # Implementation status
 
-Last updated: 2026-12-10 (end of Phase 6).
+Last updated: 2026-12-11 (end of Phase 7).
+
+## Done in Phase 7: Playwright script generation and repository management
+
+| Area | Status | Evidence |
+|---|---|---|
+| `@playwright/test` TypeScript generation from VALIDATED / READY_FOR_AUTOMATION cases: fixtures, helpers (semantic locators, API checks), per-spec test data, env config, role storage states; category layout `ui/{module}/rendering\|functionality.spec.ts`, `api`, `integration`, `security`, `accessibility`, `performance`, `visual` | ✅ | automation-engine `scripts.test.ts` (14), `ScriptRepositoryIT`, smoke test |
+| Only executable expectations asserted; semantic locators, web-first assertions; no fixed waits, XPath, hard-coded credentials or URLs, swallowed failures | ✅ | `scripts.test.ts` (policy) |
+| AI authoring of bodies for cases without a deterministic rendering (`script-authoring`, chunked, reused by input hash, NO_PROVIDER fallback) | ✅ | ai-engine `scripts.test.ts` (5) |
+| Validation pipeline: paths, secrets, AST policy, imports, environment, `tsc`, ESLint, identity, traceability, sandboxed `playwright test --list`; tests never executed | ✅ | `scripts.test.ts`, smoke test (all checks PASSED) |
+| Bounded repair (4 render rounds, 2 authoring rounds), quarantine, invalid files never published | ✅ | `scripts.test.ts`, `ScriptRepositoryIT` |
+| Atomic, versioned publication: hashes, manifest, PREPARED journal, head lock + stale-base conflict, NO_CHANGES on identical trees, rollback as a new version, recovery and tree rebuild | ✅ | `ScriptRepositoryIT`, `ScriptPathsTest`, smoke test (rerun → NO_CHANGES) |
+| Dashboard: tree, highlighting, metadata and mapped cases, validation results, version compare, editing through the pipeline, runs, publications/rollback, quarantine | ✅ | frontend `scripts.test.ts`, typecheck, build |
+| Flyway V14 (5 new tables; test_scripts / test_script_versions columns) | ✅ | ITs (clean migrate) |
 
 ## Done in Phase 6: intelligent test case generation
 
@@ -101,12 +114,18 @@ runtime; ai-engine and automation-engine (real Chromium); frontend shell; Docker
 
 ## Not implemented (later phases)
 
-Script generation and publishing into the script repository (Phase 4 `ScriptOutput` is stored per agent task), PDF/DOCX
+Execution of published scripts (Phase 8), PDF/DOCX
 requirement uploads, embedding-based (semantic) similarity, form
 submission in approved mutation environments, per-role comparison views, execution engine, scheduler, notifications and
 the integrations listed as "not available" in the UI, self-healing, S3 storage, e-mail delivery of
 activation/reset links, the MFA factor flow (TOTP/WebAuthn), KMS-backed key wrapping.
 ## Known limitations
+
+* Generated scripts are validated statically and with `playwright test --list` only; they have not been run against
+  an application by the platform. Visual baselines are created on the first real run.
+* The script-authoring agent was exercised with scripted adapters, not a live provider.
+* Publications are serialised per project inside one backend process (lock + head row); several backend replicas
+  rely on the head row lock and the PREPARED journal.
 
 * Test case similarity is lexical (token sets), not semantic: reworded duplicates with different vocabulary are not
   flagged. Requirement uploads accept text formats only (Markdown/text, CSV, OpenAPI JSON/YAML).

@@ -30,7 +30,8 @@
         "accessibility-test-design",
         "visual-regression-design",
         "performance-test-design",
-        "e2e-workflow-design"
+        "e2e-workflow-design",
+        "script-authoring"
       ]
     },
     "OrchestratorPlan": {
@@ -633,6 +634,41 @@
           "type": "array",
           "maxItems": 30,
           "items": { "type": "string", "maxLength": 500 }
+        }
+      }
+    },
+    "ScriptBodiesOutput": {
+      "title": "ScriptBodiesOutput",
+      "description": "Playwright test bodies for the given cases (statements only; the framework adds imports, the test declaration and its annotations). Leave a case out and report it in gaps when the evidence does not support an automated check.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bodies", "gaps"],
+      "properties": {
+        "bodies": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["caseId", "body"],
+            "properties": {
+              "caseId": { "type": "string", "maxLength": 36 },
+              "body": { "type": "string", "maxLength": 20000 }
+            }
+          }
+        },
+        "gaps": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["caseId", "reason"],
+            "properties": {
+              "caseId": { "type": "string", "maxLength": 36 },
+              "reason": { "type": "string", "maxLength": 500 }
+            }
+          }
         }
       }
     }

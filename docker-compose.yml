@@ -83,6 +83,8 @@ services:
       QAI_REDIS_PASSWORD: *redis-password # secret-scan:allow (alias to ${...} from .env)
       QAI_INTERNAL_TOKEN: *internal-token
       QAI_STORAGE_ROOT: /data/storage
+      QAI_REPOSITORIES_ROOT: /data/workspace/projects
+      QAI_TEMPORARY_ROOT: /data/workspace/temporary
       QAI_JWT_SECRET: ${QAI_JWT_SECRET:?Set QAI_JWT_SECRET in .env (scripts/setup adds it)} # secret-scan:allow (from .env)
       QAI_MASTER_KEY: ${QAI_MASTER_KEY:?Set QAI_MASTER_KEY in .env (scripts/setup adds it)} # secret-scan:allow (from .env)
       QAI_MASTER_KEY_ID: ${QAI_MASTER_KEY_ID:-k1}
@@ -94,6 +96,7 @@ services:
       QAI_COOKIE_SECURE: ${QAI_COOKIE_SECURE:-true}
     volumes:
       - storage-data:/data/storage
+      - workspace-data:/data/workspace
     healthcheck:
       test:
         [
@@ -181,3 +184,4 @@ volumes:
   mysql-data:
   redis-data:
   storage-data:
+  workspace-data:

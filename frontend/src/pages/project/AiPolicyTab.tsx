@@ -17,7 +17,7 @@ import type { AiAgentOverride, AiPolicy, AiTier } from "@/lib/types";
 import { useAction, useLoad } from "@/lib/useLoad";
 import type { TabProps } from "./ProjectDetailPage";
 
-/** The 14 agents, in pipeline order (the orchestrator cannot be disabled). */
+/** The 14 pipeline agents in order (the orchestrator cannot be disabled), then the script-authoring agent of script runs. */
 export const AGENT_TYPES = [
   "orchestrator",
   "discovery",
@@ -33,6 +33,7 @@ export const AGENT_TYPES = [
   "failure-analysis",
   "optimization",
   "maintenance",
+  "script-authoring",
 ] as const;
 
 /** Builds the PUT body from the form state; empty budget inputs mean "no job budget". */

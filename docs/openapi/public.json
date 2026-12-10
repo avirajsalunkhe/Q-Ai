@@ -237,6 +237,106 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/repository/files/{scriptId}": {
+      "get": {
+        "tags": [
+          "Test repository"
+        ],
+        "summary": "A repository file: content, mapped test cases and version history (script.read)",
+        "operationId": "file",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "scriptId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileView"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Script generation"
+        ],
+        "summary": "Edit a repository file: the edit is validated by the same pipeline as generated code and only published when it passes (script.edit)",
+        "operationId": "edit",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "scriptId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunView"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/members/{userId}": {
       "put": {
         "tags": [
@@ -1508,6 +1608,160 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/script-runs": {
+      "get": {
+        "tags": [
+          "Script generation"
+        ],
+        "summary": "Script generation and edit validation runs, newest first (script.read)",
+        "operationId": "list_4",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResponseRunView"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Script generation"
+        ],
+        "summary": "Generate Playwright scripts for the automation-ready test cases, validate them and publish a new repository version (script.edit; Idempotency-Key makes retries safe)",
+        "operationId": "submit_1",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "[A-Za-z0-9._:-]{1,128}"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Request"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunView"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/script-runs/{runId}/cancel": {
+      "post": {
+        "tags": [
+          "Script generation"
+        ],
+        "summary": "Cancel a run that has not started publishing (script.edit)",
+        "operationId": "cancel",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunView"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/restore": {
       "post": {
         "tags": [
@@ -1628,6 +1882,92 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/repository/rollback": {
+      "post": {
+        "tags": [
+          "Test repository"
+        ],
+        "summary": "Publish the tree of an earlier version as a new version (script.edit)",
+        "operationId": "rollback",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RollbackRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicationView"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/repository/quarantine/{id}/dismiss": {
+      "post": {
+        "tags": [
+          "Test repository"
+        ],
+        "summary": "Mark a quarantine entry as reviewed (script.edit)",
+        "operationId": "dismiss",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/jobs/{jobId}/resume": {
       "post": {
         "tags": [
@@ -1725,7 +2065,7 @@
           "Project jobs"
         ],
         "summary": "Cancel (queued/paused: immediately; running: the worker stops at its next heartbeat)",
-        "operationId": "cancel",
+        "operationId": "cancel_1",
         "parameters": [
           {
             "name": "projectId",
@@ -1823,7 +2163,7 @@
           "Test generation"
         ],
         "summary": "Start test case generation from exploration evidence, requirements and/or a prompt (job generation.test-cases; Idempotency-Key makes retries safe)",
-        "operationId": "submit_1",
+        "operationId": "submit_2",
         "parameters": [
           {
             "name": "projectId",
@@ -1977,7 +2317,7 @@
         "tags": [
           "Environments"
         ],
-        "operationId": "list_4",
+        "operationId": "list_5",
         "parameters": [
           {
             "name": "projectId",
@@ -2062,7 +2402,7 @@
           "Discovery"
         ],
         "summary": "Start read-only application discovery (exploration.discover, no AI agents). Send an Idempotency-Key header to make retries safe.",
-        "operationId": "submit_2",
+        "operationId": "submit_3",
         "parameters": [
           {
             "name": "projectId",
@@ -2182,7 +2522,7 @@
           "Credentials"
         ],
         "summary": "List credentials (metadata and masked secret only)",
-        "operationId": "list_5",
+        "operationId": "list_6",
         "parameters": [
           {
             "name": "projectId",
@@ -2686,7 +3026,7 @@
         "tags": [
           "Network policy"
         ],
-        "operationId": "list_6",
+        "operationId": "list_7",
         "responses": {
           "200": {
             "description": "OK",
@@ -4033,12 +4373,58 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/script-runs/{runId}": {
+      "get": {
+        "tags": [
+          "Script generation"
+        ],
+        "summary": "A run with its validation checks and diagnostics (script.read)",
+        "operationId": "get_5",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunView"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/schedules": {
       "get": {
         "tags": [
           "Schedules"
         ],
-        "operationId": "list_7",
+        "operationId": "list_8",
         "parameters": [
           {
             "name": "projectId",
@@ -4178,6 +4564,162 @@
         ]
       }
     },
+    "/api/v1/projects/{projectId}/repository/tree": {
+      "get": {
+        "tags": [
+          "Test repository"
+        ],
+        "summary": "Active files of the published repository (script.read)",
+        "operationId": "tree",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tree"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/repository/quarantine": {
+      "get": {
+        "tags": [
+          "Test repository"
+        ],
+        "summary": "Generated or edited code that failed validation and was never published (script.read)",
+        "operationId": "quarantine",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "open",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": true
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResponseQuarantineView"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/repository/publications": {
+      "get": {
+        "tags": [
+          "Test repository"
+        ],
+        "summary": "Publication history of the repository, newest first (script.read)",
+        "operationId": "publications",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResponsePublicationView"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/projects/{projectId}/repository/manifests": {
       "get": {
         "tags": [
@@ -4220,6 +4762,72 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/PageResponseManifestSummary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/projects/{projectId}/repository/files/{scriptId}/compare": {
+      "get": {
+        "tags": [
+          "Test repository"
+        ],
+        "summary": "Two versions of a repository file (script.read)",
+        "operationId": "compare_1",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "scriptId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Comparison"
                 }
               }
             }
@@ -4424,7 +5032,7 @@
           "Project jobs"
         ],
         "summary": "Project jobs, newest first (family = exploration, generation, execution, …)",
-        "operationId": "list_8",
+        "operationId": "list_9",
         "parameters": [
           {
             "name": "projectId",
@@ -4509,7 +5117,7 @@
         "tags": [
           "Project jobs"
         ],
-        "operationId": "get_5",
+        "operationId": "get_6",
         "parameters": [
           {
             "name": "projectId",
@@ -5157,7 +5765,7 @@
           "Audit"
         ],
         "summary": "Project audit trail, newest first (filter by action prefix, e.g. credential.)",
-        "operationId": "list_9",
+        "operationId": "list_10",
         "parameters": [
           {
             "name": "projectId",
@@ -5882,6 +6490,178 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "EditRequest": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "string"
+          },
+          "baseVersion": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "CheckResult": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "issues": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "durationMs": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "Diagnostic": {
+        "type": "object",
+        "properties": {
+          "check": {
+            "type": "string"
+          },
+          "severity": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "line": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "column": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rule": {
+            "type": "string"
+          },
+          "caseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "RunView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "attempt": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "input": {
+            "type": "object",
+            "additionalProperties": {}
+          },
+          "targetPath": {
+            "type": "string"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/Totals"
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CheckResult"
+            }
+          },
+          "diagnostics": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Diagnostic"
+            }
+          },
+          "publicationNumber": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "jobId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "error": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Totals": {
+        "type": "object",
+        "properties": {
+          "cases": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rendered": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "authored": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rejected": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "unrendered": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "files": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "added": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "updated": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "unchanged": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "removed": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -6976,6 +7756,30 @@
           }
         }
       },
+      "Request": {
+        "type": "object",
+        "properties": {
+          "moduleIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "useAi": {
+            "type": "boolean"
+          },
+          "overwriteManual": {
+            "type": "boolean"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          }
+        }
+      },
       "SourceInput": {
         "type": "object",
         "properties": {
@@ -7049,87 +7853,73 @@
           }
         }
       },
-      "Request": {
+      "RollbackRequest": {
         "type": "object",
         "properties": {
-          "sources": {
-            "$ref": "#/components/schemas/Sources"
-          },
-          "moduleIds": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          "categories": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "scenarioTypes": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "agents": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "useAi": {
-            "type": "boolean"
-          },
-          "maxCases": {
+          "publicationNumber": {
             "type": "integer",
-            "format": "int32"
-          },
-          "provider": {
-            "type": "string"
-          },
-          "model": {
-            "type": "string"
+            "format": "int32",
+            "minimum": 1
           }
-        }
+        },
+        "required": [
+          "publicationNumber"
+        ]
       },
-      "Sources": {
+      "PublicationView": {
         "type": "object",
         "properties": {
-          "exploration": {
-            "type": "boolean"
-          },
-          "explorationJobId": {
+          "id": {
             "type": "string",
             "format": "uuid"
           },
-          "url": {
+          "number": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "kind": {
             "type": "string"
           },
-          "prompt": {
+          "state": {
             "type": "string"
           },
-          "requirementSourceIds": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "format": "uuid"
-            }
+          "runId": {
+            "type": "string",
+            "format": "uuid"
           },
-          "requirementIds": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "format": "uuid"
-            }
+          "rollbackOf": {
+            "type": "integer",
+            "format": "int32"
           },
-          "allRequirements": {
-            "type": "boolean"
+          "added": {
+            "type": "integer",
+            "format": "int32"
           },
-          "existingTestCases": {
-            "type": "boolean"
+          "updated": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "removed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "fileCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "manifestSha256": {
+            "type": "string"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -8469,6 +9259,29 @@
           }
         }
       },
+      "PageResponseRunView": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RunView"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "PageResponseScheduleSummary": {
         "type": "object",
         "properties": {
@@ -8548,6 +9361,161 @@
           }
         }
       },
+      "Entry": {
+        "type": "object",
+        "properties": {
+          "scriptId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "path": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "currentVersion": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "contentSha256": {
+            "type": "string"
+          },
+          "sizeBytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "source": {
+            "type": "string"
+          },
+          "caseCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Tree": {
+        "type": "object",
+        "properties": {
+          "publicationNumber": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "manifestSha256": {
+            "type": "string"
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Entry"
+            }
+          }
+        }
+      },
+      "PageResponseQuarantineView": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/QuarantineView"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "QuarantineView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "runId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "testCaseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "testCaseKey": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "stage": {
+            "type": "string"
+          },
+          "diagnostics": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": {}
+            }
+          },
+          "content": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "resolvedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "PageResponsePublicationView": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicationView"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "ManifestSummary": {
         "type": "object",
         "properties": {
@@ -8589,6 +9557,84 @@
           "total": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "FileView": {
+        "type": "object",
+        "properties": {
+          "entry": {
+            "$ref": "#/components/schemas/Entry"
+          },
+          "content": {
+            "type": "string"
+          },
+          "cases": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MappedCase"
+            }
+          },
+          "versions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Version"
+            }
+          }
+        }
+      },
+      "MappedCase": {
+        "type": "object",
+        "properties": {
+          "testCaseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "key": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "testTitle": {
+            "type": "string"
+          }
+        }
+      },
+      "Version": {
+        "type": "object",
+        "properties": {
+          "versionNumber": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "contentSha256": {
+            "type": "string"
+          },
+          "sizeBytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "source": {
+            "type": "string"
+          },
+          "publicationNumber": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "runId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -8816,35 +9862,6 @@
           "finishedAt": {
             "type": "string",
             "format": "date-time"
-          }
-        }
-      },
-      "Totals": {
-        "type": "object",
-        "properties": {
-          "created": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "updated": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "unchanged": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "duplicate": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "proposed": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "invalid": {
-            "type": "integer",
-            "format": "int32"
           }
         }
       },

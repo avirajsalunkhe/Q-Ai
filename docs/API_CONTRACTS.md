@@ -190,6 +190,21 @@ Generation, requirements and coverage (`/projects/{p}`):
 | `PATCH /requirements/{id}` | {status APPROVED\|REJECTED\|RETIRED, moduleId?}; approving a BUSINESS_RULE needs project.update [generation.run] |
 | `GET /traceability?view=requirements\|pages\|elements\|endpoints\|modules&uncovered=` | `TraceabilityRow` pages (target → cases, scripts) [generation.read] |
 | `GET /coverage` | `CoverageReport`: discovered, requirements and automation coverage, gaps, and a statement that it is never complete [generation.read] |
+### Phase 7: script generation and the script repository (`test-script.schema.json`)
+
+| Route | Purpose [permission] |
+|---|---|
+| `POST /script-runs` | {moduleIds?, useAi?, overwriteManual?, provider?, model?}; optional `Idempotency-Key` → 202 `ScriptRun` (GENERATE). Uses VALIDATED / READY_FOR_AUTOMATION cases; never executes tests [script.edit] |
+| `GET /script-runs` · `GET /script-runs/{id}` | Runs with state QUEUED → BUILDING ⇄ AUTHORING → PUBLISHING / REJECTING → PUBLISHED / NO_CHANGES / REJECTED / FAILED / CANCELLED, totals, validation checks and sanitized diagnostics [script.read] |
+| `POST /script-runs/{id}/cancel` | Cancel an active run (its job is cancelled; nothing is published) [script.edit] |
+| `GET /repository/tree` | Head publication number, `manifestSha256` and every active file (path, kind, category, version, hash, size, source, mapped case count); the manifest itself is not listed [script.read] |
+| `GET /repository/files/{scriptId}[?version=]` · `GET …/compare?from=&to=` | Content (≤ 1 MiB), metadata, mapped cases, version history; two versions' contents for a diff [script.read] |
+| `PUT /repository/files/{scriptId}` | {content, baseVersion} → 202 `ScriptRun` (VALIDATE): the edit runs the full validation pipeline and is published as a MANUAL version only when it passes (409 when `baseVersion` is stale) [script.edit] |
+| `GET /repository/publications` · `GET /repository/manifests` | Publication history (kind GENERATE / EDIT / ROLLBACK / RESTORE, added / updated / removed) and manifests [script.read] |
+| `POST /repository/rollback` | {publicationNumber} → 201 publication: the old tree is published as a new version (history is never rewritten; 409 when the repository already matches) [script.edit] |
+| `GET /repository/quarantine` · `POST /repository/quarantine/{id}/dismiss` | Cases or files that stayed invalid after repair, with their diagnostics [script.read / script.edit] |
+| `GET /test-scripts` | Active script files (Phase 1 route, now with kind, category, source) [script.read] |
+
 ## Internal API (`/internal/v1`, header `X-Qai-Internal-Token`, never exposed by nginx)
 
 Phase 3 added `POST /internal/v1/jobs/{jobId}/events` (`WorkerEventsRequest` → `{accepted}`; 409 unless the
@@ -259,6 +274,15 @@ Job types: `exploration.run` and `ai.orchestrate` (queue `ai`), `exploration.dis
 
 Both check the job lease like the AI runtime; generation jobs also use the AI runtime (`/internal/v1/ai/jobs/{id}/*`)
 for config, budgets, agent tasks and reuse.
+
+### Script runtime (Phase 7): `/internal/v1/scripts/jobs/{jobId}`, header `X-Qai-Worker-Id` required
+
+| Method | Path | Body → result |
+|---|---|---|
+| GET | `/context` | `ScriptBuildContext` for `script.build` (automation-engine): mode GENERATE / VALIDATE, cases with executable expectations and evidence, authored bodies, preserved (MANUAL) files, the current non-manual specs (carry-forward) or the edited file, known case ids; `no-store` |
+| POST | `/result` | `ScriptBuildResult`: valid, files (path, content, kind, case mappings), checks, diagnostics, rejected / unrendered cases. Unattributable errors → valid=false with no files: nothing is published |
+| GET | `/author-context` | Cases to author or repair for `script.author` (ai-engine), with sanitized diagnostics of the failed attempt |
+| POST | `/bodies` | {bodies[{testCaseId, body}], ai: USED / NO_PROVIDER / FAILED} once per round; the backend queues the next `script.build` |
 ## Phase 2 contracts
 
 `user`, `auth-token`, `session` (UserSession), `role`, `permission` (+ `$defs/PermissionCode`, checked against

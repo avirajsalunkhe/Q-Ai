@@ -218,3 +218,31 @@ Discovered coverage (modules, pages, elements, endpoints with cases), requiremen
 with cases; proposed ones are listed but not counted) and automation coverage (status mix, cases with scripts) are
 reported side by side with their gaps and a statement that they describe recorded evidence only. Uploaded
 requirements are untrusted text; business rules feed generation only after a project administrator approves them.
+
+**D46. Scripts are rendered deterministically first; AI only writes test bodies.**
+The automation engine renders `@playwright/test` TypeScript from approved cases' executable (OBSERVED / DOCUMENTED)
+expectations and the knowledge graph's semantic locators: fixed framework files (config, fixtures, helpers, env
+config, role storage states), a category layout (`ui/{module}/rendering|functionality.spec.ts`, `api`, `security`,
+...) and per-spec test data. Cases without a rendering go to the `script-authoring` agent, which returns only a test
+body; the body is parsed and must stay inside its function. Precedence: new authored body > deterministic rendering
+> body carried forward from the published spec. Every test is tagged `@TC-n` with a `testCaseId` annotation.
+
+**D47. Generated code is untrusted: static pipeline, then a sandboxed `--list`, never execution.**
+Validation runs path policy, secret scan, AST policy (no fixed waits, XPath, absolute URLs, `process.env` outside
+the environment fixture, focused tests, swallowed errors, assertion-free tests, ...), import resolution, environment
+config, `tsc`, ESLint (type-checked), identity and traceability checks in process; only when all pass does
+`playwright test --list` run in a temporary sandbox under Node's permission model (read-only filesystem except its
+caches, no code generation from strings, stripped environment, 90 s timeout). Tests are never run in Phase 7.
+
+**D48. Bounded repair, quarantine, and never publish an invalid file.**
+Errors are attributed to cases (by test, line range or whole file); those cases are excluded and re-rendered, up
+to four rounds per build and two authoring rounds per run. What stays invalid is quarantined with its diagnostics;
+errors that cannot be attributed (framework or preserved files) fail the run with nothing published. Manual edits
+run the same pipeline and are published only when valid.
+
+**D49. Publication is atomic, versioned and recoverable.**
+A publication is journaled (PREPARED) under the head row lock with its expected base (a newer head is a conflict),
+the new tree is built in staging and swapped in with one rename, then committed. Unchanged files keep their version
+and source (MANUAL edits survive regeneration unless `overwriteManual`); an identical tree is NO_CHANGES. Rollback
+publishes an old tree as a new version. Recovery (a scheduled sweep every minute and before each publication) rolls an interrupted publication forward or aborts it from
+the on-disk manifest, and a tree whose manifest differs from the database is rebuilt from immutable blobs.

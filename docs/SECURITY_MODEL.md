@@ -162,6 +162,17 @@ unrecoverable. Secret-scanning pre-commit hook (never bypass); `.dockerignore` e
 Bean Validation everywhere; job payload limit 256 KiB; storage keys reject traversal, absolute paths, drive
 letters, reserved device names, hidden segments and symlinks; correlation IDs sanitised before logging.
 
+## Generated scripts (Phase 7)
+
+Generated and edited script content is untrusted input. Repository paths are allow-listed (category layout, no
+traversal, ASCII, bounded depth/size; the backend `ScriptPaths` and the engine's `paths.ts` enforce the same rules).
+Scripts may not hard-code credentials, URLs or secrets (secret scan + AST policy); base URLs and auth state come only
+from `QAI_BASE_URL`, `QAI_API_BASE_URL`, `QAI_ENVIRONMENT` and `QAI_AUTH_DIR` at run time. Authored bodies cannot
+escape their function. Test discovery (`playwright test --list`) runs only after the static checks pass, in a temporary
+sandbox under Node's permission model with a stripped environment and a timeout; tests are never executed by the
+platform in this phase. Viewing needs `script.read`; generating, editing, rolling back and dismissing quarantine need
+`script.edit`. Diagnostics are sanitized before they are stored or sent to the AI provider.
+
 ## Containers
 
 Non-root users in all images; JRE-only runtime image; nginx sets `nosniff`, `X-Frame-Options: DENY`,

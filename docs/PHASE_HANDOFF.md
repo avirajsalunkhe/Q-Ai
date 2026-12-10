@@ -1,6 +1,67 @@
-# Phase handoff: Phase 6 → Phase 7
+# Phase handoff: Phase 7 → Phase 8
 
-## What Phase 7 can rely on
+## What Phase 8 can rely on
+
+* **Script repository** (`QAI_REPOSITORIES_ROOT/{project}/tests`, backend `testrepository`): a self-contained
+  `@playwright/test` 1.65.2 project (package.json, playwright.config.ts with retries 0 and forbidOnly, tsconfig,
+  fixtures, helpers, test data, `manifests/manifest.json` with every file's SHA-256). The active tree always equals
+  the head publication (`repository_heads`); read it through `PublicationService.head` / the tree API, never by
+  listing the folder. Run it with `npx playwright test` and `QAI_BASE_URL` (+ `QAI_API_BASE_URL`,
+  `QAI_ENVIRONMENT`, `QAI_AUTH_DIR` holding `{role}.json` storage states).
+* **Test identity**: each test is titled `TC-n Title`, tagged `@TC-n` and annotated `testCaseId` = case UUID;
+  `test_script_cases` maps case → file. Use `--grep @TC-n` to run one case and the annotation to map results back.
+* **Validation**: the same pipeline (automation-engine `src/scripts/validate.ts`) checks generated and edited files;
+  `listTests` already runs `playwright test --list` in a permission-restricted sandbox and can be the base for a
+  sandboxed executor.
+* **Runs and events**: `script_runs` state machine, `script.*` / `repository.*` events, audit, quarantine.
+* **UI**: Script repository page (tree, viewer, compare, edit, runs, publications/rollback, quarantine).
+
+## Required next (Phase 8)
+
+1. **Execution engine**: run published scripts (by publication number, so a run is reproducible) on the Phase 5
+   browser manager in isolated contexts, with auth states produced from project auth profiles into `QAI_AUTH_DIR`,
+   the network policy enforced on every request and per-environment mutation rules. Record per-test results against
+   case ids (`execution_runs`, `execution_results`), traces/screenshots as artifacts, and AUTOMATED status once a
+   case's script has passed.
+2. Feed failures into `failure-analysis`; knowledge-graph changes into `change-detection` / `maintenance` (mark cases
+   and scripts whose evidence changed for review instead of editing them silently); create visual baselines on the
+   first approved run.
+3. Carried over: mutation flows with per-action approval and test data management, per-role comparison views, DNS
+   pinning for browser egress, query-parameter page identities, semantic similarity, PDF/DOCX requirements,
+   live-provider runs of the design and script-authoring agents in an env-gated test.
+
+## Rules to keep (Phase 7 additions)
+
+* Generated and edited code is untrusted: never import, eval or execute it outside the sandbox; never publish a file
+  that failed validation; quarantine instead of hiding failures.
+* Never assert INFERRED/UNKNOWN expectations; never hard-code credentials, URLs or fixed waits in scripts.
+* Publish only through `PublicationService` (journal, head lock, atomic swap); never write into the active tree.
+  History is never rewritten: rollback is a new publication.
+* Regeneration keeps MANUAL files unless `overwriteManual` is requested.
+
+## Upgrade notes (Phase 6 → 7)
+
+1. New optional variables `QAI_REPOSITORIES_ROOT`, `QAI_TEMPORARY_ROOT` (blank = under `QAI_STORAGE_ROOT`) and
+   `qai.repository.recovery-interval` (default PT1M). No new secrets.
+2. Deploy order: backend first (Flyway V14), then automation-engine (registers `script.build`; needs `typescript` at
+   run time, now a regular dependency) and ai-engine (`script.author`), then frontend. Without the workers runs stay
+   QUEUED with `job.awaiting_worker`.
+3. V14 is additive (new tables, defaulted columns, a backfill of `test_script_cases`). Rollback: redeploy the Phase 6
+   builds; the V14 schema stays (applied migrations are immutable). Published repository folders are left in place.
+
+## Phase 7 verification record (2026-12-11, Windows 11, Docker 29.9, JDK 21.0.13, Node 26.13)
+
+`ScriptRepositoryIT` (2: atomic publication, NO_CHANGES rerun, versions/compare, rollback, failed build, quarantine,
+stale base 409, rejected and MANUAL edits, PREPARED recovery, tree rebuild) and the existing ITs against real
+MySQL/Redis, backend unit/ArchUnit/contract tests incl. `ScriptPathsTest`, `npm run build` / `typecheck` / `test`
+(automation-engine `scripts.test.ts` 14, ai-engine `scripts.test.ts` 5, contracts 15, frontend 60), smoke test 21/21
+against the host stack on 8081 (discovery → generation → validated cases → script run PUBLISHED with every check
+PASSED → rerun NO_CHANGES). Not run: the script-authoring agent against a live provider, the generated tests against
+the application, the container stack.
+
+## Phase 6 → 7 handoff (history)
+
+### What Phase 7 could rely on
 
 * **Test cases** (backend `testcases`, contract `test-case.schema.json`): structured, versioned cases with stable ids
   and keys (`TC-n`), scenario fingerprints, content hashes, evidence refs resolved into `test_case_links`, and a
@@ -19,7 +80,7 @@
 * **UI**: Test cases › Cases (filters, module counts, bulk, detail with versions/compare/evidence/duplicates,
   editor, import/export), Generation (run form, policy, held drafts, runs), Requirements, Coverage & traceability.
 
-## Required next (Phase 7)
+### Required next (Phase 7) — item 1 (script generation and publishing) done in Phase 7; execution moves to Phase 8
 
 1. **Script generation and publishing**: turn READY_FOR_AUTOMATION cases into repository scripts (Phase 4
    `ScriptOutput` is still stored per agent task only), with review; link scripts to cases (`test_scripts.test_case_id`)

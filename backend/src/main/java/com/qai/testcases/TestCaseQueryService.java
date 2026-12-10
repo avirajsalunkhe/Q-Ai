@@ -247,7 +247,7 @@ public class TestCaseQueryService {
         return jdbc.query(
             "SELECT c.id, c.module_id, c.case_key, c.title, c.priority, c.category, c.subcategory, c.severity, c.basis, " +
                 "c.mutation_risk, c.automation_feasibility, c.confidence, c.required_role, c.status, c.source, c.current_version, " +
-                "c.updated_at, CAST(v.tags AS CHAR) tags, (SELECT COUNT(*) FROM test_scripts s WHERE s.project_id = c.project_id " +
+                "c.updated_at, CAST(v.tags AS CHAR) tags, (SELECT COUNT(*) FROM test_script_cases s WHERE s.project_id = c.project_id " +
                 "AND s.test_case_id = c.id) sc FROM test_cases c LEFT JOIN test_case_versions v ON v.test_case_id = c.id " +
                 "AND v.version_number = c.current_version" +
                 tail,

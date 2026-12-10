@@ -10,8 +10,9 @@ crawler and 14 bounded agents (Phase 4), and autonomous, read-only application d
 (Chromium, Firefox, WebKit, isolated contexts), safe sign-in (manual for MFA/CAPTCHA), redacted evidence and a
 knowledge graph with canonical module identities (Phase 5), and evidence-based test case generation with nine
 design agents, versioned and deduplicated test cases, requirements import, approval policy, Excel/CSV/JSON
-export/import and separate discovered/requirements/automation coverage with a traceability matrix (Phase 6).
-Script generation and the execution engine come next; see
+export/import and separate discovered/requirements/automation coverage with a traceability matrix (Phase 6), and
+Playwright script generation with a validation pipeline, bounded AI repair, quarantine and an atomic, versioned
+script repository with rollback and a code viewer/editor (Phase 7). The execution engine comes next; see
 [docs/PHASE_HANDOFF.md](docs/PHASE_HANDOFF.md) and [docs/SECURITY_MODEL.md](docs/SECURITY_MODEL.md).
 
 First sign-in: the backend creates a SUPER_ADMIN from `QAI_BOOTSTRAP_ADMIN_EMAIL` / `QAI_BOOTSTRAP_ADMIN_PASSWORD`

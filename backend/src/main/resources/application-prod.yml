@@ -13,3 +13,5 @@ management:
 qai:
   storage:
     root: ${QAI_STORAGE_ROOT}
+    repositories-root: ${QAI_REPOSITORIES_ROOT:}
+    temporary-root: ${QAI_TEMPORARY_ROOT:}

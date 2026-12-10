@@ -85,6 +85,25 @@ const DESIGN_RULES =
   "assumption) or UNKNOWN; list assumptions. Never repeat a scenario already listed in the existing test cases. " +
   "Report what you could not cover as gaps.";
 
+/**
+ * Rules of the script-authoring agent (script.author job). Its bodies are untrusted: the automation engine
+ * wraps them in the test declaration and validates them (compiler, linter, AST policy, sandboxed discovery).
+ */
+const SCRIPT_RULES =
+  "Write the body of one Playwright Test (TypeScript) test for each given test case, using only its steps, " +
+  "expected results and evidence (pages with routes, elements with recorded locators, endpoints). A body is the " +
+  "statements inside `async ({ page, request, context }) => { ... }`: no imports, no test() declaration, no " +
+  "function or class declarations at the top. Available names: page, request, context (Playwright fixtures) and " +
+  "expect. Navigate with relative routes only (page.goto('/route')); the base URL comes from the environment. " +
+  "Prefer getByRole with the exact accessible name, then getByLabel, getByTestId; never XPath or positional CSS " +
+  "(nth-child, nth). Use web-first assertions (await expect(locator).toBeVisible(), toHaveText, toHaveURL); " +
+  "never waitForTimeout, setTimeout, networkidle or polling loops, never try/catch, and assert at least one " +
+  "observable outcome. Never write credentials, tokens, absolute URLs or personal data; roles are signed in by the " +
+  "framework. Do not create, change or delete data unless the case explicitly requires it and says how it is " +
+  "cleaned up; security checks must be non-destructive. For API cases use request (await request.get('/path')) " +
+  "and only the observed endpoints. When diagnostics of an earlier attempt are given, fix exactly those problems. " +
+  "When the evidence does not support a reliable automated check, leave the case out and report it as a gap.";
+
 /** Test-design agent of the generation.test-cases job (runs alone; the backend validates and de-duplicates). */
 const design = (
   type: AgentType,
@@ -377,6 +396,24 @@ export const AGENTS: Readonly<Record<AgentType, AgentDefinition>> =
       "Design end-to-end business workflow test cases that cross pages and modules, following observed navigation and documented user stories and acceptance criteria.",
       ["pages", "endpoints"],
     ),
+    "script-authoring": {
+      type: "script-authoring",
+      title: "Playwright script authoring",
+      responsibilities: SCRIPT_RULES,
+      output: "ScriptBodiesOutput",
+      tier: "BALANCED",
+      context: ["inputs"],
+      upstream: [],
+      optionalUpstream: [],
+      tools: [],
+      limits: {
+        maxOutputTokens: 16_000,
+        maxInputChars: 90_000,
+        maxAttempts: 2,
+        maxToolCalls: 0,
+      },
+      onFailure: "continue",
+    },
   });
 
 export const AGENT_TYPES = Object.keys(AGENTS) as AgentType[];

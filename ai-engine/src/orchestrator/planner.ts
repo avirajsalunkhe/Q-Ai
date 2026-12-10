@@ -57,7 +57,10 @@ export function allowedAgents(req: OrchestrationRequest): Set<AgentType> {
     req.kind === "exploration"
       ? EXPLORATION_AGENTS
       : AGENT_TYPES.filter(
-          (a) => a !== "orchestrator" && !GENERATION_AGENTS.includes(a),
+          (a) =>
+            a !== "orchestrator" &&
+            a !== "script-authoring" &&
+            !GENERATION_AGENTS.includes(a),
         );
   const requested = req.agents?.length ? new Set(req.agents) : undefined;
   return new Set(base.filter((a) => !requested || requested.has(a)));

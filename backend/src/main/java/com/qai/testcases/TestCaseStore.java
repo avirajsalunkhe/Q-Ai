@@ -255,7 +255,7 @@ public class TestCaseStore {
 
     public long scriptCount(UUID projectId, UUID id) {
         Long n = jdbc.queryForObject(
-            "SELECT COUNT(*) FROM test_scripts WHERE project_id = :p AND test_case_id = :id AND status <> 'DEPRECATED'",
+            "SELECT COUNT(*) FROM test_script_cases WHERE project_id = :p AND test_case_id = :id",
             params(projectId).addValue("id", id.toString()),
             Long.class
         );

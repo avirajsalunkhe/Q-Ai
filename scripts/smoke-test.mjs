@@ -821,6 +821,92 @@ if (ADMIN_EMAIL && ADMIN_PASSWORD) {
             /never/.test(coverage.json.statement),
             "coverage claims completeness",
           );
+
+          // --- Phase 7: Playwright script generation (deterministic rendering, no AI) --------------------------
+          const drafts = await http(
+            "GET",
+            `/api/v1/projects/${projectId}/test-cases?status=DRAFT&size=200`,
+            { headers: bearer() },
+          );
+          assert(drafts.status === 200, `draft list HTTP ${drafts.status}`);
+          const validated = await http(
+            "POST",
+            `/api/v1/projects/${projectId}/test-cases/bulk`,
+            {
+              body: {
+                ids: drafts.json.items.map((c) => c.id),
+                action: "SET_STATUS",
+                status: "VALIDATED",
+                reason: "smoke review",
+              },
+              headers: bearer(),
+            },
+          );
+          assert(
+            validated.status === 200 && validated.json.succeeded > 0,
+            `validating cases: HTTP ${validated.status} ${JSON.stringify(validated.json)}`,
+          );
+          const scripts = async () => {
+            const r = await http(
+              "POST",
+              `/api/v1/projects/${projectId}/script-runs`,
+              {
+                body: { useAi: false },
+                headers: { ...bearer(), "Idempotency-Key": randomUUID() },
+              },
+            );
+            assert(
+              r.status === 202,
+              `script run HTTP ${r.status}: ${JSON.stringify(r.json)}`,
+            );
+            const deadline = Date.now() + 240_000;
+            for (;;) {
+              const run = await http(
+                "GET",
+                `/api/v1/projects/${projectId}/script-runs/${r.json.id}`,
+                { headers: bearer() },
+              );
+              if (
+                [
+                  "PUBLISHED",
+                  "NO_CHANGES",
+                  "REJECTED",
+                  "FAILED",
+                  "CANCELLED",
+                ].includes(run.json.state)
+              )
+                return run.json;
+              assert(
+                Date.now() < deadline,
+                `script run stuck in ${run.json.state}`,
+              );
+              await new Promise((done) => setTimeout(done, 1500));
+            }
+          };
+          const s1 = await scripts();
+          assert(
+            s1.state === "PUBLISHED" && s1.totals.rendered > 0,
+            `first script run: ${s1.state} ${JSON.stringify({ totals: s1.totals, checks: s1.checks, error: s1.error })}`,
+          );
+          assert(
+            s1.checks.every((c) => c.status === "PASSED"),
+            `validation checks: ${JSON.stringify(s1.checks)}`,
+          );
+          const repoTree = await http(
+            "GET",
+            `/api/v1/projects/${projectId}/repository/tree`,
+            { headers: bearer() },
+          );
+          const specs = repoTree.json.files.filter((f) => f.kind === "SPEC");
+          assert(
+            specs.length > 0 && specs.every((f) => f.caseCount > 0),
+            `published specs: ${JSON.stringify(specs.map((f) => f.path))}`,
+          );
+          const s2 = await scripts();
+          assert(
+            s2.state === "NO_CHANGES",
+            `regenerating unchanged scripts: ${s2.state} ${JSON.stringify(s2.totals)}`,
+          );
         } finally {
           if (allowId)
             await http("DELETE", `/api/v1/admin/network-allowlist/${allowId}`, {

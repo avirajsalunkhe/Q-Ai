@@ -1,12 +1,12 @@
 # Q-Ai
 
-AI-powered QA automation platform, built in 10 phases. Phases 1 (core architecture + infrastructure), 2 (auth, RBAC, projects/environments, credential vault, SSRF policy), 3 (dashboard UI, project event log + SSE, AI Studio requests, read models), 4 (multi-agent AI engine: gateway, budgets, 14 agents, DAG orchestrator, read-only crawler) 5 (application discovery: browser manager, safe sign-in, reveal-only exploration, redacted evidence, knowledge graph V12) and 6 (evidence-based test case generation: 9 design agents + deterministic rules on job `generation.test-cases`, fingerprint dedup, lifecycle/versions, requirements, xlsx/csv/json import-export, coverage/traceability, V13) are complete.
+AI-powered QA automation platform, built in 10 phases. Phases 1 (core architecture + infrastructure), 2 (auth, RBAC, projects/environments, credential vault, SSRF policy), 3 (dashboard UI, project event log + SSE, AI Studio requests, read models), 4 (multi-agent AI engine: gateway, budgets, 14 agents, DAG orchestrator, read-only crawler) 5 (application discovery: browser manager, safe sign-in, reveal-only exploration, redacted evidence, knowledge graph V12) and 6 (evidence-based test case generation: 9 design agents + deterministic rules on job `generation.test-cases`, fingerprint dedup, lifecycle/versions, requirements, xlsx/csv/json import-export, coverage/traceability, V13) and 7 (Playwright script generation: `script.build` on automation, `script.author` on ai, validation pipeline incl. sandboxed `playwright test --list`, atomic versioned repository in `QAI_REPOSITORIES_ROOT`, V14) are complete.
 Read `AGENTS.md` (rules) and `docs/IMPLEMENTATION_STATUS.md` / `docs/PHASE_HANDOFF.md` (state, next steps) first.
 
 ## Stack
 - `backend/`: Java 21, Spring Boot 3.5 modular monolith (24 modules under `com.qai`), JPA, Flyway, MySQL 8.4, Redis Streams. Maven wrapper + `lockfile.json`.
 - `packages/contracts`: JSON Schemas (source of truth) → TS types; `packages/worker-runtime`: Node worker runtime.
-- `ai-engine/` (AI gateway + orchestrator, official provider SDKs; Studio `exploration.run` runs on queue `ai`), `automation-engine/` (Playwright; `exploration.discover`, legacy `exploration.crawl`): Node workers. `samples/demo-app`: discovery test target (never deploy). AI keys are project `API_KEY` credentials, never `.env`. `frontend/`: React 19 + Vite 8 + Tailwind 4.
+- `ai-engine/` (AI gateway + orchestrator, official provider SDKs; Studio `exploration.run` runs on queue `ai`), `automation-engine/` (Playwright; `exploration.discover`, `script.build`, legacy `exploration.crawl`; `typescript` is a runtime dependency): Node workers. `samples/demo-app`: discovery test target (never deploy). AI keys are project `API_KEY` credentials, never `.env`. `frontend/`: React 19 + Vite 8 + Tailwind 4.
 - `docker-compose.yml` (mysql, redis; profile `app` for the full stack), `infrastructure/`, `scripts/`.
 
 ## Commands (PowerShell, repo root)

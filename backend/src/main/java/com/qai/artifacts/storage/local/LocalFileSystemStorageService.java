@@ -39,11 +39,18 @@ import org.slf4j.LoggerFactory;
  * <pre>
  * {root}/.staging/                         temp files and staging trees (same filesystem => atomic rename)
  * {root}/projects/{projectId}/{area}/{key} published objects
+ *
+ * optional dedicated roots (Phase 7 workspace layout):
+ * {repositoriesRoot}/{projectId}/{key}     REPOSITORIES (e.g. workspace/projects/{projectId}/tests/...)
+ * {temporaryRoot}/{runId}/{key}            TMP_GENERATION (e.g. workspace/temporary/{runId}/tests/...)
+ * {eachRoot}/.staging/                     temp files and staging trees of that root
  * </pre>
  *
- * Every write goes to {@code .staging} first, is fsynced, then renamed into place with ATOMIC_MOVE. Locations are
- * resolved from validated keys only and checked to stay inside their project's area; symbolic links on the path
- * are rejected so a link planted inside the tree cannot redirect writes elsewhere.
+ * Every write goes to the {@code .staging} directory of its root first, is fsynced, then renamed into place with
+ * ATOMIC_MOVE. Locations are resolved from validated keys only and checked to stay inside their project's area;
+ * symbolic links on the path are rejected so a link planted inside the tree cannot redirect writes elsewhere. The
+ * temporary root is shared by projects, so its first key segment is a run directory that carries an owner marker
+ * (a hidden file keys can never address): a location of another project's run directory is rejected.
  */
 public class LocalFileSystemStorageService implements StorageService {
 
@@ -51,15 +58,33 @@ public class LocalFileSystemStorageService implements StorageService {
         LocalFileSystemStorageService.class
     );
     private static final int BUFFER = 64 * 1024;
+    static final String OWNER_MARKER = ".owner";
 
     private final Path root;
     private final Path staging;
+    /** Null when REPOSITORIES uses the default layout under {@code root}. */
+    private final Path repositoriesRoot;
+    private final Path repositoriesStaging;
+    /** Null when TMP_GENERATION uses the default layout under {@code root}. */
+    private final Path temporaryRoot;
+    private final Path temporaryStaging;
 
     public LocalFileSystemStorageService(Path configuredRoot) {
+        this(configuredRoot, null, null);
+    }
+
+    /**
+     * @param repositoriesRoot dedicated root of the REPOSITORIES area (one directory per project), or null
+     * @param temporaryRoot dedicated root of the TMP_GENERATION area (one owner-marked directory per run), or null
+     */
+    public LocalFileSystemStorageService(
+        Path configuredRoot,
+        Path repositoriesRoot,
+        Path temporaryRoot
+    ) {
+        this.root = initRoot(configuredRoot);
+        this.staging = initStaging(root);
         try {
-            Files.createDirectories(configuredRoot);
-            this.root = configuredRoot.toRealPath();
-            this.staging = Files.createDirectories(root.resolve(".staging"));
             Files.createDirectories(root.resolve("projects"));
         } catch (IOException e) {
             throw new UncheckedIOException(
@@ -67,7 +92,47 @@ public class LocalFileSystemStorageService implements StorageService {
                 e
             );
         }
-        log.info("Local storage initialised at {}", root);
+        this.repositoriesRoot =
+            repositoriesRoot == null ? null : initRoot(repositoriesRoot);
+        this.repositoriesStaging =
+            this.repositoriesRoot == null
+                ? staging
+                : initStaging(this.repositoriesRoot);
+        this.temporaryRoot =
+            temporaryRoot == null ? null : initRoot(temporaryRoot);
+        this.temporaryStaging =
+            this.temporaryRoot == null
+                ? staging
+                : initStaging(this.temporaryRoot);
+        log.info(
+            "Local storage initialised at {} (repositories: {}, temporary: {})",
+            root,
+            this.repositoriesRoot == null ? "default" : this.repositoriesRoot,
+            this.temporaryRoot == null ? "default" : this.temporaryRoot
+        );
+    }
+
+    private static Path initRoot(Path configured) {
+        try {
+            Files.createDirectories(configured);
+            return configured.toRealPath();
+        } catch (IOException e) {
+            throw new UncheckedIOException(
+                "Cannot initialise storage root " + configured,
+                e
+            );
+        }
+    }
+
+    private static Path initStaging(Path base) {
+        try {
+            return Files.createDirectories(base.resolve(".staging"));
+        } catch (IOException e) {
+            throw new UncheckedIOException(
+                "Cannot initialise staging directory under " + base,
+                e
+            );
+        }
     }
 
     public Path root() {
@@ -84,13 +149,23 @@ public class LocalFileSystemStorageService implements StorageService {
         Path target = resolve(location);
         Path temp = null;
         try {
+            requireRunScoped(location);
+            claimRunDirectory(
+                location.projectId(),
+                location.area(),
+                location.key()
+            );
             Files.createDirectories(target.getParent());
             assertNoLinks(
                 location.projectId(),
                 location.area(),
                 target.getParent()
             );
-            temp = Files.createTempFile(staging, "w-", ".tmp");
+            temp = Files.createTempFile(
+                stagingOf(location.area()),
+                "w-",
+                ".tmp"
+            );
             WriteResult written = copyBounded(content, temp, maxBytes);
             moveIntoPlace(temp, target, overwrite);
             temp = null;
@@ -151,14 +226,48 @@ public class LocalFileSystemStorageService implements StorageService {
         int limit
     ) {
         Path areaRoot = areaRoot(projectId, area);
+        if (prefix == null && isShared(area)) {
+            // Only this project's run directories of the shared temporary root.
+            List<StorageKey> out = new java.util.ArrayList<>();
+            try (Stream<Path> runs = Files.list(areaRoot)) {
+                for (Path run : runs.sorted().toList()) {
+                    String name = run.getFileName().toString();
+                    if (
+                        name.startsWith(".") ||
+                        !Files.isDirectory(run, LinkOption.NOFOLLOW_LINKS) ||
+                        !ownedBy(run, projectId)
+                    ) continue;
+                    out.addAll(
+                        list(
+                            projectId,
+                            area,
+                            StorageKey.of(name),
+                            limit - out.size()
+                        )
+                    );
+                    if (out.size() >= limit) break;
+                }
+            } catch (IOException e) {
+                throw new QaiException(
+                    ErrorCode.STORAGE_FAILURE,
+                    "Storage list failed",
+                    e
+                );
+            }
+            return out;
+        }
         Path base =
-            prefix == null ? areaRoot : areaRoot.resolve(prefix.value());
+            prefix == null
+                ? areaRoot
+                : resolve(new StorageLocation(projectId, area, prefix));
         if (!Files.isDirectory(base, LinkOption.NOFOLLOW_LINKS)) {
             return List.of();
         }
         try (Stream<Path> files = Files.walk(base)) {
             return files
                 .filter(p -> Files.isRegularFile(p, LinkOption.NOFOLLOW_LINKS))
+                .filter(p -> !p.getFileName().toString().startsWith("."))
+                .sorted()
                 .limit(Math.max(0, limit))
                 .map(p ->
                     StorageKey.of(
@@ -179,7 +288,7 @@ public class LocalFileSystemStorageService implements StorageService {
     public StagingDirectory openStaging(UUID projectId, StorageArea area) {
         try {
             Path dir = Files.createDirectory(
-                staging.resolve("s-" + UUID.randomUUID())
+                stagingOf(area).resolve("s-" + UUID.randomUUID())
             );
             return new LocalStagingDirectory(projectId, area, dir);
         } catch (IOException e) {
@@ -230,8 +339,13 @@ public class LocalFileSystemStorageService implements StorageService {
     @Override
     public void probe() {
         try {
-            Path probe = Files.createTempFile(staging, "probe-", ".tmp");
-            Files.delete(probe);
+            for (Path dir : List.of(
+                staging,
+                repositoriesStaging,
+                temporaryStaging
+            )) {
+                Files.delete(Files.createTempFile(dir, "probe-", ".tmp"));
+            }
         } catch (IOException e) {
             throw new QaiException(
                 ErrorCode.STORAGE_FAILURE,
@@ -244,10 +358,35 @@ public class LocalFileSystemStorageService implements StorageService {
     // --- path resolution -------------------------------------------------------------------------------------
 
     Path areaRoot(UUID projectId, StorageArea area) {
+        if (area == StorageArea.REPOSITORIES && repositoriesRoot != null) {
+            return repositoriesRoot.resolve(projectId.toString());
+        }
+        if (isShared(area)) {
+            return temporaryRoot;
+        }
         return root
             .resolve("projects")
             .resolve(projectId.toString())
             .resolve(area.directory());
+    }
+
+    /** The root directory an area lives under (its staging directory is on the same filesystem). */
+    private Path baseOf(StorageArea area) {
+        if (area == StorageArea.REPOSITORIES && repositoriesRoot != null) {
+            return repositoriesRoot;
+        }
+        return isShared(area) ? temporaryRoot : root;
+    }
+
+    private Path stagingOf(StorageArea area) {
+        if (area == StorageArea.REPOSITORIES) return repositoriesStaging;
+        if (area == StorageArea.TMP_GENERATION) return temporaryStaging;
+        return staging;
+    }
+
+    /** TMP_GENERATION with a dedicated root: run directories of all projects share it. */
+    private boolean isShared(StorageArea area) {
+        return area == StorageArea.TMP_GENERATION && temporaryRoot != null;
     }
 
     Path resolve(StorageLocation location) {
@@ -260,13 +399,87 @@ public class LocalFileSystemStorageService implements StorageService {
             );
         }
         assertNoLinks(location.projectId(), location.area(), target);
+        if (isShared(location.area())) {
+            Path run = areaRoot.resolve(location.key().segments().get(0));
+            if (
+                Files.exists(run, LinkOption.NOFOLLOW_LINKS) &&
+                !ownedBy(run, location.projectId())
+            ) {
+                log.error(
+                    "Run directory of another project rejected: project={}",
+                    location.projectId()
+                );
+                throw new QaiException(
+                    ErrorCode.STORAGE_PATH_REJECTED,
+                    "Location belongs to another project"
+                );
+            }
+        }
         return target;
     }
 
-    /** Rejects symbolic links on any existing component between the storage root and {@code path}. */
+    /** Files in the shared temporary root live inside a run directory, never directly in the root. */
+    private void requireRunScoped(StorageLocation location) {
+        if (isShared(location.area()) && location.key().segments().size() < 2) {
+            throw new QaiException(
+                ErrorCode.STORAGE_PATH_REJECTED,
+                "Temporary files must be inside a run directory"
+            );
+        }
+    }
+
+    /** Creates the run directory of a shared-area key with this project's owner marker (no-op elsewhere). */
+    private void claimRunDirectory(
+        UUID projectId,
+        StorageArea area,
+        StorageKey key
+    ) throws IOException {
+        if (!isShared(area)) return;
+        Path run = Files.createDirectories(
+            temporaryRoot.resolve(key.segments().get(0))
+        );
+        writeOwner(run, projectId);
+    }
+
+    private static void writeOwner(
+        Path dir,
+        UUID projectId
+    ) throws IOException {
+        Path marker = dir.resolve(OWNER_MARKER);
+        try {
+            Files.writeString(
+                marker,
+                projectId.toString(),
+                StandardOpenOption.CREATE_NEW,
+                StandardOpenOption.WRITE
+            );
+        } catch (FileAlreadyExistsException e) {
+            if (!ownedBy(dir, projectId)) {
+                throw new QaiException(
+                    ErrorCode.STORAGE_PATH_REJECTED,
+                    "Location belongs to another project"
+                );
+            }
+        }
+    }
+
+    private static boolean ownedBy(Path runDirectory, UUID projectId) {
+        Path marker = runDirectory.resolve(OWNER_MARKER);
+        try {
+            return (
+                Files.isRegularFile(marker, LinkOption.NOFOLLOW_LINKS) &&
+                Files.readString(marker).strip().equals(projectId.toString())
+            );
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    /** Rejects symbolic links on any existing component between the area's root and {@code path}. */
     private void assertNoLinks(UUID projectId, StorageArea area, Path path) {
-        Path relative = root.relativize(path);
-        Path current = root;
+        Path base = baseOf(area);
+        Path relative = base.relativize(path);
+        Path current = base;
         for (Path part : relative) {
             current = current.resolve(part);
             if (Files.isSymbolicLink(current)) {
@@ -475,6 +688,14 @@ public class LocalFileSystemStorageService implements StorageService {
             Path target = resolve(location);
             Path displaced = null;
             try {
+                if (isShared(area)) {
+                    if (targetKey.segments().size() == 1) {
+                        // The staged tree becomes the run directory itself: it carries the owner marker.
+                        writeOwner(dir, projectId);
+                    } else {
+                        claimRunDirectory(projectId, area, targetKey);
+                    }
+                }
                 Files.createDirectories(target.getParent());
                 if (Files.exists(target, LinkOption.NOFOLLOW_LINKS)) {
                     if (!replace) {
@@ -483,7 +704,9 @@ public class LocalFileSystemStorageService implements StorageService {
                             "Target already exists: " + display(location)
                         );
                     }
-                    displaced = staging.resolve("old-" + UUID.randomUUID());
+                    displaced = stagingOf(area).resolve(
+                        "old-" + UUID.randomUUID()
+                    );
                     Files.move(
                         target,
                         displaced,

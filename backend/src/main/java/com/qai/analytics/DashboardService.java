@@ -299,7 +299,7 @@ public class DashboardService {
 
     private ScriptStats scripts(Collection<UUID> ids) {
         return jdbc.queryForObject(
-            "SELECT COUNT(*) t, COALESCE(SUM(status = 'ACTIVE'), 0) a FROM test_scripts WHERE project_id IN (:ids)",
+            "SELECT COUNT(*) t, COALESCE(SUM(status = 'ACTIVE'), 0) a FROM test_scripts WHERE project_id IN (:ids) AND kind = 'SPEC'",
             ids(ids),
             (rs, i) -> new ScriptStats(rs.getLong("t"), rs.getLong("a"))
         );
@@ -387,9 +387,9 @@ public class DashboardService {
             ),
             modulesTotal,
             count(
-                "SELECT COUNT(DISTINCT s.test_case_id) FROM test_scripts s JOIN test_cases c " +
-                    "ON c.project_id = s.project_id AND c.id = s.test_case_id " +
-                    "WHERE s.project_id IN (:ids) AND s.status <> 'DEPRECATED' AND c.status <> 'ARCHIVED'",
+                "SELECT COUNT(DISTINCT m.test_case_id) FROM test_script_cases m JOIN test_cases c " +
+                    "ON c.project_id = m.project_id AND c.id = m.test_case_id " +
+                    "WHERE m.project_id IN (:ids) AND c.status <> 'ARCHIVED'",
                 cases
             ),
             count(

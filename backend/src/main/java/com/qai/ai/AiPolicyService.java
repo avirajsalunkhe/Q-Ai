@@ -64,7 +64,8 @@ public class AiPolicyService {
         "accessibility-test-design",
         "visual-regression-design",
         "performance-test-design",
-        "e2e-workflow-design"
+        "e2e-workflow-design",
+        "script-authoring"
     );
 
     public record AgentOverride(

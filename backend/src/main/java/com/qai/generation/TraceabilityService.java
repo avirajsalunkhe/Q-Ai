@@ -211,10 +211,10 @@ public class TraceabilityService {
                 }
             });
             jdbc.query(
-                "SELECT x.target, COUNT(DISTINCT s.id) n FROM (" +
+                "SELECT x.target, COUNT(DISTINCT s.test_script_id) n FROM (" +
                     join +
-                    ") x JOIN test_scripts s ON s.project_id = :p " +
-                    "AND s.test_case_id = x.id AND s.status <> 'DEPRECATED' GROUP BY x.target",
+                    ") x JOIN test_script_cases s ON s.project_id = :p " +
+                    "AND s.test_case_id = x.id GROUP BY x.target",
                 q,
                 rs -> {
                     scripts.put(
@@ -285,8 +285,8 @@ public class TraceabilityService {
             .mapToLong(Long::longValue)
             .sum();
         long withScripts = scalar(
-            "SELECT COUNT(DISTINCT c.id) FROM test_cases c JOIN test_scripts s ON s.test_case_id = c.id AND " +
-                "s.project_id = c.project_id AND s.status <> 'DEPRECATED' WHERE c.project_id = :p AND c.status <> 'ARCHIVED'",
+            "SELECT COUNT(DISTINCT c.id) FROM test_cases c JOIN test_script_cases s ON s.test_case_id = c.id AND " +
+                "s.project_id = c.project_id WHERE c.project_id = :p AND c.status <> 'ARCHIVED'",
             p
         );
         long unverified = scalar(

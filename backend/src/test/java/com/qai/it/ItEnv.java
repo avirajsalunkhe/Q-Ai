@@ -87,5 +87,11 @@ final class ItEnv {
             java.nio.file.Path.of("target", "it-storage")
         ).toAbsolutePath();
         registry.add("qai.storage.root", storage::toString);
+        registry.add("qai.storage.repositories-root", () ->
+            storage.resolve("workspace-projects").toString()
+        );
+        registry.add("qai.storage.temporary-root", () ->
+            storage.resolve("workspace-temporary").toString()
+        );
     }
 }

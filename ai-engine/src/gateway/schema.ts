@@ -48,7 +48,8 @@ export type AgentOutputName =
   | "ChangeDetectionOutput"
   | "FailureAnalysisOutput"
   | "MaintenanceOutput"
-  | "TestCaseDraftsOutput";
+  | "TestCaseDraftsOutput"
+  | "ScriptBodiesOutput";
 
 const validator = new ContractValidator();
 const agentDefs = readSchemaFile<{

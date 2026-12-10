@@ -107,6 +107,23 @@ crawl events when the request has an environment.
 
 Audit actions (`audit_logs`): `testcase.create` / `update` / `status` / `import`, `generation.result_approve` /
 `result_reject`, `generation.policy_update`, `requirement.upload`, `requirement.decide`.
+### Phase 7 script events (job types `script.build`, queue `automation`, and `script.author`, queue `ai`)
+
+| eventType | Stage | Meaning |
+|---|---|---|
+| `script.run_requested` / `script.generation_requested` | SCRIPT_GENERATION | A GENERATE run was queued (cases, `useAi`, `overwriteManual`) |
+| `script.build_started` / `script.build_finished` | SCRIPT_GENERATION | The automation engine rendered and validated a candidate tree (checks, rendered / rejected counts) |
+| `script.authoring_requested` / `script.authoring_finished` | SCRIPT_GENERATION | Cases without a deterministic rendering or with rejected bodies went to the `script-authoring` agent (bounded: 2 rounds) |
+| `agent.task_*` | AGENT_TASK | The `script-authoring` agent's chunks, as in Phase 4 |
+| `script.published` / `script.no_changes` | PUBLICATION | A new repository version (added / updated / removed) or an identical tree |
+| `script.run_failed` (ERROR) / `script.run_cancelled` | SCRIPT_GENERATION | Nothing was published; the error is sanitized |
+| `script.edit_submitted` / `script.edit_published` / `script.edit_rejected` | VALIDATION | A manual edit went through the validation pipeline |
+| `script.quarantine_dismissed` | VALIDATION | A quarantined case or file was dismissed |
+| `repository.published` / `repository.rolled_back` / `repository.recovered` / `repository.restored` | PUBLICATION | Publication, rollback, recovery of an interrupted publication, rebuild of a tampered or missing tree |
+
+Audit actions: `script.generation_requested`, `script.edited`, `repository.rollback`, `script.quarantine_dismissed`. Events never
+carry file contents, prompts or credentials.
+
 ## Project events (Phase 3, `platform-event.schema.json`)
 
 The observable activity log of a project, separate from the internal `qai:events` stream. Stored in MySQL

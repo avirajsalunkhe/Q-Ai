@@ -19,6 +19,14 @@ public class StorageConfiguration {
         matchIfMissing = true
     )
     StorageService localStorageService(StorageProperties properties) {
-        return new LocalFileSystemStorageService(Path.of(properties.root()));
+        return new LocalFileSystemStorageService(
+            Path.of(properties.root()),
+            optional(properties.repositoriesRoot()),
+            optional(properties.temporaryRoot())
+        );
+    }
+
+    private static Path optional(String path) {
+        return path == null || path.isBlank() ? null : Path.of(path);
     }
 }
