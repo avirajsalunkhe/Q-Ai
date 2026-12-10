@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.q-ai.internal/v1/execution-result.schema.json",
+  "title": "ExecutionResult",
+  "description": "Outcome of one test script attempt within an execution run.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "projectId",
+    "executionRunId",
+    "testScriptId",
+    "status",
+    "attempt",
+    "startedAt"
+  ],
+  "properties": {
+    "id": { "$ref": "common.schema.json#/$defs/Uuid" },
+    "projectId": { "$ref": "common.schema.json#/$defs/Uuid" },
+    "executionRunId": { "$ref": "common.schema.json#/$defs/Uuid" },
+    "testScriptId": { "$ref": "common.schema.json#/$defs/Uuid" },
+    "testScriptVersion": { "type": "integer", "minimum": 1 },
+    "testCaseId": { "$ref": "common.schema.json#/$defs/Uuid" },
+    "status": {
+      "type": "string",
+      "enum": ["PASSED", "FAILED", "SKIPPED", "FLAKY", "ERROR", "TIMED_OUT"]
+    },
+    "attempt": { "type": "integer", "minimum": 1 },
+    "durationMs": { "type": "integer", "minimum": 0 },
+    "error": { "$ref": "common.schema.json#/$defs/ErrorInfo" },
+    "artifactIds": {
+      "type": "array",
+      "items": { "$ref": "common.schema.json#/$defs/Uuid" },
+      "maxItems": 100
+    },
+    "startedAt": { "$ref": "common.schema.json#/$defs/Timestamp" },
+    "finishedAt": { "$ref": "common.schema.json#/$defs/Timestamp" }
+  }
+}

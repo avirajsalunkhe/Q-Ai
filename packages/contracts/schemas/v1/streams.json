@@ -1,0 +1,14 @@
+{
+  "contractVersion": "1",
+  "description": "Redis Streams topology. Streams carry dispatch notifications and events only; MySQL holds authoritative job state.",
+  "queues": {
+    "ai": { "stream": "qai:jobs:ai", "consumerGroup": "qai-ai-workers" },
+    "automation": {
+      "stream": "qai:jobs:automation",
+      "consumerGroup": "qai-automation-workers"
+    }
+  },
+  "deadLetterStream": "qai:jobs:dead-letter",
+  "eventStream": "qai:events",
+  "messageField": "envelope"
+}

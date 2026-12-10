@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.q-ai.internal/v1/job-envelope.schema.json",
+  "title": "JobEnvelope",
+  "description": "Dispatch notification written to a queue stream (field 'envelope', JSON). It carries no payload: a worker must lease the job from the backend to obtain the payload and authority to run it. Duplicates are harmless.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "messageId",
+    "jobId",
+    "type",
+    "queue",
+    "correlationId",
+    "dispatchedAt"
+  ],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "messageId": {
+      "$ref": "common.schema.json#/$defs/Uuid" },
+    "jobId": { "$ref": "common.schema.json#/$defs/Uuid" },
+    "projectId": { "$ref": "common.schema.json#/$defs/Uuid" },
+    "type": { "$ref": "common.schema.json#/$defs/JobType" },
+    "queue": { "$ref": "common.schema.json#/$defs/Queue" },
+    "correlationId": { "$ref": "common.schema.json#/$defs/CorrelationId" },
+    "dispatchedAt": { "$ref": "common.schema.json#/$defs/Timestamp" }
+  }
+}

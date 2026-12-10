@@ -1,0 +1,13 @@
+# Local development: reads the repository's .env (if present) so `mvnw spring-boot:run` needs no exported variables.
+spring:
+  config:
+    import: optional:file:../.env[.properties]
+
+management:
+  endpoint:
+    health:
+      show-details: always
+
+logging:
+  level:
+    com.qai: DEBUG

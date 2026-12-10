@@ -1,0 +1,27 @@
+{
+  "name": "@qai/automation-engine",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Q-AI automation worker service (Playwright). Phase 1: worker skeleton consuming the 'automation' queue plus a browser self-check job.",
+  "type": "module",
+  "main": "./dist/main.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "start": "node dist/main.js",
+    "dev": "tsx watch src/main.ts",
+    "test": "vitest run",
+    "browsers:install": "playwright install chromium"
+  },
+  "dependencies": {
+    "@qai/contracts": "1.0.0",
+    "@qai/worker-runtime": "0.1.0",
+    "playwright": "1.65.2"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.11",
+    "tsx": "4.23.15",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}

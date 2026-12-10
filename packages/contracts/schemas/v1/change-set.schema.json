@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.q-ai.internal/v1/change-set.schema.json",
+  "title": "ChangeSet",
+  "description": "A reviewable bundle of proposed changes to test assets (from generation or maintenance). Applied only after approval.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "projectId",
+    "kind",
+    "status",
+    "items",
+    "createdAt",
+    "updatedAt"
+  ],
+  "properties": {
+    "id": { "$ref": "common.schema.json#/$defs/Uuid" },
+    "projectId": { "$ref": "common.schema.json#/$defs/Uuid" },
+    "sourceJobId": { "$ref": "common.schema.json#/$defs/Uuid" },
+    "kind": {
+      "type": "string",
+      "enum": ["TEST_CASES", "TEST_SCRIPTS", "REPOSITORY"]
+    },
+    "status": {
+      "type": "string",
+      "enum": ["PROPOSED", "APPROVED", "REJECTED", "APPLIED", "SUPERSEDED"]
+    },
+    "title": { "type": "string", "maxLength": 500 },
+    "items": {
+      "type": "array",
+      "maxItems": 1000,
+      "items": {
+        "title": "ChangeSetItem",
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["resourceType", "operation"],
+        "properties": {
+          "resourceType": {
+            "type": "string",
+            "enum": ["TEST_CASE", "TEST_SCRIPT"]
+          },
+          "resourceId": { "$ref": "common.schema.json#/$defs/Uuid" },
+          "operation": {
+            "type": "string",
+            "enum": ["CREATE", "UPDATE", "DELETE"]
+          },
+          "fromVersion": { "type": "integer", "minimum": 1 },
+          "toVersion": { "type": "integer", "minimum": 1 }
+        }
+      }
+    },
+    "decidedBy": { "$ref": "common.schema.json#/$defs/Actor" },
+    "decidedAt": { "$ref": "common.schema.json#/$defs/Timestamp" },
+    "createdAt": { "$ref": "common.schema.json#/$defs/Timestamp" },
+    "updatedAt": { "$ref": "common.schema.json#/$defs/Timestamp" }
+  }
+}

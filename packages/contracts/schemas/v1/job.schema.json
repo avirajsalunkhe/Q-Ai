@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.q-ai.internal/v1/job.schema.json",
+  "title": "Job",
+  "description": "Orchestration control-plane record (table jobs). Authoritative job state lives in MySQL; domain records (ExplorationJob, GenerationJob, ExecutionRun) share this id.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "type",
+    "queue",
+    "state",
+    "priority",
+    "attempt",
+    "maxAttempts",
+    "correlationId",
+    "payload",
+    "cancelRequested",
+    "pauseRequested",
+    "createdAt",
+    "updatedAt"
+  ],
+  "properties": {
+    "id": { "$ref": "common.schema.json#/$defs/Uuid" },
+    "projectId": {
+      "$ref": "common.schema.json#/$defs/Uuid"
+    },
+    "type": { "$ref": "common.schema.json#/$defs/JobType" },
+    "queue": { "$ref": "common.schema.json#/$defs/Queue" },
+    "state": { "$ref": "common.schema.json#/$defs/JobState" },
+    "priority": { "type": "integer", "minimum": 0, "maximum": 9 },
+    "attempt": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of leases granted so far."
+    },
+    "maxAttempts": { "type": "integer", "minimum": 1, "maximum": 20 },
+    "idempotencyKey": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+    },
+    "correlationId": { "$ref": "common.schema.json#/$defs/CorrelationId" },
+    "payload": { "type": "object" },
+    "result": { "type": "object" },
+    "checkpoint": {
+      "type": "object",
+      "description": "Opaque resume data stored when a job is paused."
+    },
+    "progress": {
+      "type": "object",
+      "description": "Latest progress reported with a lease heartbeat."
+    },
+    "error": { "$ref": "common.schema.json#/$defs/ErrorInfo" },
+    "leaseOwner": { "type": "string", "maxLength": 128 },
+    "leaseExpiresAt": { "$ref": "common.schema.json#/$defs/Timestamp" },
+    "cancelRequested": { "type": "boolean" },
+    "pauseRequested": { "type": "boolean" },
+    "nextAttemptAt": { "$ref": "common.schema.json#/$defs/Timestamp" },
+    "deadLetteredAt": { "$ref": "common.schema.json#/$defs/Timestamp" },
+    "createdAt": { "$ref": "common.schema.json#/$defs/Timestamp" },
+    "updatedAt": { "$ref": "common.schema.json#/$defs/Timestamp" },
+    "startedAt": { "$ref": "common.schema.json#/$defs/Timestamp" },
+    "finishedAt": { "$ref": "common.schema.json#/$defs/Timestamp" }
+  }
+}

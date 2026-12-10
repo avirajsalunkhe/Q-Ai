@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.q-ai.internal/v1/execution-run.schema.json",
+  "title": "ExecutionRun",
+  "description": "One execution of a set of test scripts against an environment. id equals the orchestration job id.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "projectId",
+    "environmentId",
+    "state",
+    "trigger",
+    "counts",
+    "correlationId",
+    "createdAt",
+    "updatedAt"
+  ],
+  "properties": {
+    "id": { "$ref": "common.schema.json#/$defs/Uuid" },
+    "projectId": { "$ref": "common.schema.json#/$defs/Uuid" },
+    "environmentId": { "$ref": "common.schema.json#/$defs/Uuid" },
+    "scheduleId": { "$ref": "common.schema.json#/$defs/Uuid" },
+    "manifestId": {
+      "$ref": "common.schema.json#/$defs/Uuid" },
+    "state": { "$ref": "common.schema.json#/$defs/JobState" },
+    "trigger": {
+      "type": "string",
+      "enum": ["MANUAL", "SCHEDULE", "API", "CI"]
+    },
+    "counts": {
+      "title": "ExecutionCounts",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["total", "passed", "failed", "skipped", "flaky"],
+      "properties": {
+        "total": { "type": "integer", "minimum": 0 },
+        "passed": { "type": "integer", "minimum": 0 },
+        "failed": { "type": "integer", "minimum": 0 },
+        "skipped": { "type": "integer", "minimum": 0 },
+        "flaky": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "correlationId": { "$ref": "common.schema.json#/$defs/CorrelationId" },
+    "createdAt": { "$ref": "common.schema.json#/$defs/Timestamp" },
+    "updatedAt": { "$ref": "common.schema.json#/$defs/Timestamp" },
+    "startedAt": { "$ref": "common.schema.json#/$defs/Timestamp" },
+    "finishedAt": { "$ref": "common.schema.json#/$defs/Timestamp" }
+  }
+}

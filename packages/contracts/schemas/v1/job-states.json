@@ -1,0 +1,39 @@
+{
+  "contractVersion": "1",
+  "description": "Authoritative job state machine. Java (com.qai.orchestration.api.JobState) and TypeScript (@qai/contracts jobStateMachine) are verified against this file by contract tests.",
+  "states": [
+    "QUEUED",
+    "RUNNING",
+    "PAUSED",
+    "CANCELLING",
+    "CANCELLED",
+    "SUCCEEDED",
+    "PARTIALLY_SUCCEEDED",
+    "FAILED"
+  ],
+  "initial": "QUEUED",
+  "terminal": ["CANCELLED", "SUCCEEDED", "PARTIALLY_SUCCEEDED", "FAILED"],
+  "transitions": {
+    "QUEUED": ["RUNNING", "PAUSED", "CANCELLED"],
+    "RUNNING": [
+      "QUEUED",
+      "PAUSED",
+      "CANCELLING",
+      "SUCCEEDED",
+      "PARTIALLY_SUCCEEDED",
+      "FAILED"
+    ],
+    "PAUSED": ["QUEUED", "CANCELLED"],
+    "CANCELLING": ["CANCELLED", "SUCCEEDED", "PARTIALLY_SUCCEEDED", "FAILED"],
+    "CANCELLED": [],
+    "SUCCEEDED": [],
+    "PARTIALLY_SUCCEEDED": [],
+    "FAILED": []
+  },
+  "notes": {
+    "RUNNING->QUEUED": "Retry after a retryable failure, or lease expiry with attempts remaining.",
+    "RUNNING->PAUSED": "Worker honoured a pause request and released the lease with a checkpoint.",
+    "CANCELLING->SUCCEEDED|PARTIALLY_SUCCEEDED|FAILED": "Worker finished before it observed the cancellation token; the real outcome is kept.",
+    "CANCELLING->CANCELLED": "Worker acknowledged cancellation, or its lease expired while cancelling."
+  }
+}

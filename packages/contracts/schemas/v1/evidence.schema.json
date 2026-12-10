@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.q-ai.internal/v1/evidence.schema.json",
+  "title": "Evidence",
+  "description": "An observation captured during exploration. Binary content is stored as an Artifact and referenced by artifactId.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "projectId",
+    "explorationJobId",
+    "kind",
+    "capturedAt",
+    "correlationId"
+  ],
+  "properties": {
+    "id": { "$ref": "common.schema.json#/$defs/Uuid" },
+    "projectId": { "$ref": "common.schema.json#/$defs/Uuid" },
+    "explorationJobId": { "$ref": "common.schema.json#/$defs/Uuid" },
+    "pageId": { "$ref": "common.schema.json#/$defs/Uuid" },
+    "artifactId": { "$ref": "common.schema.json#/$defs/Uuid" },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "SCREENSHOT",
+        "DOM_SNAPSHOT",
+        "ACCESSIBILITY_TREE",
+        "NETWORK_LOG",
+        "CONSOLE_LOG",
+        "TRACE",
+        "NOTE"
+      ]
+    },
+    "summary": { "type": "string", "maxLength": 4000 },
+    "capturedAt": { "$ref": "common.schema.json#/$defs/Timestamp" },
+    "correlationId": { "$ref": "common.schema.json#/$defs/CorrelationId" }
+  }
+}

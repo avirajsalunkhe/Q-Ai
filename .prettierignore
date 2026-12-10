@@ -1,0 +1,9 @@
+# Flyway migrations are immutable once applied: reformatting changes their checksum and breaks startup validation.
+backend/src/main/resources/db/migration/
+# Generated or third-party output
+packages/contracts/src/generated/
+**/dist/
+**/target/
+backend/lockfile.json
+package-lock.json
+workspace/

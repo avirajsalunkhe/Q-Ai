@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.q-ai.internal/v1/application-module.schema.json",
+  "title": "ApplicationModule",
+  "description": "A functional area of the application under test (e.g. Checkout), discovered or defined manually. Modules may nest.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "projectId",
+    "key",
+    "name",
+    "source",
+    "createdAt",
+    "updatedAt"
+  ],
+  "properties": {
+    "id": { "$ref": "common.schema.json#/$defs/Uuid" },
+    "projectId": { "$ref": "common.schema.json#/$defs/Uuid" },
+    "parentModuleId": { "$ref": "common.schema.json#/$defs/Uuid" },
+    "key": { "$ref": "common.schema.json#/$defs/Key" },
+    "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "description": { "type": "string", "maxLength": 4000 },
+    "source": { "type": "string", "enum": ["DISCOVERED", "MANUAL"] },
+    "createdAt": { "$ref": "common.schema.json#/$defs/Timestamp" },
+    "updatedAt": { "$ref": "common.schema.json#/$defs/Timestamp" }
+  }
+}

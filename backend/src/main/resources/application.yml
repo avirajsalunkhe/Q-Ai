@@ -1,0 +1,123 @@
+# Q-AI backend: settings shared by all profiles. Environment-specific values come from environment variables
+# (see /.env.example); secrets have no defaults, so startup fails fast if they are missing.
+spring:
+  application:
+    name: qai-backend
+  profiles:
+    default: dev
+  datasource:
+    url: ${QAI_DB_URL:jdbc:mysql://localhost:3307/qai?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&characterEncoding=utf8}
+    username: ${QAI_DB_USERNAME:qai}
+    password: ${QAI_DB_PASSWORD}
+    hikari:
+      pool-name: qai-db
+      maximum-pool-size: ${QAI_DB_POOL_SIZE:10}
+      connection-timeout: 5000
+      validation-timeout: 2000
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate # Flyway owns the schema; Hibernate only verifies entity mappings against it
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+        type:
+          preferred_uuid_jdbc_type: CHAR
+          preferred_instant_jdbc_type: TIMESTAMP
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    validate-on-migrate: true
+    clean-disabled: true
+  data:
+    redis:
+      host: ${QAI_REDIS_HOST:localhost}
+      port: ${QAI_REDIS_PORT:6379}
+      password: ${QAI_REDIS_PASSWORD:}
+      timeout: 2s
+      connect-timeout: 2s
+  jackson:
+    default-property-inclusion: non_null
+    time-zone: UTC
+    serialization:
+      write-dates-as-timestamps: false
+  task:
+    scheduling:
+      pool:
+        size: 4
+      thread-name-prefix: qai-sched-
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+
+server:
+  port: ${SERVER_PORT:8080}
+  shutdown: graceful
+  forward-headers-strategy: framework
+  error:
+    whitelabel:
+      enabled: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+      group:
+        liveness:
+          include: livenessState
+        readiness:
+          include: readinessState,db,redis,storage
+  info:
+    env:
+      enabled: false
+
+logging:
+  structured:
+    format:
+      console: logstash # JSON lines; MDC (correlationId) is included in every entry
+  level:
+    root: INFO
+    com.qai: INFO
+    org.hibernate.SQL: WARN
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+qai:
+  security:
+    internal:
+      token: ${QAI_INTERNAL_TOKEN}
+  storage:
+    backend: local
+    root: ${QAI_STORAGE_ROOT:../workspace/storage}
+  jobs:
+    queues: [ai, automation]
+    default-lease: 60s
+    max-lease: 10m
+    retry-base-delay: 5s
+    retry-max-delay: 10m
+    redispatch-after: 2m
+    worker-stale-after: 60s
+    maintenance-enabled: true
+    maintenance-batch-size: 100
+    maintenance-interval: 5s
+    max-payload-bytes: 262144
+  outbox:
+    relay-enabled: true
+    relay-interval: 500ms
+    batch-size: 100
+    max-stream-length: 100000
+    retry-base-delay: 1s
+    retry-max-delay: 1m
+  sse:
+    max-subscribers: 200
+    heartbeat-interval: 15s

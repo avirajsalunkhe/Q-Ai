@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.q-ai.internal/v1/test-script.schema.json",
+  "title": "TestScript",
+  "description": "An executable automation script stored in the project's test repository. path is repository-relative and validated; it is never a filesystem path supplied by a user.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "projectId",
+    "language",
+    "framework",
+    "path",
+    "status",
+    "currentVersion",
+    "contentSha256",
+    "createdAt",
+    "updatedAt"
+  ],
+  "properties": {
+    "id": { "$ref": "common.schema.json#/$defs/Uuid" },
+    "projectId": { "$ref": "common.schema.json#/$defs/Uuid" },
+    "testCaseId": { "$ref": "common.schema.json#/$defs/Uuid" },
+    "language": { "type": "string", "enum": ["TYPESCRIPT"] },
+    "framework": { "type": "string", "enum": ["PLAYWRIGHT"] },
+    "path": {
+      "type": "string",
+      "maxLength": 512,
+      "pattern": "^(?!.*(^|/)\\.\\.?(/|$))[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*\\.spec\\.ts$"
+    },
+    "status": {
+      "type": "string",
+      "enum": ["DRAFT", "ACTIVE", "QUARANTINED", "DEPRECATED"]
+    },
+    "currentVersion": { "type": "integer", "minimum": 1 },
+    "contentSha256": { "$ref": "common.schema.json#/$defs/Sha256" },
+    "createdAt": { "$ref": "common.schema.json#/$defs/Timestamp" },
+    "updatedAt": { "$ref": "common.schema.json#/$defs/Timestamp" }
+  }
+}

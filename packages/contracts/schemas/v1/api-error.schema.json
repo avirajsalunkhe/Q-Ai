@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.q-ai.internal/v1/api-error.schema.json",
+  "title": "ApiError",
+  "description": "Standard error body for every non-2xx REST response (RFC 9457 problem-details compatible fields plus Q-AI extensions). Content-Type: application/problem+json.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["type", "title", "status", "code", "correlationId", "timestamp"],
+  "properties": {
+    "type": {
+      "type": "string",
+      "description": "URI reference identifying the problem type."
+    },
+    "title": { "type": "string" },
+    "status": { "type": "integer", "minimum": 400, "maximum": 599 },
+    "detail": { "type": "string" },
+    "instance": { "type": "string", "description": "Request path." },
+    "code": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]{2,63}$",
+      "description": "Stable machine-readable error code."
+    },
+    "correlationId": { "$ref": "common.schema.json#/$defs/CorrelationId" },
+    "timestamp": { "$ref": "common.schema.json#/$defs/Timestamp" },
+    "fieldErrors": {
+      "type": "array",
+      "items": {
+        "title": "FieldError",
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["field", "message"],
+        "properties": {
+          "field": { "type": "string" },
+          "message": { "type": "string" }
+        }
+      }
+    }
+  }
+}

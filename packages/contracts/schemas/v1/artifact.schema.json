@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.q-ai.internal/v1/artifact.schema.json",
+  "title": "Artifact",
+  "description": "Metadata for a stored file. Location is (projectId, storageArea, storageKey); the physical path is resolved only by the storage service.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "projectId",
+    "kind",
+    "storageArea",
+    "storageKey",
+    "contentType",
+    "sizeBytes",
+    "sha256",
+    "createdAt"
+  ],
+  "properties": {
+    "id": { "$ref": "common.schema.json#/$defs/Uuid" },
+    "projectId": { "$ref": "common.schema.json#/$defs/Uuid" },
+    "jobId": { "$ref": "common.schema.json#/$defs/Uuid" },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "SCREENSHOT",
+        "VIDEO",
+        "TRACE",
+        "LOG",
+        "DOM_SNAPSHOT",
+        "REPORT",
+        "SCRIPT",
+        "MANIFEST",
+        "OTHER"
+      ]
+    },
+    "storageArea": { "$ref": "common.schema.json#/$defs/StorageArea" },
+    "storageKey": {
+      "type": "string",
+      "maxLength": 512,
+      "pattern": "^(?!.*(^|/)\\.\\.?(/|$))[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$"
+    },
+    "contentType": { "type": "string", "maxLength": 127 },
+    "sizeBytes": { "type": "integer", "minimum": 0 },
+    "sha256": { "$ref": "common.schema.json#/$defs/Sha256" },
+    "createdAt": { "$ref": "common.schema.json#/$defs/Timestamp" },
+    "retentionUntil": { "$ref": "common.schema.json#/$defs/Timestamp" }
+  }
+}

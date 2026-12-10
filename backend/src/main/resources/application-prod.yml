@@ -1,0 +1,15 @@
+# Production: every setting comes from the environment; API docs UI is off; health details hidden.
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+management:
+  endpoint:
+    health:
+      show-details: never
+
+qai:
+  storage:
+    root: ${QAI_STORAGE_ROOT}

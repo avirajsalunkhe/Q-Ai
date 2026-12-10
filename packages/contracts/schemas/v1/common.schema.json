@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.q-ai.internal/v1/common.schema.json",
+  "title": "Common",
+  "description": "Shared primitive definitions for Q-AI v1 contracts. Referenced by every other v1 schema.",
+  "$defs": {
+    "Uuid": {
+      "title": "Uuid",
+      "description": "Stable identifier. Lower-case canonical UUID (Q-AI issues time-ordered UUIDv7).",
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "Timestamp": {
+      "title": "Timestamp",
+      "description": "UTC instant in RFC 3339 format. Must end with 'Z'.",
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    },
+    "CorrelationId": {
+      "title": "CorrelationId",
+      "description": "Request/flow correlation identifier propagated through HTTP (X-Correlation-Id), streams and logs.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._:-]{8,128}$"
+    },
+    "Key": {
+      "title": "Key",
+      "description": "Human-readable, URL-safe key, unique within its scope.",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,62}$"
+    },
+    "JobState": {
+      "title": "JobState",
+      "description": "Lifecycle state of any asynchronous job. Valid transitions are defined in job-states.json.",
+      "type": "string",
+      "enum": [
+        "QUEUED",
+        "RUNNING",
+        "PAUSED",
+        "CANCELLING",
+        "CANCELLED",
+        "SUCCEEDED",
+        "PARTIALLY_SUCCEEDED",
+        "FAILED"
+      ]
+    },
+    "JobOutcome": {
+      "title": "JobOutcome",
+      "description": "Outcome a worker reports when it releases a job.",
+      "type": "string",
+      "enum": [
+        "SUCCEEDED",
+        "PARTIALLY_SUCCEEDED",
+        "FAILED",
+        "CANCELLED",
+        "PAUSED"
+      ]
+    },
+    "Queue": {
+      "title": "Queue",
+      "description": "Worker queue. Each queue maps to one Redis stream (see streams.json).",
+      "type": "string",
+      "enum": ["ai", "automation"]
+    },
+    "JobType": {
+      "title": "JobType",
+      "description": "Dotted job type, e.g. 'system.echo', 'automation.browser-check'.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9-]*)+$",
+      "maxLength": 100
+    },
+    "ErrorInfo": {
+      "title": "ErrorInfo",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message"],
+      "properties": {
+        "code": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{2,63}$" },
+        "message": { "type": "string", "maxLength": 2000 },
+        "retryable": { "type": "boolean", "default": false },
+        "details": { "type": "object" }
+      }
+    },
+    "Actor": {
+      "title": "Actor",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "id"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["USER", "SYSTEM", "WORKER", "AGENT"]
+        },
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 }
+      }
+    },
+    "StorageArea": {
+      "title": "StorageArea",
+      "description": "Logical storage area. Paths are always derived by the storage service, never supplied by users.",
+      "type": "string",
+      "enum": [
+        "TMP_GENERATION",
+        "REPOSITORIES",
+        "EVIDENCE",
+        "EXECUTION_ARTIFACTS",
+        "REPORTS",
+        "QUARANTINE",
+        "MANIFESTS"
+      ]
+    },
+    "Sha256": {
+      "title": "Sha256",
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  }
+}

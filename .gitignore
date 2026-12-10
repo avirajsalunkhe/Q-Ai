@@ -1,0 +1,71 @@
+### Secrets and local environment (never commit) ###
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+**/auth-state*.json
+**/storageState*.json
+
+### Runtime workspace: generated files, repositories, evidence, artifacts ###
+# Only the README and .gitkeep are tracked. Everything Q-AI writes at runtime lives here.
+/workspace/*
+!/workspace/README.md
+!/workspace/.gitkeep
+
+### Node / TypeScript ###
+node_modules/
+dist/
+*.tsbuildinfo
+coverage/
+packages/contracts/src/generated/
+test-results/
+playwright-report/
+blob-report/
+.vite/
+
+### Java / Maven ###
+target/
+!.mvn/wrapper/maven-wrapper.jar
+*.class
+hs_err_pid*
+
+### Logs ###
+logs/
+*.log
+
+### IntelliJ IDEA ###
+.idea/
+*.iml
+out/
+!**/src/main/**/out/
+!**/src/test/**/out/
+.kotlin
+
+### Eclipse ###
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+bin/
+!**/src/main/**/bin/
+!**/src/test/**/bin/
+
+### NetBeans ###
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+
+### VS Code ###
+.vscode/
+
+### OS ###
+.DS_Store
+Thumbs.db

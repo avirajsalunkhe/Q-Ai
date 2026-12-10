@@ -1,0 +1,26 @@
+{
+  "name": "q-ai",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Q-AI: AI-powered QA automation platform (monorepo root for the TypeScript workspaces)",
+  "license": "UNLICENSED",
+  "type": "module",
+  "engines": {
+    "node": ">=24.0.0",
+    "npm": ">=10.0.0"
+  },
+  "workspaces": [
+    "packages/contracts",
+    "packages/worker-runtime",
+    "ai-engine",
+    "automation-engine",
+    "frontend"
+  ],
+  "scripts": {
+    "build": "npm run build -w @qai/contracts -w @qai/worker-runtime && npm run build -w @qai/ai-engine -w @qai/automation-engine -w @qai/frontend",
+    "typecheck": "npm run build -w @qai/contracts -w @qai/worker-runtime && npm run typecheck --workspaces --if-present",
+    "test": "npm run build -w @qai/contracts -w @qai/worker-runtime && npm run test --workspaces --if-present",
+    "contracts:generate": "npm run generate -w @qai/contracts",
+    "smoke": "node scripts/smoke-test.mjs"
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.q-ai.internal/v1/application-event.schema.json",
+  "title": "ApplicationEvent",
+  "description": "Domain event envelope. Persisted in application_events and delivered at-least-once through the outbox to the qai:events stream. Consumers must de-duplicate on eventId.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "eventId",
+    "eventType",
+    "schemaVersion",
+    "occurredAt",
+    "correlationId",
+    "source",
+    "payload"
+  ],
+  "properties": {
+    "eventId": { "$ref": "common.schema.json#/$defs/Uuid" },
+    "eventType": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*(\\.[a-z][a-z0-9_-]*)+$",
+      "maxLength": 100,
+      "description": "Dotted name, e.g. job.state_changed. Catalogue in docs/EVENT_CONTRACTS.md."
+    },
+    "schemaVersion": { "type": "integer", "minimum": 1 },
+    "occurredAt": { "$ref": "common.schema.json#/$defs/Timestamp" },
+    "correlationId": { "$ref": "common.schema.json#/$defs/CorrelationId" },
+    "projectId": { "$ref": "common.schema.json#/$defs/Uuid" },
+    "jobId": { "$ref": "common.schema.json#/$defs/Uuid" },
+    "source": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{1,63}$",
+      "description": "Emitting module, e.g. orchestration."
+    },
+    "payload": { "type": "object" }
+  }
+}

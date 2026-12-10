@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.q-ai.internal/v1/test-case.schema.json",
+  "title": "TestCase",
+  "description": "A human-readable test case. Every change creates an immutable row in test_case_versions; currentVersion points at the latest.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "projectId",
+    "key",
+    "title",
+    "priority",
+    "status",
+    "source",
+    "currentVersion",
+    "steps",
+    "createdAt",
+    "updatedAt"
+  ],
+  "properties": {
+    "id": { "$ref": "common.schema.json#/$defs/Uuid" },
+    "projectId": { "$ref": "common.schema.json#/$defs/Uuid" },
+    "moduleId": { "$ref": "common.schema.json#/$defs/Uuid" },
+    "key": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9]{1,15}-[0-9]{1,9}$",
+      "description": "e.g. TC-42"
+    },
+    "title": { "type": "string", "minLength": 1, "maxLength": 500 },
+    "description": { "type": "string", "maxLength": 10000 },
+    "preconditions": { "type": "string", "maxLength": 10000 },
+    "priority": { "type": "string", "enum": ["P0", "P1", "P2", "P3"] },
+    "status": {
+      "type": "string",
+      "enum": ["DRAFT", "ACTIVE", "DEPRECATED", "ARCHIVED"]
+    },
+    "source": { "type": "string", "enum": ["MANUAL", "GENERATED", "IMPORTED"] },
+    "currentVersion": { "type": "integer", "minimum": 1 },
+    "steps": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "title": "TestStep",
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["order", "action"],
+        "properties": {
+          "order": { "type": "integer", "minimum": 1 },
+          "action": { "type": "string", "minLength": 1, "maxLength": 2000 },
+          "expected": { "type": "string", "maxLength": 2000 }
+        }
+      }
+    },
+    "tags": {
+      "type": "array",
+      "items": { "type": "string", "maxLength": 64 },
+      "maxItems": 50,
+      "uniqueItems": true
+    },
+    "createdAt": { "$ref": "common.schema.json#/$defs/Timestamp" },
+    "updatedAt": { "$ref": "common.schema.json#/$defs/Timestamp" }
+  }
+}

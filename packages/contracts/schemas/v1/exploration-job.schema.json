@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.q-ai.internal/v1/exploration-job.schema.json",
+  "title": "ExplorationJob",
+  "description": "Autonomous exploration of an environment. id equals the orchestration job id (shared primary key).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "projectId",
+    "environmentId",
+    "state",
+    "scope",
+    "correlationId",
+    "createdAt",
+    "updatedAt"
+  ],
+  "properties": {
+    "id": { "$ref": "common.schema.json#/$defs/Uuid" },
+    "projectId": { "$ref": "common.schema.json#/$defs/Uuid" },
+    "environmentId": { "$ref": "common.schema.json#/$defs/Uuid" },
+    "state": { "$ref": "common.schema.json#/$defs/JobState" },
+    "scope": {
+      "title": "ExplorationScope",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["startUrl"],
+      "properties": {
+        "startUrl": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https?://",
+          "maxLength": 2048
+        },
+        "allowedHosts": {
+          "type": "array",
+          "items": { "type": "string", "maxLength": 253 },
+          "maxItems": 50
+        },
+        "maxDepth": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20,
+          "default": 3
+        },
+        "maxPages": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5000,
+          "default": 100
+        }
+      }
+    },
+    "stats": {
+      "title": "ExplorationStats",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "pagesVisited": { "type": "integer", "minimum": 0 },
+        "modulesFound": { "type": "integer", "minimum": 0 },
+        "evidenceCount": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "correlationId": { "$ref": "common.schema.json#/$defs/CorrelationId" },
+    "createdAt": { "$ref": "common.schema.json#/$defs/Timestamp" },
+    "updatedAt": { "$ref": "common.schema.json#/$defs/Timestamp" },
+    "startedAt": { "$ref": "common.schema.json#/$defs/Timestamp" },
+    "finishedAt": { "$ref": "common.schema.json#/$defs/Timestamp" }
+  }
+}

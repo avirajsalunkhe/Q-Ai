@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.q-ai.internal/v1/worker-protocol.schema.json",
+  "title": "WorkerProtocol",
+  "description": "Request/response bodies of the internal worker API (/internal/v1/...). Authenticated with the X-Qai-Internal-Token header.",
+  "$defs": {
+    "SubmitJobRequest": {
+      "title": "SubmitJobRequest",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "queue"],
+      "properties": {
+        "projectId": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "type": { "$ref": "common.schema.json#/$defs/JobType" },
+        "queue": { "$ref": "common.schema.json#/$defs/Queue" },
+        "payload": { "type": "object" },
+        "priority": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9,
+          "default": 5
+        },
+        "maxAttempts": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20,
+          "default": 3
+        },
+        "idempotencyKey": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$"
+        }
+      }
+    },
+    "LeaseRequest": {
+      "title": "LeaseRequest",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["workerId"],
+      "properties": {
+        "workerId": { "type": "string", "pattern": "^[A-Za-z0-9._:-]{3,128}$" },
+        "leaseSeconds": { "type": "integer", "minimum": 5, "maximum": 600 }
+      }
+    },
+    "HeartbeatRequest": {
+      "title": "HeartbeatRequest",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["workerId"],
+      "properties": {
+        "workerId": { "type": "string", "pattern": "^[A-Za-z0-9._:-]{3,128}$" },
+        "leaseSeconds": { "type": "integer", "minimum": 5, "maximum": 600 },
+        "progress": { "type": "object" }
+      }
+    },
+    "HeartbeatResponse": {
+      "title": "HeartbeatResponse",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "jobId",
+        "state",
+        "leaseExpiresAt",
+        "cancelRequested",
+        "pauseRequested"
+      ],
+      "properties": {
+        "jobId": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "state": { "$ref": "common.schema.json#/$defs/JobState" },
+        "leaseExpiresAt": { "$ref": "common.schema.json#/$defs/Timestamp" },
+        "cancelRequested": {
+          "type": "boolean",
+          "description": "Cancellation token: the worker must stop and complete with outcome CANCELLED."
+        },
+        "pauseRequested": {
+          "type": "boolean",
+          "description": "The worker should checkpoint and complete with outcome PAUSED."
+        }
+      }
+    },
+    "CompleteRequest": {
+      "title": "CompleteRequest",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["workerId", "outcome"],
+      "properties": {
+        "workerId": { "type": "string", "pattern": "^[A-Za-z0-9._:-]{3,128}$" },
+        "outcome": { "$ref": "common.schema.json#/$defs/JobOutcome" },
+        "result": { "type": "object" },
+        "checkpoint": { "type": "object" },
+        "error": { "$ref": "common.schema.json#/$defs/ErrorInfo" }
+      }
+    },
+    "WorkerHeartbeat": {
+      "title": "WorkerHeartbeat",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "workerId",
+        "service",
+        "queues",
+        "concurrency",
+        "activeJobs",
+        "version"
+      ],
+      "properties": {
+        "workerId": { "type": "string", "pattern": "^[A-Za-z0-9._:-]{3,128}$" },
+        "service": {
+          "type": "string",
+          "enum": ["ai-engine", "automation-engine", "backend"]
+        },
+        "queues": {
+          "type": "array",
+          "items": { "$ref": "common.schema.json#/$defs/Queue" },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "concurrency": { "type": "integer", "minimum": 1, "maximum": 64 },
+        "activeJobs": { "type": "integer", "minimum": 0 },
+        "version": { "type": "string", "maxLength": 64 },
+        "hostname": { "type": "string", "maxLength": 255 }
+      }
+    }
+  }
+}

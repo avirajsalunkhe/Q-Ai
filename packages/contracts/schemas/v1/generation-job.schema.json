@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.q-ai.internal/v1/generation-job.schema.json",
+  "title": "GenerationJob",
+  "description": "AI generation of test cases or scripts. id equals the orchestration job id. Output is proposed as a ChangeSet, never applied directly.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "projectId",
+    "kind",
+    "state",
+    "correlationId",
+    "createdAt",
+    "updatedAt"
+  ],
+  "properties": {
+    "id": { "$ref": "common.schema.json#/$defs/Uuid" },
+    "projectId": { "$ref": "common.schema.json#/$defs/Uuid" },
+    "kind": { "type": "string", "enum": ["TEST_CASES", "TEST_SCRIPTS"] },
+    "state": { "$ref": "common.schema.json#/$defs/JobState" },
+    "moduleIds": {
+      "type": "array",
+      "items": { "$ref": "common.schema.json#/$defs/Uuid" },
+      "maxItems": 500
+    },
+    "testCaseIds": {
+      "type": "array",
+      "items": { "$ref": "common.schema.json#/$defs/Uuid" },
+      "maxItems": 500
+    },
+    "changeSetId": { "$ref": "common.schema.json#/$defs/Uuid" },
+    "summary": {
+      "title": "GenerationSummary",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "proposed": { "type": "integer", "minimum": 0 },
+        "rejected": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "correlationId": { "$ref": "common.schema.json#/$defs/CorrelationId" },
+    "createdAt": { "$ref": "common.schema.json#/$defs/Timestamp" },
+    "updatedAt": { "$ref": "common.schema.json#/$defs/Timestamp" },
+    "startedAt": { "$ref": "common.schema.json#/$defs/Timestamp" },
+    "finishedAt": { "$ref": "common.schema.json#/$defs/Timestamp" }
+  }
+}

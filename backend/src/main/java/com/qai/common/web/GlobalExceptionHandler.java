@@ -1,0 +1,240 @@
+package com.qai.common.web;
+
+import com.qai.common.error.ErrorCode;
+import com.qai.common.error.QaiException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.ConstraintViolationException;
+import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingRequestHeaderException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
+
+/**
+ * Central exception handling: every error leaves the API as an {@link ApiError} with a stable code and the
+ * correlation id. Unexpected exceptions are logged with their stack trace but never leak details to the client.
+ */
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(
+        GlobalExceptionHandler.class
+    );
+    private static final MediaType PROBLEM_JSON = MediaType.parseMediaType(
+        ApiError.MEDIA_TYPE
+    );
+
+    @ExceptionHandler(QaiException.class)
+    ResponseEntity<ApiError> handleQai(
+        QaiException ex,
+        HttpServletRequest request
+    ) {
+        if (ex.code().status().is5xxServerError()) {
+            log.error("Request failed: {}", ex.getMessage(), ex);
+        } else {
+            log.info(
+                "Request rejected: code={} detail={}",
+                ex.code(),
+                ex.getMessage()
+            );
+        }
+        return respond(
+            ApiErrors.of(ex.code(), ex.getMessage(), request.getRequestURI())
+        );
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    ResponseEntity<ApiError> handleBodyValidation(
+        MethodArgumentNotValidException ex,
+        HttpServletRequest request
+    ) {
+        List<ApiError.FieldError> fields = ex
+            .getBindingResult()
+            .getFieldErrors()
+            .stream()
+            .map(f ->
+                new ApiError.FieldError(f.getField(), f.getDefaultMessage())
+            )
+            .toList();
+        return respond(
+            ApiErrors.of(
+                ErrorCode.VALIDATION_FAILED,
+                "One or more fields are invalid",
+                request.getRequestURI(),
+                fields
+            )
+        );
+    }
+
+    @ExceptionHandler(HandlerMethodValidationException.class)
+    ResponseEntity<ApiError> handleParameterValidation(
+        HandlerMethodValidationException ex,
+        HttpServletRequest request
+    ) {
+        List<ApiError.FieldError> fields = ex
+            .getParameterValidationResults()
+            .stream()
+            .flatMap(r ->
+                r
+                    .getResolvableErrors()
+                    .stream()
+                    .map(e ->
+                        new ApiError.FieldError(
+                            r.getMethodParameter().getParameterName(),
+                            e.getDefaultMessage()
+                        )
+                    )
+            )
+            .toList();
+        return respond(
+            ApiErrors.of(
+                ErrorCode.VALIDATION_FAILED,
+                "One or more parameters are invalid",
+                request.getRequestURI(),
+                fields
+            )
+        );
+    }
+
+    @ExceptionHandler(ConstraintViolationException.class)
+    ResponseEntity<ApiError> handleConstraint(
+        ConstraintViolationException ex,
+        HttpServletRequest request
+    ) {
+        List<ApiError.FieldError> fields = ex
+            .getConstraintViolations()
+            .stream()
+            .map(v ->
+                new ApiError.FieldError(
+                    v.getPropertyPath().toString(),
+                    v.getMessage()
+                )
+            )
+            .toList();
+        return respond(
+            ApiErrors.of(
+                ErrorCode.VALIDATION_FAILED,
+                "One or more values are invalid",
+                request.getRequestURI(),
+                fields
+            )
+        );
+    }
+
+    @ExceptionHandler({
+        HttpMessageNotReadableException.class,
+        MissingRequestHeaderException.class,
+        MethodArgumentTypeMismatchException.class,
+    })
+    ResponseEntity<ApiError> handleMalformed(
+        Exception ex,
+        HttpServletRequest request
+    ) {
+        String detail =
+            ex instanceof MissingRequestHeaderException m
+                ? "Missing required header " + m.getHeaderName()
+                : ex instanceof MethodArgumentTypeMismatchException t
+                  ? "Invalid value for parameter " + t.getName()
+                  : "Request body is missing or not valid JSON";
+        return respond(
+            ApiErrors.of(
+                ErrorCode.MALFORMED_REQUEST,
+                detail,
+                request.getRequestURI()
+            )
+        );
+    }
+
+    @ExceptionHandler(NoResourceFoundException.class)
+    ResponseEntity<ApiError> handleNoResource(
+        NoResourceFoundException ex,
+        HttpServletRequest request
+    ) {
+        return respond(
+            ApiErrors.of(
+                ErrorCode.NOT_FOUND,
+                "No endpoint at this path",
+                request.getRequestURI()
+            )
+        );
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    ResponseEntity<ApiError> handleMethod(
+        HttpRequestMethodNotSupportedException ex,
+        HttpServletRequest request
+    ) {
+        return respond(
+            ApiErrors.of(
+                ErrorCode.METHOD_NOT_ALLOWED,
+                ex.getMethod() + " is not supported here",
+                request.getRequestURI()
+            )
+        );
+    }
+
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    ResponseEntity<ApiError> handleMediaType(
+        HttpMediaTypeNotSupportedException ex,
+        HttpServletRequest request
+    ) {
+        return respond(
+            ApiErrors.of(
+                ErrorCode.UNSUPPORTED_MEDIA_TYPE,
+                "Use Content-Type: application/json",
+                request.getRequestURI()
+            )
+        );
+    }
+
+    @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
+    ResponseEntity<ApiError> handleOptimisticLock(
+        ObjectOptimisticLockingFailureException ex,
+        HttpServletRequest request
+    ) {
+        return respond(
+            ApiErrors.of(
+                ErrorCode.CONFLICT,
+                "The resource was modified concurrently; retry",
+                request.getRequestURI()
+            )
+        );
+    }
+
+    @ExceptionHandler(Exception.class)
+    ResponseEntity<ApiError> handleUnexpected(
+        Exception ex,
+        HttpServletRequest request
+    ) {
+        log.error(
+            "Unhandled exception on {} {}",
+            request.getMethod(),
+            request.getRequestURI(),
+            ex
+        );
+        return respond(
+            ApiErrors.of(
+                ErrorCode.INTERNAL_ERROR,
+                "An unexpected error occurred",
+                request.getRequestURI()
+            )
+        );
+    }
+
+    private static ResponseEntity<ApiError> respond(ApiError body) {
+        return ResponseEntity.status(body.status())
+            .contentType(PROBLEM_JSON)
+            .body(body);
+    }
+}
