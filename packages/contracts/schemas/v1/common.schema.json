@@ -104,7 +104,9 @@
         "SECURITY",
         "NEGATIVE",
         "BOUNDARY",
-        "END_TO_END"
+        "END_TO_END",
+        "INTEGRATION",
+        "VISUAL"
       ]
     },
     "Browser": {

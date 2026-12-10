@@ -1,12 +1,14 @@
 import { runWorkerService, systemEchoHandler } from "@qai/worker-runtime";
 import { ProviderRegistry } from "./gateway/gateway.js";
 import { defaultAdapterFactory } from "./gateway/providers/index.js";
+import { generationHandler } from "./generation/handler.js";
 import { orchestrationHandler } from "./orchestrator/job.js";
 
 // One registry per process: provider concurrency/rate limits and circuit breakers are shared by all jobs.
+const registry = new ProviderRegistry();
 const orchestrate = orchestrationHandler({
   adapterFactory: defaultAdapterFactory,
-  registry: new ProviderRegistry(),
+  registry,
 });
 
 await runWorkerService("ai-engine", ["ai"], {
@@ -15,4 +17,9 @@ await runWorkerService("ai-engine", ["ai"], {
   "exploration.run": orchestrate,
   // Generic multi-agent jobs (explicit agents, categories and inputs), e.g. failure analysis or maintenance.
   "ai.orchestrate": orchestrate,
+  // Test case generation: deterministic evidence rules plus the design agents (validated by the backend).
+  "generation.test-cases": generationHandler({
+    adapterFactory: defaultAdapterFactory,
+    registry,
+  }),
 });

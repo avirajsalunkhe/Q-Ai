@@ -11,7 +11,10 @@ export type ContextKey =
   | "testCases"
   | "evidence"
   | "changeSets"
-  | "inputs";
+  | "inputs"
+  | "elements"
+  | "endpoints"
+  | "requirements";
 
 export type ToolName = "crawl_application";
 
@@ -68,6 +71,39 @@ const analysis = (
   limits: {
     maxOutputTokens: 8_000,
     maxInputChars: 60_000,
+    maxAttempts: 2,
+    maxToolCalls: 0,
+  },
+  onFailure: "continue",
+});
+
+const DESIGN_RULES =
+  " Propose test cases only for behaviour the evidence or an approved requirement shows; never invent pages, " +
+  "elements, endpoints, rules or outcomes. Cite evidence by the exact ids given (kind PAGE, UI_ELEMENT, " +
+  "API_ENDPOINT, EVIDENCE, REQUIREMENT, MODULE) and the moduleId of the page they belong to. Mark each expectation " +
+  "OBSERVED (seen in the evidence), DOCUMENTED (stated by an approved requirement), INFERRED (a reasonable " +
+  "assumption) or UNKNOWN; list assumptions. Never repeat a scenario already listed in the existing test cases. " +
+  "Report what you could not cover as gaps.";
+
+/** Test-design agent of the generation.test-cases job (runs alone; the backend validates and de-duplicates). */
+const design = (
+  type: AgentType,
+  title: string,
+  responsibilities: string,
+  context: ContextKey[],
+): AgentDefinition => ({
+  type,
+  title,
+  responsibilities: responsibilities + DESIGN_RULES,
+  output: "TestCaseDraftsOutput",
+  tier: "BALANCED",
+  context: ["request", "modules", ...context, "requirements", "testCases"],
+  upstream: [],
+  optionalUpstream: [],
+  tools: [],
+  limits: {
+    maxOutputTokens: 16_000,
+    maxInputChars: 90_000,
     maxAttempts: 2,
     maxToolCalls: 0,
   },
@@ -287,9 +323,76 @@ export const AGENTS: Readonly<Record<AgentType, AgentDefinition>> =
       },
       onFailure: "continue",
     },
+    "ui-rendering-design": design(
+      "ui-rendering-design",
+      "UI rendering test design",
+      "Design UI rendering test cases: pages, headings, landmarks, labels, empty states and content that must be shown.",
+      ["pages", "elements"],
+    ),
+    "ui-functionality-design": design(
+      "ui-functionality-design",
+      "UI functionality test design",
+      "Design functional UI test cases: positive, negative, validation, boundary, empty-state and error-handling scenarios of the observed forms, controls, tabs, filters and tables.",
+      ["pages", "elements"],
+    ),
+    "api-test-design": design(
+      "api-test-design",
+      "API test design",
+      "Design API test cases for the observed or documented endpoints: status codes, response shape, validation, error handling and permissions.",
+      ["endpoints"],
+    ),
+    "integration-test-design": design(
+      "integration-test-design",
+      "Integration test design",
+      "Design integration test cases where a page depends on endpoints: data consistency between what the API returns and what the page shows, and failures of the backing service.",
+      ["pages", "endpoints"],
+    ),
+    "security-test-design": design(
+      "security-test-design",
+      "Security test design",
+      "Design security test cases from the observed role access, session redirects and sensitive inputs: permission, session and input-handling scenarios. Never include attack payloads that could harm a production system; restrict them to non-production environments.",
+      ["pages", "elements", "endpoints"],
+    ),
+    "accessibility-test-design": design(
+      "accessibility-test-design",
+      "Accessibility test design",
+      "Design accessibility test cases: names and roles of controls, labels, headings structure, keyboard operation and focus order of the observed pages.",
+      ["pages", "elements"],
+    ),
+    "visual-regression-design": design(
+      "visual-regression-design",
+      "Visual regression test design",
+      "Design visual regression test cases: stable layouts and states of observed pages worth a screenshot comparison, across browsers and viewports.",
+      ["pages"],
+    ),
+    "performance-test-design": design(
+      "performance-test-design",
+      "Performance test design",
+      "Design performance test cases for observed pages and endpoints: response time budgets, page weight and behaviour under repeated requests. Budgets you cannot see in the evidence are assumptions.",
+      ["pages", "endpoints"],
+    ),
+    "e2e-workflow-design": design(
+      "e2e-workflow-design",
+      "End-to-end workflow test design",
+      "Design end-to-end business workflow test cases that cross pages and modules, following observed navigation and documented user stories and acceptance criteria.",
+      ["pages", "endpoints"],
+    ),
   });
 
 export const AGENT_TYPES = Object.keys(AGENTS) as AgentType[];
+
+/** Design agents of generation.test-cases; never planned by exploration or generic orchestration jobs. */
+export const GENERATION_AGENTS: readonly AgentType[] = [
+  "ui-rendering-design",
+  "ui-functionality-design",
+  "api-test-design",
+  "integration-test-design",
+  "security-test-design",
+  "accessibility-test-design",
+  "visual-regression-design",
+  "performance-test-design",
+  "e2e-workflow-design",
+];
 
 export function isAgentType(v: unknown): v is AgentType {
   return (

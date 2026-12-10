@@ -21,7 +21,16 @@
         "change-detection",
         "failure-analysis",
         "optimization",
-        "maintenance"
+        "maintenance",
+        "ui-rendering-design",
+        "ui-functionality-design",
+        "api-test-design",
+        "integration-test-design",
+        "security-test-design",
+        "accessibility-test-design",
+        "visual-regression-design",
+        "performance-test-design",
+        "e2e-workflow-design"
       ]
     },
     "OrchestratorPlan": {
@@ -422,6 +431,208 @@
               "reason": { "type": "string", "maxLength": 1000 }
             }
           }
+        }
+      }
+    },
+    "TestCaseDraftsOutput": {
+      "title": "TestCaseDraftsOutput",
+      "description": "Test case drafts of a Phase 6 design agent. Every expectation states its basis; ids in moduleId and evidenceRefs must be taken from the supplied data. Use an empty string for an unknown module or role.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["drafts", "gaps"],
+      "properties": {
+        "drafts": {
+          "type": "array",
+          "maxItems": 40,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "title",
+              "description",
+              "intent",
+              "moduleId",
+              "category",
+              "subcategory",
+              "priority",
+              "severity",
+              "tags",
+              "preconditions",
+              "testData",
+              "steps",
+              "expectedResults",
+              "evidenceRefs",
+              "requiredRole",
+              "environmentRestrictions",
+              "mutationRisk",
+              "automationFeasibility",
+              "confidence",
+              "dependencies",
+              "assumptions"
+            ],
+            "properties": {
+              "title": { "type": "string", "maxLength": 300 },
+              "description": { "type": "string", "maxLength": 4000 },
+              "intent": { "type": "string", "maxLength": 500 },
+              "moduleId": { "type": "string", "maxLength": 36 },
+              "category": {
+                "type": "string",
+                "enum": [
+                  "FUNCTIONAL",
+                  "SMOKE",
+                  "REGRESSION",
+                  "UI",
+                  "API",
+                  "ACCESSIBILITY",
+                  "PERFORMANCE",
+                  "SECURITY",
+                  "NEGATIVE",
+                  "BOUNDARY",
+                  "END_TO_END",
+                  "INTEGRATION",
+                  "VISUAL"
+                ]
+              },
+              "subcategory": {
+                "type": "string",
+                "enum": [
+                  "POSITIVE",
+                  "NEGATIVE",
+                  "BOUNDARY_VALUE",
+                  "VALIDATION",
+                  "EMPTY_STATE",
+                  "ERROR_HANDLING",
+                  "PERMISSION",
+                  "SESSION",
+                  "DATA_CONSISTENCY",
+                  "CROSS_BROWSER",
+                  "BUSINESS_WORKFLOW"
+                ]
+              },
+              "priority": {
+                "type": "string",
+                "enum": ["P0", "P1", "P2", "P3"]
+              },
+              "severity": {
+                "type": "string",
+                "enum": ["CRITICAL", "MAJOR", "MINOR", "TRIVIAL"]
+              },
+              "tags": {
+                "type": "array",
+                "maxItems": 10,
+                "items": { "type": "string", "maxLength": 64 }
+              },
+              "preconditions": {
+                "type": "array",
+                "maxItems": 10,
+                "items": { "type": "string", "maxLength": 1000 }
+              },
+              "testData": {
+                "type": "array",
+                "maxItems": 10,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["name", "description", "sensitive"],
+                  "properties": {
+                    "name": { "type": "string", "maxLength": 100 },
+                    "description": { "type": "string", "maxLength": 500 },
+                    "sensitive": { "type": "boolean" }
+                  }
+                }
+              },
+              "steps": {
+                "type": "array",
+                "maxItems": 30,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["action", "expected", "basis"],
+                  "properties": {
+                    "action": { "type": "string", "maxLength": 2000 },
+                    "expected": { "type": "string", "maxLength": 2000 },
+                    "basis": {
+                      "type": "string",
+                      "enum": ["OBSERVED", "DOCUMENTED", "INFERRED", "UNKNOWN"]
+                    }
+                  }
+                }
+              },
+              "expectedResults": {
+                "type": "array",
+                "maxItems": 15,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["text", "basis"],
+                  "properties": {
+                    "text": { "type": "string", "maxLength": 2000 },
+                    "basis": {
+                      "type": "string",
+                      "enum": ["OBSERVED", "DOCUMENTED", "INFERRED", "UNKNOWN"]
+                    }
+                  }
+                }
+              },
+              "evidenceRefs": {
+                "type": "array",
+                "maxItems": 20,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["kind", "id"],
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "MODULE",
+                        "PAGE",
+                        "UI_ELEMENT",
+                        "API_ENDPOINT",
+                        "EVIDENCE",
+                        "REQUIREMENT",
+                        "TEST_CASE"
+                      ]
+                    },
+                    "id": { "type": "string", "maxLength": 36 }
+                  }
+                }
+              },
+              "requiredRole": { "type": "string", "maxLength": 100 },
+              "environmentRestrictions": {
+                "type": "array",
+                "maxItems": 10,
+                "items": { "type": "string", "maxLength": 100 }
+              },
+              "mutationRisk": {
+                "type": "string",
+                "enum": ["NONE", "LOW", "HIGH", "DESTRUCTIVE"]
+              },
+              "automationFeasibility": {
+                "type": "string",
+                "enum": ["AUTOMATABLE", "PARTIAL", "MANUAL_ONLY"]
+              },
+              "confidence": {
+                "type": "string",
+                "enum": ["HIGH", "MEDIUM", "LOW"]
+              },
+              "dependencies": {
+                "type": "array",
+                "maxItems": 10,
+                "items": { "type": "string", "maxLength": 300 }
+              },
+              "assumptions": {
+                "type": "array",
+                "maxItems": 10,
+                "items": { "type": "string", "maxLength": 1000 }
+              }
+            }
+          }
+        },
+        "gaps": {
+          "type": "array",
+          "maxItems": 30,
+          "items": { "type": "string", "maxLength": 500 }
         }
       }
     }

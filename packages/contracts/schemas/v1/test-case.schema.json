@@ -2,64 +2,405 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://contracts.q-ai.internal/v1/test-case.schema.json",
   "title": "TestCase",
-  "description": "A human-readable test case. Every change creates an immutable row in test_case_versions; currentVersion points at the latest.",
+  "description": "A human-readable test case (Phase 6). id and key are stable for its whole life; every content change creates an immutable version (currentVersion). A case is one scenario: (moduleId, fingerprint) identifies it.",
   "type": "object",
   "additionalProperties": false,
   "required": [
     "id",
     "projectId",
     "key",
-    "title",
-    "priority",
     "status",
     "source",
     "currentVersion",
-    "steps",
+    "content",
+    "scriptCount",
     "createdAt",
     "updatedAt"
   ],
   "properties": {
     "id": { "$ref": "common.schema.json#/$defs/Uuid" },
     "projectId": { "$ref": "common.schema.json#/$defs/Uuid" },
-    "moduleId": { "$ref": "common.schema.json#/$defs/Uuid" },
     "key": {
       "type": "string",
       "pattern": "^[A-Z][A-Z0-9]{1,15}-[0-9]{1,9}$",
       "description": "e.g. TC-42"
     },
-    "title": { "type": "string", "minLength": 1, "maxLength": 500 },
-    "description": { "type": "string", "maxLength": 10000 },
-    "preconditions": { "type": "string", "maxLength": 10000 },
-    "priority": { "type": "string", "enum": ["P0", "P1", "P2", "P3"] },
-    "category": { "$ref": "common.schema.json#/$defs/TestCategory" },
-    "status": {
-      "type": "string",
-      "enum": ["DRAFT", "ACTIVE", "DEPRECATED", "ARCHIVED"]
-    },
+    "moduleId": { "$ref": "common.schema.json#/$defs/Uuid" },
+    "modulePath": { "type": "string", "maxLength": 1000 },
+    "status": { "$ref": "#/$defs/TestCaseStatus" },
+    "blockedReason": { "type": "string", "maxLength": 500 },
     "source": { "type": "string", "enum": ["MANUAL", "GENERATED", "IMPORTED"] },
     "currentVersion": { "type": "integer", "minimum": 1 },
-    "steps": {
+    "fingerprint": { "$ref": "#/$defs/Sha256" },
+    "contentSha256": { "$ref": "#/$defs/Sha256" },
+    "basis": { "$ref": "#/$defs/EvidenceBasis" },
+    "content": { "$ref": "#/$defs/TestCaseContent" },
+    "scriptCount": { "type": "integer", "minimum": 0 },
+    "similar": {
       "type": "array",
-      "maxItems": 200,
-      "items": {
-        "title": "TestStep",
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["order", "action"],
-        "properties": {
-          "order": { "type": "integer", "minimum": 1 },
-          "action": { "type": "string", "minLength": 1, "maxLength": 2000 },
-          "expected": { "type": "string", "maxLength": 2000 }
-        }
-      }
-    },
-    "tags": {
-      "type": "array",
-      "items": { "type": "string", "maxLength": 64 },
-      "maxItems": 50,
-      "uniqueItems": true
+      "maxItems": 20,
+      "items": { "$ref": "#/$defs/SimilarCase" }
     },
     "createdAt": { "$ref": "common.schema.json#/$defs/Timestamp" },
     "updatedAt": { "$ref": "common.schema.json#/$defs/Timestamp" }
+  },
+  "$defs": {
+    "Sha256": {
+      "title": "Sha256",
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "TestCaseStatus": {
+      "title": "TestCaseStatus",
+      "type": "string",
+      "enum": [
+        "DRAFT",
+        "VALIDATED",
+        "READY_FOR_AUTOMATION",
+        "AUTOMATED",
+        "BLOCKED",
+        "DEPRECATED",
+        "ARCHIVED"
+      ]
+    },
+    "ScenarioType": {
+      "title": "ScenarioType",
+      "type": "string",
+      "enum": [
+        "POSITIVE",
+        "NEGATIVE",
+        "BOUNDARY_VALUE",
+        "VALIDATION",
+        "EMPTY_STATE",
+        "ERROR_HANDLING",
+        "PERMISSION",
+        "SESSION",
+        "DATA_CONSISTENCY",
+        "CROSS_BROWSER",
+        "BUSINESS_WORKFLOW"
+      ]
+    },
+    "Severity": {
+      "title": "Severity",
+      "type": "string",
+      "enum": ["CRITICAL", "MAJOR", "MINOR", "TRIVIAL"]
+    },
+    "Priority": {
+      "title": "Priority",
+      "type": "string",
+      "enum": ["P0", "P1", "P2", "P3"]
+    },
+    "EvidenceBasis": {
+      "title": "EvidenceBasis",
+      "description": "Where an expectation comes from. Only OBSERVED and DOCUMENTED expectations are executable assertions; INFERRED and UNKNOWN ones are unverified assumptions.",
+      "type": "string",
+      "enum": ["OBSERVED", "DOCUMENTED", "INFERRED", "UNKNOWN"]
+    },
+    "MutationRisk": {
+      "title": "MutationRisk",
+      "description": "NONE: read-only. LOW: changes data of the tester only. HIGH: creates or changes shared data. DESTRUCTIVE: deletes or irreversibly changes data.",
+      "type": "string",
+      "enum": ["NONE", "LOW", "HIGH", "DESTRUCTIVE"]
+    },
+    "AutomationFeasibility": {
+      "title": "AutomationFeasibility",
+      "type": "string",
+      "enum": ["AUTOMATABLE", "PARTIAL", "MANUAL_ONLY"]
+    },
+    "Confidence": {
+      "title": "Confidence",
+      "type": "string",
+      "enum": ["HIGH", "MEDIUM", "LOW"]
+    },
+    "EvidenceRefKind": {
+      "title": "EvidenceRefKind",
+      "type": "string",
+      "enum": [
+        "MODULE",
+        "PAGE",
+        "UI_ELEMENT",
+        "API_ENDPOINT",
+        "EVIDENCE",
+        "REQUIREMENT",
+        "TEST_CASE"
+      ]
+    },
+    "EvidenceRef": {
+      "title": "EvidenceRef",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id"],
+      "properties": {
+        "kind": { "$ref": "#/$defs/EvidenceRefKind" },
+        "id": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "label": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Display text resolved by the backend (read only)."
+        }
+      }
+    },
+    "TestStep": {
+      "title": "TestStep",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["order", "action"],
+      "properties": {
+        "order": { "type": "integer", "minimum": 1, "maximum": 100 },
+        "action": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "expected": { "type": "string", "maxLength": 2000 },
+        "basis": { "$ref": "#/$defs/EvidenceBasis" }
+      }
+    },
+    "ExpectedResult": {
+      "title": "ExpectedResult",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text", "basis"],
+      "properties": {
+        "text": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "basis": { "$ref": "#/$defs/EvidenceBasis" },
+        "executable": {
+          "type": "boolean",
+          "description": "Derived (read only): true only for OBSERVED or DOCUMENTED expectations."
+        }
+      }
+    },
+    "TestDataItem": {
+      "title": "TestDataItem",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "description"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 500 },
+        "sensitive": {
+          "type": "boolean",
+          "description": "The value must come from a credential or a placeholder, never from the case."
+        }
+      }
+    },
+    "TestCaseContent": {
+      "title": "TestCaseContent",
+      "description": "The versioned body of a test case.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "category",
+        "subcategory",
+        "priority",
+        "severity",
+        "steps",
+        "expectedResults",
+        "mutationRisk",
+        "automationFeasibility",
+        "confidence"
+      ],
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "description": { "type": "string", "maxLength": 4000 },
+        "intent": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "The testing objective; part of the scenario fingerprint (defaults to the title)."
+        },
+        "category": { "$ref": "common.schema.json#/$defs/TestCategory" },
+        "subcategory": { "$ref": "#/$defs/ScenarioType" },
+        "priority": { "$ref": "#/$defs/Priority" },
+        "severity": { "$ref": "#/$defs/Severity" },
+        "tags": {
+          "type": "array",
+          "maxItems": 30,
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1, "maxLength": 64 }
+        },
+        "preconditions": {
+          "type": "array",
+          "maxItems": 20,
+          "items": { "type": "string", "minLength": 1, "maxLength": 1000 }
+        },
+        "testData": {
+          "type": "array",
+          "maxItems": 30,
+          "items": { "$ref": "#/$defs/TestDataItem" }
+        },
+        "steps": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 100,
+          "items": { "$ref": "#/$defs/TestStep" }
+        },
+        "expectedResults": {
+          "type": "array",
+          "maxItems": 30,
+          "items": { "$ref": "#/$defs/ExpectedResult" }
+        },
+        "evidenceRefs": {
+          "type": "array",
+          "maxItems": 50,
+          "items": { "$ref": "#/$defs/EvidenceRef" }
+        },
+        "requiredRole": { "type": "string", "maxLength": 100 },
+        "environmentRestrictions": {
+          "type": "array",
+          "maxItems": 10,
+          "items": { "type": "string", "minLength": 1, "maxLength": 100 }
+        },
+        "mutationRisk": { "$ref": "#/$defs/MutationRisk" },
+        "automationFeasibility": { "$ref": "#/$defs/AutomationFeasibility" },
+        "confidence": { "$ref": "#/$defs/Confidence" },
+        "dependencies": {
+          "type": "array",
+          "maxItems": 20,
+          "items": { "type": "string", "minLength": 1, "maxLength": 300 }
+        },
+        "assumptions": {
+          "type": "array",
+          "maxItems": 20,
+          "description": "Unverified assumptions, stated explicitly.",
+          "items": { "type": "string", "minLength": 1, "maxLength": 1000 }
+        }
+      }
+    },
+    "SimilarCase": {
+      "title": "SimilarCase",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "key", "title", "score"],
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "key": { "type": "string" },
+        "title": { "type": "string" },
+        "score": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+    "TestCaseInput": {
+      "title": "TestCaseInput",
+      "description": "Manual creation or edit. baseVersion is required for edits (optimistic concurrency).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["content"],
+      "properties": {
+        "moduleId": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "content": { "$ref": "#/$defs/TestCaseContent" },
+        "baseVersion": { "type": "integer", "minimum": 1 },
+        "changeNote": { "type": "string", "maxLength": 500 }
+      }
+    },
+    "TestCaseVersion": {
+      "title": "TestCaseVersion",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "content", "createdAt"],
+      "properties": {
+        "version": { "type": "integer", "minimum": 1 },
+        "content": { "$ref": "#/$defs/TestCaseContent" },
+        "contentSha256": { "$ref": "#/$defs/Sha256" },
+        "fingerprint": { "$ref": "#/$defs/Sha256" },
+        "source": {
+          "type": "string",
+          "enum": ["MANUAL", "GENERATED", "IMPORTED"]
+        },
+        "changeNote": { "type": "string", "maxLength": 500 },
+        "generationJobId": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "$ref": "common.schema.json#/$defs/Timestamp" }
+      }
+    },
+    "FieldChange": {
+      "title": "FieldChange",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["field"],
+      "properties": {
+        "field": { "type": "string", "maxLength": 100 },
+        "before": {},
+        "after": {}
+      }
+    },
+    "VersionComparison": {
+      "title": "VersionComparison",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["testCaseId", "from", "to", "changes"],
+      "properties": {
+        "testCaseId": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "from": { "type": "integer", "minimum": 1 },
+        "to": { "type": "integer", "minimum": 1 },
+        "changes": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/FieldChange" }
+        }
+      }
+    },
+    "StatusChange": {
+      "title": "StatusChange",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status"],
+      "properties": {
+        "status": { "$ref": "#/$defs/TestCaseStatus" },
+        "reason": { "type": "string", "maxLength": 500 }
+      }
+    },
+    "BulkAction": {
+      "title": "BulkAction",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ids", "action"],
+      "properties": {
+        "ids": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 500,
+          "uniqueItems": true,
+          "items": { "$ref": "common.schema.json#/$defs/Uuid" }
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "SET_STATUS",
+            "SET_PRIORITY",
+            "ADD_TAGS",
+            "REMOVE_TAGS",
+            "MOVE_MODULE"
+          ]
+        },
+        "status": { "$ref": "#/$defs/TestCaseStatus" },
+        "reason": { "type": "string", "maxLength": 500 },
+        "priority": { "$ref": "#/$defs/Priority" },
+        "tags": {
+          "type": "array",
+          "maxItems": 30,
+          "items": { "type": "string", "minLength": 1, "maxLength": 64 }
+        },
+        "moduleId": { "$ref": "common.schema.json#/$defs/Uuid" }
+      }
+    },
+    "BulkResult": {
+      "title": "BulkResult",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["succeeded", "failed", "results"],
+      "properties": {
+        "succeeded": { "type": "integer", "minimum": 0 },
+        "failed": { "type": "integer", "minimum": 0 },
+        "results": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "ok"],
+            "properties": {
+              "id": { "$ref": "common.schema.json#/$defs/Uuid" },
+              "ok": { "type": "boolean" },
+              "code": { "type": "string", "maxLength": 64 },
+              "message": { "type": "string", "maxLength": 500 }
+            }
+          }
+        }
+      }
+    }
   }
 }

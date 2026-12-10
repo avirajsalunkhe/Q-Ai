@@ -56,10 +56,18 @@
         "title": { "type": "string" },
         "priority": { "type": "string", "enum": ["P0", "P1", "P2", "P3"] },
         "category": { "$ref": "common.schema.json#/$defs/TestCategory" },
-        "status": {
-          "type": "string",
-          "enum": ["DRAFT", "ACTIVE", "DEPRECATED", "ARCHIVED"]
+        "status": { "$ref": "test-case.schema.json#/$defs/TestCaseStatus" },
+        "subcategory": { "$ref": "test-case.schema.json#/$defs/ScenarioType" },
+        "severity": { "$ref": "test-case.schema.json#/$defs/Severity" },
+        "basis": { "$ref": "test-case.schema.json#/$defs/EvidenceBasis" },
+        "mutationRisk": { "$ref": "test-case.schema.json#/$defs/MutationRisk" },
+        "automationFeasibility": {
+          "$ref": "test-case.schema.json#/$defs/AutomationFeasibility"
         },
+        "confidence": { "$ref": "test-case.schema.json#/$defs/Confidence" },
+        "requiredRole": { "type": "string" },
+        "modulePath": { "type": "string" },
+        "tags": { "type": "array", "items": { "type": "string" } },
         "source": {
           "type": "string",
           "enum": ["MANUAL", "GENERATED", "IMPORTED"]

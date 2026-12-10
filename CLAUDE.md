@@ -1,6 +1,6 @@
 # Q-Ai
 
-AI-powered QA automation platform, built in 10 phases. Phases 1 (core architecture + infrastructure), 2 (auth, RBAC, projects/environments, credential vault, SSRF policy), 3 (dashboard UI, project event log + SSE, AI Studio requests, read models), 4 (multi-agent AI engine: gateway, budgets, 14 agents, DAG orchestrator, read-only crawler) and 5 (application discovery: browser manager, safe sign-in, reveal-only exploration, redacted evidence, knowledge graph V12) are complete.
+AI-powered QA automation platform, built in 10 phases. Phases 1 (core architecture + infrastructure), 2 (auth, RBAC, projects/environments, credential vault, SSRF policy), 3 (dashboard UI, project event log + SSE, AI Studio requests, read models), 4 (multi-agent AI engine: gateway, budgets, 14 agents, DAG orchestrator, read-only crawler) 5 (application discovery: browser manager, safe sign-in, reveal-only exploration, redacted evidence, knowledge graph V12) and 6 (evidence-based test case generation: 9 design agents + deterministic rules on job `generation.test-cases`, fingerprint dedup, lifecycle/versions, requirements, xlsx/csv/json import-export, coverage/traceability, V13) are complete.
 Read `AGENTS.md` (rules) and `docs/IMPLEMENTATION_STATUS.md` / `docs/PHASE_HANDOFF.md` (state, next steps) first.
 
 ## Stack

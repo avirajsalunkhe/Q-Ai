@@ -1,0 +1,690 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.q-ai.internal/v1/test-generation.schema.json",
+  "title": "TestGeneration",
+  "description": "Phase 6: evidence-based test case generation (job generation.test_cases on queue ai), requirements, traceability, coverage and import/export.",
+  "$defs": {
+    "GenerationAgent": {
+      "title": "GenerationAgent",
+      "type": "string",
+      "enum": [
+        "ui-rendering-design",
+        "ui-functionality-design",
+        "api-test-design",
+        "integration-test-design",
+        "security-test-design",
+        "accessibility-test-design",
+        "visual-regression-design",
+        "performance-test-design",
+        "e2e-workflow-design"
+      ]
+    },
+    "GenerationSources": {
+      "title": "GenerationSources",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "exploration": {
+          "type": "boolean",
+          "description": "Use the discovered knowledge graph (pages, elements, endpoints, access). Default true."
+        },
+        "explorationJobId": {
+          "$ref": "common.schema.json#/$defs/Uuid",
+          "description": "Restrict exploration evidence to what this discovery run observed."
+        },
+        "url": {
+          "type": "string",
+          "maxLength": 2048,
+          "description": "Restrict exploration evidence to pages of this URL's origin and path."
+        },
+        "prompt": { "type": "string", "maxLength": 8000 },
+        "requirementSourceIds": {
+          "type": "array",
+          "maxItems": 50,
+          "uniqueItems": true,
+          "items": { "$ref": "common.schema.json#/$defs/Uuid" }
+        },
+        "requirementIds": {
+          "type": "array",
+          "maxItems": 500,
+          "uniqueItems": true,
+          "items": { "$ref": "common.schema.json#/$defs/Uuid" }
+        },
+        "allRequirements": {
+          "type": "boolean",
+          "description": "Use every approved requirement of the project. Default false."
+        },
+        "existingTestCases": {
+          "type": "boolean",
+          "description": "Give existing cases to the agents to extend and avoid. Default true."
+        }
+      }
+    },
+    "GenerationRequest": {
+      "title": "GenerationRequest",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sources": { "$ref": "#/$defs/GenerationSources" },
+        "moduleIds": {
+          "type": "array",
+          "maxItems": 100,
+          "uniqueItems": true,
+          "items": { "$ref": "common.schema.json#/$defs/Uuid" }
+        },
+        "categories": {
+          "type": "array",
+          "maxItems": 13,
+          "uniqueItems": true,
+          "items": { "$ref": "common.schema.json#/$defs/TestCategory" }
+        },
+        "scenarioTypes": {
+          "type": "array",
+          "maxItems": 11,
+          "uniqueItems": true,
+          "items": { "$ref": "test-case.schema.json#/$defs/ScenarioType" }
+        },
+        "agents": {
+          "type": "array",
+          "maxItems": 9,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/GenerationAgent" }
+        },
+        "useAi": {
+          "type": "boolean",
+          "description": "Run the AI design agents in addition to the deterministic evidence rules. Default true; without a usable provider only the rules run."
+        },
+        "maxCases": { "type": "integer", "minimum": 1, "maximum": 1000 },
+        "provider": { "type": "string", "maxLength": 64 },
+        "model": { "type": "string", "maxLength": 100 }
+      }
+    },
+    "ContextModule": {
+      "title": "ContextModule",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "path"],
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "name": { "type": "string" },
+        "path": { "type": "string" },
+        "parentId": { "$ref": "common.schema.json#/$defs/Uuid" }
+      }
+    },
+    "ContextPage": {
+      "title": "ContextPage",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "routeKey", "title", "headings", "access"],
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "moduleId": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "routeKey": { "type": "string" },
+        "title": { "type": "string" },
+        "headings": { "type": "array", "items": { "type": "string" } },
+        "breadcrumbs": { "type": "array", "items": { "type": "string" } },
+        "access": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["role", "access"],
+            "properties": {
+              "role": { "type": "string" },
+              "access": { "$ref": "discovery.schema.json#/$defs/PageAccess" },
+              "httpStatus": { "type": "integer" }
+            }
+          }
+        }
+      }
+    },
+    "ContextElement": {
+      "title": "ContextElement",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "pageId", "kind", "name", "locator"],
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "pageId": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "kind": { "$ref": "discovery.schema.json#/$defs/ElementKind" },
+        "role": { "type": "string" },
+        "name": { "type": "string" },
+        "locator": { "type": "string" },
+        "attributes": {
+          "type": "object",
+          "additionalProperties": {
+            "type": ["string", "number", "boolean", "null"]
+          }
+        },
+        "revealedBy": { "type": "string" },
+        "safety": { "type": "string" }
+      }
+    },
+    "ContextEndpoint": {
+      "title": "ContextEndpoint",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "method", "route", "statuses", "blocked"],
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "method": { "type": "string" },
+        "route": { "type": "string" },
+        "statuses": { "type": "array", "items": { "type": "integer" } },
+        "contentType": { "type": "string" },
+        "responseShape": {},
+        "blocked": { "type": "boolean" },
+        "pageIds": {
+          "type": "array",
+          "items": { "$ref": "common.schema.json#/$defs/Uuid" }
+        }
+      }
+    },
+    "ContextRequirement": {
+      "title": "ContextRequirement",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "key", "kind", "title", "status"],
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "key": { "type": "string" },
+        "kind": { "$ref": "#/$defs/RequirementKind" },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "status": { "$ref": "#/$defs/RequirementStatus" },
+        "moduleId": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "parentId": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "externalRef": { "type": "string" }
+      }
+    },
+    "ContextTestCase": {
+      "title": "ContextTestCase",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "key", "title", "status"],
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "key": { "type": "string" },
+        "moduleId": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "title": { "type": "string" },
+        "category": { "type": "string" },
+        "subcategory": { "type": "string" },
+        "status": { "type": "string" }
+      }
+    },
+    "GenerationContext": {
+      "title": "GenerationContext",
+      "description": "Bounded evidence pack a generation job works from (internal, lease-bound). Everything in it is untrusted data.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "jobId",
+        "request",
+        "maxCases",
+        "modules",
+        "pages",
+        "elements",
+        "endpoints",
+        "requirements",
+        "testCases",
+        "truncated"
+      ],
+      "properties": {
+        "jobId": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "request": { "$ref": "#/$defs/GenerationRequest" },
+        "maxCases": { "type": "integer", "minimum": 1 },
+        "modules": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/ContextModule" }
+        },
+        "pages": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/ContextPage" }
+        },
+        "elements": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/ContextElement" }
+        },
+        "endpoints": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/ContextEndpoint" }
+        },
+        "requirements": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/ContextRequirement" }
+        },
+        "testCases": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/ContextTestCase" }
+        },
+        "truncated": {
+          "type": "boolean",
+          "description": "True when a list hit its bound; generation then states the gap."
+        }
+      }
+    },
+    "TestCaseDraft": {
+      "title": "TestCaseDraft",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["agent", "content"],
+      "properties": {
+        "moduleId": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "agent": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "evidence-rules for the deterministic generator, otherwise the design agent."
+        },
+        "content": { "$ref": "test-case.schema.json#/$defs/TestCaseContent" }
+      }
+    },
+    "DraftBatch": {
+      "title": "DraftBatch",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["drafts"],
+      "properties": {
+        "drafts": {
+          "type": "array",
+          "maxItems": 100,
+          "items": { "$ref": "#/$defs/TestCaseDraft" }
+        }
+      }
+    },
+    "GenerationResultStatus": {
+      "title": "GenerationResultStatus",
+      "type": "string",
+      "enum": [
+        "PROPOSED",
+        "ACCEPTED",
+        "REJECTED",
+        "DUPLICATE",
+        "UNCHANGED",
+        "INVALID"
+      ]
+    },
+    "DraftOutcome": {
+      "title": "DraftOutcome",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["index", "status", "resultId"],
+      "properties": {
+        "index": { "type": "integer", "minimum": 0 },
+        "status": { "$ref": "#/$defs/GenerationResultStatus" },
+        "reasonCode": { "type": "string", "maxLength": 32 },
+        "resultId": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "testCaseId": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "testCaseKey": { "type": "string" },
+        "similarCaseId": { "$ref": "common.schema.json#/$defs/Uuid" }
+      }
+    },
+    "GenerationTotals": {
+      "title": "GenerationTotals",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "created",
+        "updated",
+        "unchanged",
+        "duplicate",
+        "proposed",
+        "invalid"
+      ],
+      "properties": {
+        "created": { "type": "integer", "minimum": 0 },
+        "updated": { "type": "integer", "minimum": 0 },
+        "unchanged": { "type": "integer", "minimum": 0 },
+        "duplicate": { "type": "integer", "minimum": 0 },
+        "proposed": { "type": "integer", "minimum": 0 },
+        "invalid": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "DraftBatchResult": {
+      "title": "DraftBatchResult",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["outcomes", "totals"],
+      "properties": {
+        "outcomes": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/DraftOutcome" }
+        },
+        "totals": { "$ref": "#/$defs/GenerationTotals" }
+      }
+    },
+    "GenerationResult": {
+      "title": "GenerationResult",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "generationJobId", "status", "content", "createdAt"],
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "generationJobId": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "status": { "$ref": "#/$defs/GenerationResultStatus" },
+        "reasonCode": { "type": "string" },
+        "agent": { "type": "string" },
+        "moduleId": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "testCaseId": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "testCaseKey": { "type": "string" },
+        "similarCaseId": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "content": { "$ref": "test-case.schema.json#/$defs/TestCaseContent" },
+        "rejectionReason": { "type": "string" },
+        "createdAt": { "$ref": "common.schema.json#/$defs/Timestamp" },
+        "decidedAt": { "$ref": "common.schema.json#/$defs/Timestamp" }
+      }
+    },
+    "GenerationRun": {
+      "title": "GenerationRun",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "state", "input", "createdAt"],
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "state": { "$ref": "common.schema.json#/$defs/JobState" },
+        "input": { "$ref": "#/$defs/GenerationRequest" },
+        "totals": { "$ref": "#/$defs/GenerationTotals" },
+        "createdAt": { "$ref": "common.schema.json#/$defs/Timestamp" },
+        "finishedAt": { "$ref": "common.schema.json#/$defs/Timestamp" }
+      }
+    },
+    "GenerationPolicy": {
+      "title": "GenerationPolicy",
+      "description": "autoAccept stores accepted drafts as DRAFT test cases immediately; the approve* switches hold matching drafts as PROPOSED until a member approves them. Near-duplicates and updates of reviewed cases are always held.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "autoAccept",
+        "approveHighRisk",
+        "approveLowConfidence",
+        "approveUnverified",
+        "maxCasesPerRun"
+      ],
+      "properties": {
+        "autoAccept": { "type": "boolean" },
+        "approveHighRisk": { "type": "boolean" },
+        "approveLowConfidence": { "type": "boolean" },
+        "approveUnverified": { "type": "boolean" },
+        "maxCasesPerRun": { "type": "integer", "minimum": 1, "maximum": 1000 },
+        "updatedAt": { "$ref": "common.schema.json#/$defs/Timestamp" }
+      }
+    },
+    "RequirementSourceKind": {
+      "title": "RequirementSourceKind",
+      "type": "string",
+      "enum": [
+        "USER_STORIES",
+        "ACCEPTANCE_CRITERIA",
+        "REQUIREMENTS",
+        "BUSINESS_RULES",
+        "OPENAPI",
+        "CSV"
+      ]
+    },
+    "RequirementKind": {
+      "title": "RequirementKind",
+      "type": "string",
+      "enum": [
+        "REQUIREMENT",
+        "USER_STORY",
+        "ACCEPTANCE_CRITERION",
+        "BUSINESS_RULE",
+        "API_OPERATION"
+      ]
+    },
+    "RequirementStatus": {
+      "title": "RequirementStatus",
+      "type": "string",
+      "enum": ["PROPOSED", "APPROVED", "REJECTED", "RETIRED"]
+    },
+    "RequirementSourceInput": {
+      "title": "RequirementSourceInput",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "name", "content"],
+      "properties": {
+        "kind": { "$ref": "#/$defs/RequirementSourceKind" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "content": { "type": "string", "minLength": 1, "maxLength": 1000000 },
+        "moduleId": { "$ref": "common.schema.json#/$defs/Uuid" }
+      }
+    },
+    "RequirementSource": {
+      "title": "RequirementSource",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind",
+        "name",
+        "mediaType",
+        "sizeBytes",
+        "contentSha256",
+        "itemCount",
+        "createdAt"
+      ],
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "kind": { "$ref": "#/$defs/RequirementSourceKind" },
+        "name": { "type": "string" },
+        "mediaType": { "type": "string" },
+        "sizeBytes": { "type": "integer", "minimum": 0 },
+        "contentSha256": { "$ref": "test-case.schema.json#/$defs/Sha256" },
+        "itemCount": { "type": "integer", "minimum": 0 },
+        "createdAt": { "$ref": "common.schema.json#/$defs/Timestamp" }
+      }
+    },
+    "RequirementUploadResult": {
+      "title": "RequirementUploadResult",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source", "created", "existing", "warnings"],
+      "properties": {
+        "source": { "$ref": "#/$defs/RequirementSource" },
+        "created": { "type": "integer", "minimum": 0 },
+        "existing": { "type": "integer", "minimum": 0 },
+        "warnings": {
+          "type": "array",
+          "maxItems": 50,
+          "items": { "type": "string", "maxLength": 500 }
+        }
+      }
+    },
+    "Requirement": {
+      "title": "Requirement",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "key",
+        "kind",
+        "title",
+        "status",
+        "sourceId",
+        "testCaseCount",
+        "createdAt"
+      ],
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "key": { "type": "string" },
+        "kind": { "$ref": "#/$defs/RequirementKind" },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "status": { "$ref": "#/$defs/RequirementStatus" },
+        "sourceId": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "parentId": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "moduleId": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "externalRef": { "type": "string" },
+        "testCaseCount": { "type": "integer", "minimum": 0 },
+        "createdAt": { "$ref": "common.schema.json#/$defs/Timestamp" }
+      }
+    },
+    "TraceTarget": {
+      "title": "TraceTarget",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "label"],
+      "properties": {
+        "kind": { "$ref": "test-case.schema.json#/$defs/EvidenceRefKind" },
+        "id": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "label": { "type": "string" },
+        "detail": { "type": "string" }
+      }
+    },
+    "TraceabilityRow": {
+      "title": "TraceabilityRow",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["target", "testCases", "scripts"],
+      "properties": {
+        "target": { "$ref": "#/$defs/TraceTarget" },
+        "testCases": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "key", "status"],
+            "properties": {
+              "id": { "$ref": "common.schema.json#/$defs/Uuid" },
+              "key": { "type": "string" },
+              "status": {
+                "$ref": "test-case.schema.json#/$defs/TestCaseStatus"
+              }
+            }
+          }
+        },
+        "scripts": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "CoverageCount": {
+      "title": "CoverageCount",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["total", "covered"],
+      "properties": {
+        "total": { "type": "integer", "minimum": 0 },
+        "covered": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "CoverageReport": {
+      "title": "CoverageReport",
+      "description": "Discovered, requirements and automation coverage, reported separately. Discovered coverage is measured against what discovery observed and never proves complete application coverage.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "discovered",
+        "requirements",
+        "automation",
+        "gaps",
+        "statement",
+        "generatedAt"
+      ],
+      "properties": {
+        "discovered": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["modules", "pages", "elements", "endpoints"],
+          "properties": {
+            "modules": { "$ref": "#/$defs/CoverageCount" },
+            "pages": { "$ref": "#/$defs/CoverageCount" },
+            "elements": { "$ref": "#/$defs/CoverageCount" },
+            "endpoints": { "$ref": "#/$defs/CoverageCount" }
+          }
+        },
+        "requirements": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["total", "covered", "proposed"],
+          "properties": {
+            "total": { "type": "integer", "minimum": 0 },
+            "covered": { "type": "integer", "minimum": 0 },
+            "proposed": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "automation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["cases", "byStatus", "withScripts"],
+          "properties": {
+            "cases": { "type": "integer", "minimum": 0 },
+            "byStatus": {
+              "type": "object",
+              "additionalProperties": { "type": "integer", "minimum": 0 }
+            },
+            "withScripts": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "gaps": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "pagesWithoutCases",
+            "endpointsWithoutCases",
+            "requirementsWithoutCases",
+            "unverifiedCases",
+            "blockedCases"
+          ],
+          "properties": {
+            "pagesWithoutCases": {
+              "type": "array",
+              "maxItems": 50,
+              "items": { "$ref": "#/$defs/TraceTarget" }
+            },
+            "endpointsWithoutCases": {
+              "type": "array",
+              "maxItems": 50,
+              "items": { "$ref": "#/$defs/TraceTarget" }
+            },
+            "requirementsWithoutCases": {
+              "type": "array",
+              "maxItems": 50,
+              "items": { "$ref": "#/$defs/TraceTarget" }
+            },
+            "unverifiedCases": { "type": "integer", "minimum": 0 },
+            "blockedCases": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "statement": { "type": "string" },
+        "generatedAt": { "$ref": "common.schema.json#/$defs/Timestamp" }
+      }
+    },
+    "ImportRow": {
+      "title": "ImportRow",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["row", "action", "errors", "changes"],
+      "properties": {
+        "row": { "type": "integer", "minimum": 1 },
+        "action": {
+          "type": "string",
+          "enum": ["CREATE", "UPDATE", "UNCHANGED", "DUPLICATE", "ERROR"]
+        },
+        "key": { "type": "string" },
+        "title": { "type": "string" },
+        "errors": {
+          "type": "array",
+          "items": { "type": "string", "maxLength": 500 }
+        },
+        "changes": {
+          "type": "array",
+          "items": { "$ref": "test-case.schema.json#/$defs/FieldChange" }
+        }
+      }
+    },
+    "ImportPreview": {
+      "title": "ImportPreview",
+      "description": "Validated import. With dryRun nothing is written; otherwise every row is applied in one transaction, and nothing is written if any row has an error.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["format", "dryRun", "applied", "rows", "summary"],
+      "properties": {
+        "format": { "type": "string", "enum": ["CSV", "JSON", "XLSX"] },
+        "dryRun": { "type": "boolean" },
+        "applied": { "type": "boolean" },
+        "rows": { "type": "array", "items": { "$ref": "#/$defs/ImportRow" } },
+        "summary": {
+          "type": "object",
+          "additionalProperties": { "type": "integer", "minimum": 0 }
+        }
+      }
+    }
+  }
+}

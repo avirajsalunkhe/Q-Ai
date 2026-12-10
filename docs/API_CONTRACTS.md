@@ -159,6 +159,37 @@ Provider API keys are project credentials (`kind: API_KEY`, `provider: <provider
 
 Studio `exploration.run` jobs now start `exploration.discover` as a child job (environment, auth profile, first
 browser, viewport, headless, mode). The job result is an `ExplorationReport`.
+### Phase 6: test cases, generation, requirements, traceability (`test-case`, `test-generation` schemas)
+
+Test cases (`/projects/{p}/test-cases`):
+
+| Route | Purpose [permission] |
+|---|---|
+| `GET /test-cases` | `Page<TestCaseSummary>`; filters moduleId, status (`ACTIVE` = VALIDATED), priority, category, subcategory, severity, basis, source, automation, tag, q [generation.read] |
+| `GET /test-cases/modules` | Non-archived case count per module id (`""` = no module) [generation.read] |
+| `GET /test-cases/export?format=csv\|xlsx\|json` | Same filters plus `ids` (≤ 500); at most 5000 cases; formulas neutralized; attachment [generation.read] |
+| `POST /test-cases/import?dryRun=true&fileName=` | Raw body (≤ 5 MB, ≤ 2000 rows; .xlsx/.csv/.json by content) → `ImportPreview`; `dryRun=false` applies all rows in one transaction or none; a row exported from an older version than the live one is an error [generation.run] |
+| `POST /test-cases` | `TestCaseInput` {moduleId?, content: `TestCaseContent`, changeNote?} → 201 `TestCase` (DRAFT, MANUAL) [generation.run] |
+| `POST /test-cases/bulk` | {ids ≤ 500, action SET_STATUS\|SET_PRIORITY\|ADD_TAGS\|REMOVE_TAGS\|MOVE_MODULE, status?, reason?, priority?, tags?, moduleId?} → `BulkResult` (per-id outcome) [generation.run] |
+| `GET` / `PUT /test-cases/{id}` | `TestCase` with similar cases; PUT {content, moduleId?, baseVersion, changeNote?} → new version, same id (409 if `baseVersion` is stale; a reviewed case returns to DRAFT) [generation.read / generation.run] |
+| `POST /test-cases/{id}/status` | {status, reason?}: lifecycle transitions only; BLOCKED needs a reason; AUTOMATED needs a linked script, an evidence-backed expectation, not LOW confidence, not MANUAL_ONLY (409 otherwise) [generation.run] |
+| `GET /test-cases/{id}/versions[/{version}]` · `GET …/compare?from=&to=` | History and field-level `VersionComparison` [generation.read] |
+| `GET /test-cases/{id}/evidence` | Resolved evidence refs (pages, elements, endpoints, requirements, artifacts; `missing` when gone) [generation.read] |
+| `POST /test-cases/{id}/similar/{otherId}/dismiss` | Mark a near-duplicate pair as distinct [generation.run] |
+
+Generation, requirements and coverage (`/projects/{p}`):
+
+| Route | Purpose [permission] |
+|---|---|
+| `POST /generation/runs` | `GenerationRequest` {sources{exploration?, explorationJobId?, url?, prompt?, requirementSourceIds?, requirementIds?, allRequirements?, existingTestCases?}, moduleIds?, categories?, scenarioTypes?, agents?, useAi?, maxCases?, provider?, model?}; optional `Idempotency-Key` → 202 `ProjectJob` (`generation.test-cases`, queue `ai`) [generation.run] |
+| `GET /generation/runs` · `GET /generation/results?jobId=&status=` | `GenerationRun` pages with totals; per-draft `GenerationResult` with reason code [generation.read] |
+| `POST /generation/results/{id}/approve` · `…/reject` {reason?} | Decide a PROPOSED draft (approve creates or updates the case) [script.edit] |
+| `GET` / `PUT /generation/policy` | Approval policy {autoAccept, approveHighRisk, approveLowConfidence, approveUnverified, maxCasesPerRun 1–1000} [generation.read / project.update] |
+| `POST /requirements/sources` | {kind USER_STORIES\|ACCEPTANCE_CRITERIA\|REQUIREMENTS\|BUSINESS_RULES\|OPENAPI\|CSV, name, content ≤ 1 M chars} → 201 (200 when already uploaded) `RequirementUploadResult` [generation.run] |
+| `GET /requirements/sources` · `GET /requirements?kind=&status=&sourceId=&q=` | Sources and parsed requirements [generation.read] |
+| `PATCH /requirements/{id}` | {status APPROVED\|REJECTED\|RETIRED, moduleId?}; approving a BUSINESS_RULE needs project.update [generation.run] |
+| `GET /traceability?view=requirements\|pages\|elements\|endpoints\|modules&uncovered=` | `TraceabilityRow` pages (target → cases, scripts) [generation.read] |
+| `GET /coverage` | `CoverageReport`: discovered, requirements and automation coverage, gaps, and a statement that it is never complete [generation.read] |
 ## Internal API (`/internal/v1`, header `X-Qai-Internal-Token`, never exposed by nginx)
 
 Phase 3 added `POST /internal/v1/jobs/{jobId}/events` (`WorkerEventsRequest` → `{accepted}`; 409 unless the
@@ -219,6 +250,15 @@ Job types: `exploration.run` and `ai.orchestrate` (queue `ai`), `exploration.dis
 `discovery.schema.json` `DiscoveryRequest` → `ExplorationReport`), `exploration.crawl` (queue `automation`,
 `crawl.schema.json` `CrawlRequest` → `CrawlResult`). Agent output formats: `agents.schema.json`.
 
+### Generation runtime (Phase 6): `/internal/v1/generation/jobs/{jobId}`, header `X-Qai-Worker-Id` required
+
+| Method | Path | Body → result |
+|---|---|---|
+| GET | `/context` | `GenerationContext`: request, policy, modules (≤ 500), pages (≤ 300) with access, elements (≤ 1500), endpoints (≤ 300), APPROVED requirements, existing cases (≤ 500), `truncated`; `no-store` |
+| POST | `/drafts` | {agent, drafts ≤ 100 `TestCaseDraft`} → per-draft outcome (ACCEPTED/UNCHANGED/DUPLICATE/PROPOSED/INVALID with reason) and totals |
+
+Both check the job lease like the AI runtime; generation jobs also use the AI runtime (`/internal/v1/ai/jobs/{id}/*`)
+for config, budgets, agent tasks and reuse.
 ## Phase 2 contracts
 
 `user`, `auth-token`, `session` (UserSession), `role`, `permission` (+ `$defs/PermissionCode`, checked against

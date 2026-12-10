@@ -1,5 +1,9 @@
 import type { AgentType, OrchestratorPlan, TestCategory } from "@qai/contracts";
-import { AGENTS, AGENT_TYPES } from "../agents/definitions.js";
+import {
+  AGENTS,
+  AGENT_TYPES,
+  GENERATION_AGENTS,
+} from "../agents/definitions.js";
 import { MAX_TASKS, validateGraph, type PlanNode } from "./dag.js";
 
 export type JobKind = "exploration" | "generic";
@@ -52,7 +56,9 @@ export function allowedAgents(req: OrchestrationRequest): Set<AgentType> {
   const base =
     req.kind === "exploration"
       ? EXPLORATION_AGENTS
-      : AGENT_TYPES.filter((a) => a !== "orchestrator");
+      : AGENT_TYPES.filter(
+          (a) => a !== "orchestrator" && !GENERATION_AGENTS.includes(a),
+        );
   const requested = req.agents?.length ? new Set(req.agents) : undefined;
   return new Set(base.filter((a) => !requested || requested.has(a)));
 }
@@ -69,6 +75,8 @@ const CATEGORY_AGENTS: Record<TestCategory, AgentType[]> = {
   API: ["api-analysis"],
   SECURITY: ["security-analysis"],
   PERFORMANCE: ["optimization"],
+  INTEGRATION: ["integration"],
+  VISUAL: ["ui-rendering"],
 };
 
 /** Canonical pipeline order (stable task order for deterministic plans). */

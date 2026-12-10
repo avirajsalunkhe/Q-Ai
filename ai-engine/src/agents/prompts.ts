@@ -34,6 +34,9 @@ const CONTEXT_FIELDS: Partial<Record<ContextKey, string>> = {
   testCases: "testCases",
   evidence: "evidence",
   changeSets: "changeSets",
+  elements: "elements",
+  endpoints: "endpoints",
+  requirements: "requirements",
 };
 
 /**

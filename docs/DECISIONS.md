@@ -177,3 +177,44 @@ storage, cache, credentials) and closes it on every exit path. Visible browsers 
 **D39. People sign in; the platform keeps the session.**
 MFA and CAPTCHA are never automated. A manual profile opens a visible browser on a worker that allows it; the person
 confirms in the UI; the captured storage state is encrypted into the vault and reused until it expires.
+
+## Phase 6
+
+**D40. Evidence basis decides what may be asserted.**
+Every step expectation and expected result carries a basis: OBSERVED (cites an observation the project holds),
+DOCUMENTED (cites an approved requirement), INFERRED or UNKNOWN. The backend re-checks every draft: refs that do
+not exist or point to unapproved requirements are removed, OBSERVED/DOCUMENTED without a matching ref is downgraded
+to INFERRED, and only OBSERVED/DOCUMENTED results are executable assertions. INFERRED/UNKNOWN become assumptions,
+and a case with nothing verified gets LOW confidence. Generation never invents behaviour; the UI shows the basis
+next to each line.
+
+**D41. One scenario, one case: fingerprints, stable ids, flagged near-duplicates.**
+A case's identity is the fingerprint of its normalized scenario (module, category, scenario type, role, sorted
+evidence refs, normalized title). Regenerating a known scenario updates that case as a new version (same id and
+key) or, when the content hash is equal, changes nothing. Similar but not identical cases (deterministic token
+similarity ≥ 0.9) are flagged for review and never merged automatically. Rerunning generation on unchanged
+evidence therefore creates no case and no version.
+
+**D42. Deterministic rules first; AI design agents are optional and reusable.**
+Evidence rules (page renders, required/boundary fields, revealed content, permissions, endpoints, acceptance
+criteria, API operations) produce byte-identical drafts for the same input. Nine design agents add scenarios when
+the project has an approved provider; their outputs are reused by input hash, pass the same validation and
+evidence checks, and an agent failure leaves the run PARTIALLY_SUCCEEDED rather than discarding rule output.
+Without a provider, generation still runs (rules only) and says so in Live Logs.
+
+**D43. Automatic by default, held when risky; never silently automated.**
+The project policy accepts validated drafts automatically and holds high-risk/destructive, low-confidence, near-
+duplicate and (optionally) unverified drafts, plus any change to a case a person already validated, for approval
+(`script.edit`). Generated and edited cases are DRAFT. AUTOMATED requires a linked script, evidence-backed
+expectations, no LOW confidence and not MANUAL_ONLY; the server enforces it.
+
+**D44. Import is previewed, version-checked and all-or-nothing.**
+Excel/CSV/JSON imports are parsed with built-in readers (no new dependency), limited to 5 MB and 2000 rows, previewed
+row by row (create, update, unchanged, duplicate, error), rejected entirely when any row is invalid or was exported
+from an older version than the live one, and applied in one transaction. Exports neutralize spreadsheet formulas.
+
+**D45. Coverage is three separate measures and never "complete".**
+Discovered coverage (modules, pages, elements, endpoints with cases), requirements coverage (approved requirements
+with cases; proposed ones are listed but not counted) and automation coverage (status mix, cases with scripts) are
+reported side by side with their gaps and a statement that they describe recorded evidence only. Uploaded
+requirements are untrusted text; business rules feed generation only after a project administrator approves them.

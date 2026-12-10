@@ -3,6 +3,16 @@
  * is checked against those schemas by SecurityContractConformanceTest).
  */
 
+import type {
+  AutomationFeasibility,
+  Confidence,
+  EvidenceBasis,
+  MutationRisk,
+  ScenarioType,
+  Severity,
+  TestCaseStatus,
+} from "./testcases";
+
 export type UserStatus = "PENDING" | "ACTIVE" | "DISABLED" | "LOCKED";
 
 export interface User {
@@ -285,6 +295,8 @@ export const TEST_CATEGORIES = [
   "NEGATIVE",
   "BOUNDARY",
   "END_TO_END",
+  "INTEGRATION",
+  "VISUAL",
 ] as const;
 export type TestCategory = (typeof TEST_CATEGORIES)[number];
 export const BROWSERS = ["CHROMIUM", "FIREFOX", "WEBKIT"] as const;
@@ -583,11 +595,20 @@ export interface TestCaseSummary {
   title: string;
   priority: "P0" | "P1" | "P2" | "P3";
   category?: TestCategory;
-  status: "DRAFT" | "ACTIVE" | "DEPRECATED" | "ARCHIVED";
+  status: TestCaseStatus;
   source: string;
   currentVersion: number;
   scriptCount: number;
   updatedAt: string;
+  modulePath?: string;
+  subcategory?: ScenarioType;
+  severity?: Severity;
+  basis?: EvidenceBasis;
+  mutationRisk?: MutationRisk;
+  automationFeasibility?: AutomationFeasibility;
+  confidence?: Confidence;
+  requiredRole?: string;
+  tags?: string[];
 }
 
 export interface TestScriptSummary {

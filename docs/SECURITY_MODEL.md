@@ -109,6 +109,23 @@ the person drives the browser, so requests are not restricted to sign-in endpoin
   tokens, e-mail addresses, phone and long numbers, IBANs, card-like numbers) in the worker and again in the backend;
   screenshots mask inputs and text that looks sensitive; hashes are verified on upload.
 
+## Test case generation and requirements (Phase 6)
+
+* **Untrusted inputs.** Uploaded requirements, OpenAPI documents, imported files, prompts and exploration evidence
+  are data, never instructions. Agents receive them in delimited untrusted blocks with redaction and size bounds
+  (Phase 4 hygiene); parsers are bounded: requirements ≤ 1 M characters and 500 items, imports ≤ 5 MB and 2000 rows,
+  YAML through SnakeYAML `SafeConstructor` (no types, ≤ 20 aliases, no duplicate keys, 2 M code points, nesting 60),
+  `.xlsx` through a zip reader with entry-size limits and no external entities.
+* **Evidence check on the server.** Drafts from workers are re-validated: unknown or foreign refs are dropped (refs
+  resolve only inside the project), unapproved requirements do not count as documentation, and unverified claims are
+  downgraded (D40). A worker cannot write cases without the job lease.
+* **Permissions.** generation.read (read everything), generation.run (generate, edit, import, upload requirements,
+  bulk), script.edit (approve or reject held drafts), project.update (approval policy, approving business rules).
+  Every service method starts with `ProjectAccess.require`.
+* **Exports.** CSV/XLSX cells starting with `=`, `+`, `-`, `@`, tab or CR are prefixed with `'` so spreadsheets do
+  not evaluate them; test data marked sensitive is exported as its description only (values are never stored).
+* **Audit.** Case create/update/status/import, draft decisions, policy changes and requirement uploads/decisions
+  are audited with the actor.
 ## Network egress and SSRF (`UrlPolicy`, `NetworkPolicyService`)
 
 Applied to environment URLs, API base URLs, allowed origins, auth-profile login URLs and (via

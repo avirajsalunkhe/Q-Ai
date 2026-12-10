@@ -465,7 +465,9 @@ if (ADMIN_EMAIL && ADMIN_PASSWORD) {
         const seen = [];
         while (
           !seen.some(
-            (e) => e.jobId === jobId && /-> (FAILED|CANCELLED|SUCCEEDED)\b/.test(e.message),
+            (e) =>
+              e.jobId === jobId &&
+              /-> (FAILED|CANCELLED|SUCCEEDED)\b/.test(e.message),
           )
         ) {
           const { value, done } = await reader.read();
@@ -543,7 +545,7 @@ if (ADMIN_EMAIL && ADMIN_PASSWORD) {
     )?.address;
   if (lanAddress) {
     await step(
-      "discovery maps the sample app signed in, read-only, without duplicate modules",
+      "discovery maps the sample app read-only; generation from its evidence is repeatable without duplicates",
       async () => {
         const password = randomBytes(12).toString("base64url");
         const app = await startDemoApp({
@@ -553,86 +555,285 @@ if (ADMIN_EMAIL && ADMIN_PASSWORD) {
         let allowId;
         try {
           const allow = await http("POST", "/api/v1/admin/network-allowlist", {
-            body: { kind: "CIDR", value: `${lanAddress}/32`, description: "smoke: Q-AI sample app" },
-            headers: bearer(),
-          });
-          assert(allow.status === 201 || allow.status === 200, `allowlist HTTP ${allow.status}: ${JSON.stringify(allow.json)}`);
-          allowId = allow.json.id;
-          const env = await http("POST", `/api/v1/projects/${projectId}/environments`, {
-            body: { key: "demo", name: "Sample app", kind: "QA", baseUrl: `${app.url}/` },
-            headers: bearer(),
-          });
-          assert(env.status === 201, `create sample env HTTP ${env.status}: ${JSON.stringify(env.json)}`);
-          const cred = await http("POST", `/api/v1/projects/${projectId}/credentials`, {
-            body: { name: "sample-qa", kind: "USERNAME_PASSWORD", username: "qa", environmentId: env.json.id, secret: password },
-            headers: bearer(),
-          });
-          assert(cred.status === 201, `create sample credential HTTP ${cred.status}`);
-          const profile = await http("POST", `/api/v1/projects/${projectId}/auth-profiles`, {
             body: {
-              environmentId: env.json.id,
-              name: "Sample QA admin",
-              kind: "USERNAME_PASSWORD",
-              appRole: "admin",
-              credentialId: cred.json.id,
-              loginUrl: `${app.url}/login`,
-              requiresInteraction: false,
+              kind: "CIDR",
+              value: `${lanAddress}/32`,
+              description: "smoke: Q-AI sample app",
             },
             headers: bearer(),
           });
-          assert(profile.status === 201, `create auth profile HTTP ${profile.status}: ${JSON.stringify(profile.json)}`);
-
-          const discover = async () => {
-            const r = await http("POST", `/api/v1/projects/${projectId}/discovery/requests`, {
+          assert(
+            allow.status === 201 || allow.status === 200,
+            `allowlist HTTP ${allow.status}: ${JSON.stringify(allow.json)}`,
+          );
+          allowId = allow.json.id;
+          const env = await http(
+            "POST",
+            `/api/v1/projects/${projectId}/environments`,
+            {
+              body: {
+                key: "demo",
+                name: "Sample app",
+                kind: "QA",
+                baseUrl: `${app.url}/`,
+              },
+              headers: bearer(),
+            },
+          );
+          assert(
+            env.status === 201,
+            `create sample env HTTP ${env.status}: ${JSON.stringify(env.json)}`,
+          );
+          const cred = await http(
+            "POST",
+            `/api/v1/projects/${projectId}/credentials`,
+            {
+              body: {
+                name: "sample-qa",
+                kind: "USERNAME_PASSWORD",
+                username: "qa",
+                environmentId: env.json.id,
+                secret: password,
+              },
+              headers: bearer(),
+            },
+          );
+          assert(
+            cred.status === 201,
+            `create sample credential HTTP ${cred.status}`,
+          );
+          const profile = await http(
+            "POST",
+            `/api/v1/projects/${projectId}/auth-profiles`,
+            {
               body: {
                 environmentId: env.json.id,
-                url: `${app.url}/`,
-                authProfileId: profile.json.id,
-                maxPages: 12,
-                maxDepth: 2,
-                maxRunSeconds: 180,
+                name: "Sample QA admin",
+                kind: "USERNAME_PASSWORD",
+                appRole: "admin",
+                credentialId: cred.json.id,
+                loginUrl: `${app.url}/login`,
+                requiresInteraction: false,
               },
-              headers: { ...bearer(), "Idempotency-Key": randomUUID() },
-            });
-            assert(r.status === 201, `discovery request HTTP ${r.status}: ${JSON.stringify(r.json)}`);
-            const done = await waitForState(r.json.job.id, ["SUCCEEDED", "PARTIALLY_SUCCEEDED", "FAILED", "CANCELLED", "DEAD_LETTERED"], 240_000);
+              headers: bearer(),
+            },
+          );
+          assert(
+            profile.status === 201,
+            `create auth profile HTTP ${profile.status}: ${JSON.stringify(profile.json)}`,
+          );
+
+          const discover = async () => {
+            const r = await http(
+              "POST",
+              `/api/v1/projects/${projectId}/discovery/requests`,
+              {
+                body: {
+                  environmentId: env.json.id,
+                  url: `${app.url}/`,
+                  authProfileId: profile.json.id,
+                  maxPages: 12,
+                  maxDepth: 2,
+                  maxRunSeconds: 180,
+                },
+                headers: { ...bearer(), "Idempotency-Key": randomUUID() },
+              },
+            );
             assert(
-              done.state === "SUCCEEDED" || done.state === "PARTIALLY_SUCCEEDED",
+              r.status === 201,
+              `discovery request HTTP ${r.status}: ${JSON.stringify(r.json)}`,
+            );
+            const done = await waitForState(
+              r.json.job.id,
+              [
+                "SUCCEEDED",
+                "PARTIALLY_SUCCEEDED",
+                "FAILED",
+                "CANCELLED",
+                "DEAD_LETTERED",
+              ],
+              240_000,
+            );
+            assert(
+              done.state === "SUCCEEDED" ||
+                done.state === "PARTIALLY_SUCCEEDED",
               `discovery ended ${done.state}: ${JSON.stringify(done.error ?? {})}`,
             );
-            return validator.assert("discovery.schema.json", done.result, "ExplorationReport");
+            return validator.assert(
+              "discovery.schema.json",
+              done.result,
+              "ExplorationReport",
+            );
           };
-          const countModules = (nodes) => nodes.reduce((n, m) => n + 1 + countModules(m.children ?? []), 0);
+          const countModules = (nodes) =>
+            nodes.reduce((n, m) => n + 1 + countModules(m.children ?? []), 0);
           const tree = async () => {
-            const r = await http("GET", `/api/v1/projects/${projectId}/modules/tree`, { headers: bearer() });
+            const r = await http(
+              "GET",
+              `/api/v1/projects/${projectId}/modules/tree`,
+              { headers: bearer() },
+            );
             assert(r.status === 200, `module tree HTTP ${r.status}`);
             return r.json.modules;
           };
 
           const first = await discover();
-          assert(first.auth.status === "SIGNED_IN", `auth ${first.auth.status}`);
-          assert(first.stats.pagesVisited >= 5, `only ${first.stats.pagesVisited} pages`);
+          assert(
+            first.auth.status === "SIGNED_IN",
+            `auth ${first.auth.status}`,
+          );
+          assert(
+            first.stats.pagesVisited >= 5,
+            `only ${first.stats.pagesVisited} pages`,
+          );
           assert(
             first.modules.some((m) => m.path === "inventory/products"),
             `modules: ${first.modules.map((m) => m.path).join(", ")}`,
           );
           assert(first.stats.evidence > 0, "no evidence stored");
-          assert(app.stats.mutations === 0, `sample app received writes: ${app.stats.mutationLog.join(", ")}`);
+          assert(
+            app.stats.mutations === 0,
+            `sample app received writes: ${app.stats.mutationLog.join(", ")}`,
+          );
           const before = countModules(await tree());
           const second = await discover();
           const after = countModules(await tree());
-          assert(after === before, `re-exploration changed the module count ${before} -> ${after}`);
+          assert(
+            after === before,
+            `re-exploration changed the module count ${before} -> ${after}`,
+          );
           assert(second.modules.length > 0, "second run resolved no modules");
-          assert(app.stats.mutations === 0, `sample app received writes: ${app.stats.mutationLog.join(", ")}`);
-          assert(!JSON.stringify([first, second]).includes(password), "password leaked into the report");
+          assert(
+            app.stats.mutations === 0,
+            `sample app received writes: ${app.stats.mutationLog.join(", ")}`,
+          );
+          assert(
+            !JSON.stringify([first, second]).includes(password),
+            "password leaked into the report",
+          );
+
+          // --- Phase 6: evidence-based test case generation (rules only, so no AI provider is needed) ----------
+          const generate = async () => {
+            const r = await http(
+              "POST",
+              `/api/v1/projects/${projectId}/generation/runs`,
+              {
+                body: {
+                  sources: { exploration: true },
+                  useAi: false,
+                  maxCases: 200,
+                },
+                headers: { ...bearer(), "Idempotency-Key": randomUUID() },
+              },
+            );
+            assert(
+              r.status === 202,
+              `generation request HTTP ${r.status}: ${JSON.stringify(r.json)}`,
+            );
+            const done = await waitForState(
+              r.json.job.id,
+              [
+                "SUCCEEDED",
+                "PARTIALLY_SUCCEEDED",
+                "FAILED",
+                "CANCELLED",
+                "DEAD_LETTERED",
+              ],
+              180_000,
+            );
+            assert(
+              done.state === "SUCCEEDED",
+              `generation ended ${done.state}: ${JSON.stringify(done.error ?? {})}`,
+            );
+            return done.result.totals;
+          };
+          const caseTotal = async () => {
+            const r = await http(
+              "GET",
+              `/api/v1/projects/${projectId}/test-cases?size=1`,
+              { headers: bearer() },
+            );
+            assert(r.status === 200, `test case list HTTP ${r.status}`);
+            return r.json.total;
+          };
+          const g1 = await generate();
+          assert(
+            g1.created > 0,
+            `first generation created nothing: ${JSON.stringify(g1)}`,
+          );
+          const casesAfterFirst = await caseTotal();
+          const g2 = await generate();
+          assert(
+            g2.created === 0 && g2.updated === 0,
+            `rerun on unchanged evidence changed cases: ${JSON.stringify(g2)}`,
+          );
+          assert(
+            (await caseTotal()) === casesAfterFirst,
+            "rerun on unchanged evidence added test cases",
+          );
+
+          const exported = await fetch(
+            `${BASE}/api/v1/projects/${projectId}/test-cases/export?format=json`,
+            {
+              headers: bearer(),
+              signal: AbortSignal.timeout(15_000),
+            },
+          );
+          assert(exported.status === 200, `export HTTP ${exported.status}`);
+          const file = await exported.text();
+          assert(!file.includes(password), "password leaked into the export");
+          const preview = await fetch(
+            `${BASE}/api/v1/projects/${projectId}/test-cases/import?dryRun=true&fileName=cases.json`,
+            {
+              method: "POST",
+              headers: {
+                ...bearer(),
+                "Content-Type": "application/octet-stream",
+                Accept: "application/json",
+              },
+              body: file,
+              signal: AbortSignal.timeout(15_000),
+            },
+          );
+          const plan = await preview.json();
+          assert(
+            preview.status === 200,
+            `import preview HTTP ${preview.status}: ${JSON.stringify(plan)}`,
+          );
+          assert(
+            !plan.applied &&
+              (plan.summary.UNCHANGED ?? 0) === casesAfterFirst &&
+              !plan.summary.CREATE &&
+              !plan.summary.ERROR,
+            `re-importing the export is not a no-op: ${JSON.stringify(plan.summary)}`,
+          );
+          const coverage = await http(
+            "GET",
+            `/api/v1/projects/${projectId}/coverage`,
+            { headers: bearer() },
+          );
+          assert(
+            coverage.status === 200 &&
+              coverage.json.discovered.pages.covered > 0,
+            `coverage HTTP ${coverage.status}`,
+          );
+          assert(
+            /never/.test(coverage.json.statement),
+            "coverage claims completeness",
+          );
         } finally {
-          if (allowId) await http("DELETE", `/api/v1/admin/network-allowlist/${allowId}`, { headers: bearer() });
+          if (allowId)
+            await http("DELETE", `/api/v1/admin/network-allowlist/${allowId}`, {
+              headers: bearer(),
+            });
           await app.close();
         }
       },
     );
   } else {
-    console.log("  skip discovery step: no private IPv4 address on this machine");
+    console.log(
+      "  skip discovery step: no private IPv4 address on this machine",
+    );
   }
   await step(
     "archive smoke project, then logout revokes the access token",

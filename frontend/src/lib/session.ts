@@ -190,7 +190,10 @@ export class Session {
   ): Promise<T> {
     if (this.token && this.expiresAtMs - this.now() < EXPIRY_SKEW_MS)
       await this.refresh();
-    let r = await this.send(method, path, body, { ...headers, ...this.bearer() });
+    let r = await this.send(method, path, body, {
+      ...headers,
+      ...this.bearer(),
+    });
     if (r.status === 401 && (await this.refresh())) {
       r = await this.send(method, path, body, { ...headers, ...this.bearer() });
     }
@@ -248,6 +251,38 @@ export class Session {
       throw toApiError(response.status, body);
     }
     return response.blob();
+  }
+
+  /** Authenticated upload of a file as the raw request body (e.g. a test case import); returns the JSON answer. */
+  async upload<T>(path: string, file: Blob): Promise<T> {
+    if (this.token && this.expiresAtMs - this.now() < EXPIRY_SKEW_MS)
+      await this.refresh();
+    const post = () =>
+      this.fetchImpl(path, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "application/octet-stream",
+          ...this.bearer(),
+        },
+        body: file,
+        signal: AbortSignal.timeout(60_000),
+      });
+    let response = await post();
+    if (response.status === 401 && (await this.refresh()))
+      response = await post();
+    const text = await response.text();
+    let body: unknown = null;
+    if (text) {
+      try {
+        body = JSON.parse(text);
+      } catch (parseError) {
+        body = { detail: text || String(parseError) };
+      }
+    }
+    if (!response.ok) throw toApiError(response.status, body);
+    return body as T;
   }
 
   private bearer(): Record<string, string> {

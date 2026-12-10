@@ -576,6 +576,56 @@
         ]
       }
     },
+    "/internal/v1/generation/jobs/{jobId}/drafts": {
+      "post": {
+        "tags": [
+          "Internal"
+        ],
+        "summary": "Submit up to 100 drafts; returns the outcome of each (created, updated, unchanged, duplicate, held, invalid)",
+        "operationId": "drafts",
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Qai-Worker-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftBatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/internal/v1/discovery/jobs/{jobId}/pages": {
       "post": {
         "tags": [
@@ -1246,13 +1296,54 @@
         ]
       }
     },
+    "/internal/v1/generation/jobs/{jobId}/context": {
+      "get": {
+        "tags": [
+          "Internal"
+        ],
+        "summary": "Bounded evidence pack of the leased generation job (untrusted application content)",
+        "operationId": "context",
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Qai-Worker-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/internal/v1/discovery/jobs/{jobId}/context": {
       "get": {
         "tags": [
           "Internal"
         ],
         "summary": "Environment, auth profile (no secrets), mutation decision and deny patterns of the leased job",
-        "operationId": "context",
+        "operationId": "context_1",
         "parameters": [
           {
             "name": "jobId",
@@ -1441,7 +1532,7 @@
           "Internal"
         ],
         "summary": "Bounded project context for the job's agents",
-        "operationId": "context_1",
+        "operationId": "context_2",
         "parameters": [
           {
             "name": "jobId",
@@ -2164,6 +2255,258 @@
           "outcome",
           "workerId"
         ]
+      },
+      "Content": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "intent": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "subcategory": {
+            "type": "string"
+          },
+          "priority": {
+            "type": "string"
+          },
+          "severity": {
+            "type": "string"
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "preconditions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "testData": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DataItem"
+            }
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Step"
+            }
+          },
+          "expectedResults": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Expected"
+            }
+          },
+          "evidenceRefs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Ref"
+            }
+          },
+          "requiredRole": {
+            "type": "string"
+          },
+          "environmentRestrictions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "mutationRisk": {
+            "type": "string"
+          },
+          "automationFeasibility": {
+            "type": "string"
+          },
+          "confidence": {
+            "type": "string"
+          },
+          "dependencies": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "assumptions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "DataItem": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "sensitive": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Draft": {
+        "type": "object",
+        "properties": {
+          "moduleId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "agent": {
+            "type": "string"
+          },
+          "content": {
+            "$ref": "#/components/schemas/Content"
+          }
+        }
+      },
+      "DraftBatch": {
+        "type": "object",
+        "properties": {
+          "drafts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Draft"
+            }
+          }
+        }
+      },
+      "Expected": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "basis": {
+            "type": "string"
+          },
+          "executable": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Ref": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "label": {
+            "type": "string"
+          }
+        }
+      },
+      "Step": {
+        "type": "object",
+        "properties": {
+          "order": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "action": {
+            "type": "string"
+          },
+          "expected": {
+            "type": "string"
+          },
+          "basis": {
+            "type": "string"
+          }
+        }
+      },
+      "BatchResult": {
+        "type": "object",
+        "properties": {
+          "outcomes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Outcome"
+            }
+          },
+          "totals": {
+            "$ref": "#/components/schemas/Totals"
+          }
+        }
+      },
+      "Outcome": {
+        "type": "object",
+        "properties": {
+          "index": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "status": {
+            "type": "string"
+          },
+          "reasonCode": {
+            "type": "string"
+          },
+          "resultId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "testCaseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "testCaseKey": {
+            "type": "string"
+          },
+          "similarCaseId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "Totals": {
+        "type": "object",
+        "properties": {
+          "created": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "updated": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "unchanged": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "duplicate": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "proposed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "invalid": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
       },
       "ApiObservation": {
         "type": "object",

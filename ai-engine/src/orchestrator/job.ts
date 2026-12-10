@@ -15,7 +15,11 @@ import {
   isAgentType,
   type AgentDefinition,
 } from "../agents/definitions.js";
-import { compactCrawl, compactReport, type CompactCrawl } from "../agents/preprocess.js";
+import {
+  compactCrawl,
+  compactReport,
+  type CompactCrawl,
+} from "../agents/preprocess.js";
 import {
   PROMPT_VERSION,
   systemPrompt,
@@ -44,7 +48,12 @@ import {
   type EngineConfig,
   type PersistedTask,
 } from "../runtime.js";
-import { CRAWL_TOOL_SCHEMA, runCrawl, runDiscovery, type CrawlDeps } from "../tools/crawl.js";
+import {
+  CRAWL_TOOL_SCHEMA,
+  runCrawl,
+  runDiscovery,
+  type CrawlDeps,
+} from "../tools/crawl.js";
 import type { PlanNode } from "./dag.js";
 import { runGraph, type TaskOutcome, type UpstreamOutput } from "./executor.js";
 import {
@@ -75,6 +84,8 @@ const CATEGORIES: ReadonlySet<string> = new Set([
   "NEGATIVE",
   "BOUNDARY",
   "END_TO_END",
+  "INTEGRATION",
+  "VISUAL",
 ]);
 
 /** Errors after which another attempt of the same task cannot help. */
@@ -90,20 +101,30 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const BROWSERS = new Set(["CHROMIUM", "FIREFOX", "WEBKIT"]);
 
 /** Studio exploration options for application discovery (needs the environment; ignored otherwise). */
-function discoveryOptions(payload: Record<string, unknown>): DiscoveryOptions | undefined {
+function discoveryOptions(
+  payload: Record<string, unknown>,
+): DiscoveryOptions | undefined {
   const env = payload["environmentId"];
   if (typeof env !== "string" || !UUID.test(env)) return undefined;
-  const opts: DiscoveryOptions = { environmentId: env, mode: payload["mode"] === "MUTATION" ? "MUTATION" : "READ_ONLY" };
+  const opts: DiscoveryOptions = {
+    environmentId: env,
+    mode: payload["mode"] === "MUTATION" ? "MUTATION" : "READ_ONLY",
+  };
   const profile = payload["authProfileId"];
-  if (typeof profile === "string" && UUID.test(profile)) opts.authProfileId = profile;
+  if (typeof profile === "string" && UUID.test(profile))
+    opts.authProfileId = profile;
   // Discovery maps the application once; the first requested browser is used (later phases run every browser).
-  const browser = Array.isArray(payload["browsers"]) ? payload["browsers"].find((b) => typeof b === "string" && BROWSERS.has(b)) : undefined;
+  const browser = Array.isArray(payload["browsers"])
+    ? payload["browsers"].find((b) => typeof b === "string" && BROWSERS.has(b))
+    : undefined;
   if (browser) opts.browser = browser as DiscoveryOptions["browser"];
-  const vp = payload["viewport"] as { width?: unknown; height?: unknown } | undefined;
+  const vp = payload["viewport"] as
+    { width?: unknown; height?: unknown } | undefined;
   if (vp && Number.isInteger(vp.width) && Number.isInteger(vp.height)) {
     opts.viewport = { width: vp.width as number, height: vp.height as number };
   }
-  if (typeof payload["headless"] === "boolean") opts.headless = payload["headless"];
+  if (typeof payload["headless"] === "boolean")
+    opts.headless = payload["headless"];
   return opts;
 }
 
@@ -474,7 +495,13 @@ class Orchestration {
     url: string,
     limits: { maxPages: number; maxDepth: number; maxRunSeconds: number },
     signal: AbortSignal,
-  ): Promise<{ compact: CompactCrawl; discovery: boolean; pages: Array<{ url: string; title: string }>; blocked: number; truncated: boolean }> {
+  ): Promise<{
+    compact: CompactCrawl;
+    discovery: boolean;
+    pages: Array<{ url: string; title: string }>;
+    blocked: number;
+    truncated: boolean;
+  }> {
     const d: DiscoveryOptions | undefined = this.req.discovery;
     if (d) {
       const report = await runDiscovery(this.childDeps(signal), {
@@ -509,17 +536,30 @@ class Orchestration {
     };
   }
 
-  private async crawlTarget(url: string, recovering: boolean, signal: AbortSignal): Promise<void> {
+  private async crawlTarget(
+    url: string,
+    recovering: boolean,
+    signal: AbortSignal,
+  ): Promise<void> {
     const discovery = Boolean(this.req.discovery);
     await this.event(
-      discovery ? "exploration.discovery_requested" : "exploration.crawl_requested",
+      discovery
+        ? "exploration.discovery_requested"
+        : "exploration.crawl_requested",
       "EXPLORATION",
       "INFO",
-      discovery ? "Application discovery requested" : "Read-only crawl requested",
+      discovery
+        ? "Application discovery requested"
+        : "Read-only crawl requested",
       {
         maxPages: this.req.maxPages,
         maxDepth: this.req.explorationDepth,
-        ...(this.req.discovery ? { authProfile: Boolean(this.req.discovery.authProfileId), mode: this.req.discovery.mode } : {}),
+        ...(this.req.discovery
+          ? {
+              authProfile: Boolean(this.req.discovery.authProfileId),
+              mode: this.req.discovery.mode,
+            }
+          : {}),
       },
     );
     try {
@@ -547,7 +587,9 @@ class Orchestration {
                   {
                     kind: "NETWORK_LOG",
                     summary: this.crawl.endpoints
-                      .map((e) => `${e.method} ${e.path} ${e.statuses.join("/")}`)
+                      .map(
+                        (e) => `${e.method} ${e.path} ${e.statuses.join("/")}`,
+                      )
                       .join("\n")
                       .slice(0, 8000),
                   },
@@ -557,11 +599,17 @@ class Orchestration {
         );
       }
       await this.event(
-        discovery ? "exploration.discovery_finished" : "exploration.crawl_finished",
+        discovery
+          ? "exploration.discovery_finished"
+          : "exploration.crawl_finished",
         "EXPLORATION",
         "INFO",
         `${discovery ? "Discovery" : "Crawl"} finished: ${got.pages.length} pages, ${this.crawl.endpoints.length} endpoints`,
-        { pages: got.pages.length, blocked: got.blocked, truncated: got.truncated },
+        {
+          pages: got.pages.length,
+          blocked: got.blocked,
+          truncated: got.truncated,
+        },
       );
     } catch (err) {
       if (signal.aborted) throw err;
@@ -855,7 +903,11 @@ class Orchestration {
       node.key,
     );
     try {
-      const got = await this.collect(target, { maxPages: 5, maxDepth: 1, maxRunSeconds: 120 }, signal);
+      const got = await this.collect(
+        target,
+        { maxPages: 5, maxDepth: 1, maxRunSeconds: 120 },
+        signal,
+      );
       return {
         content: untrusted("crawl_evidence", got.compact, 20_000),
       };

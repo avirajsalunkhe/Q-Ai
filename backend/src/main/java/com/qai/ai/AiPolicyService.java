@@ -55,7 +55,16 @@ public class AiPolicyService {
         "change-detection",
         "failure-analysis",
         "optimization",
-        "maintenance"
+        "maintenance",
+        "ui-rendering-design",
+        "ui-functionality-design",
+        "api-test-design",
+        "integration-test-design",
+        "security-test-design",
+        "accessibility-test-design",
+        "visual-regression-design",
+        "performance-test-design",
+        "e2e-workflow-design"
     );
 
     public record AgentOverride(

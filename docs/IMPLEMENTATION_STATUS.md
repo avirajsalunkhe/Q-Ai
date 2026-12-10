@@ -1,7 +1,23 @@
 # Implementation status
 
-Last updated: 2026-12-10 (end of Phase 5).
+Last updated: 2026-12-10 (end of Phase 6).
 
+## Done in Phase 6: intelligent test case generation
+
+| Area | Status | Evidence |
+|---|---|---|
+| Test case model: stable id + key, module, title, description, intent, category (13), scenario type (11), priority, severity, tags, preconditions, test data (descriptions only), steps and expected results with evidence basis, evidence refs, role, environment restrictions, mutation risk, automation feasibility, confidence, dependencies, assumptions, version, lifecycle status | ✅ | `TestCaseRulesTest`, `GenerationContractConformanceTest`, `GenerationIT` |
+| Lifecycle DRAFT → VALIDATED → READY_FOR_AUTOMATION → AUTOMATED, BLOCKED (reason), DEPRECATED, ARCHIVED; AUTOMATED only with a script and evidence-backed expectations; edits return reviewed cases to DRAFT | ✅ | `GenerationIT`, frontend `testcases.test.ts` |
+| Evidence basis OBSERVED / DOCUMENTED / INFERRED / UNKNOWN, re-checked on the server (foreign or unapproved refs dropped, unbacked claims downgraded, assumptions never asserted) | ✅ | `DraftEvidenceTest`, `GenerationIT` |
+| Generation job `generation.test-cases` (queue `ai`): deterministic evidence rules (renders, required/boundary fields, revealed content, permissions, endpoints, acceptance criteria incl. one-line Given/When/Then, API operations) + 9 design agents (UI rendering, UI functionality, API, integration, security, accessibility, visual regression, performance, E2E) with budgets and reuse; runs without a provider (rules only) | ✅ | `generation.test.ts` (11), smoke test |
+| Dedup: scenario fingerprint, unchanged content hash → no version, same scenario → new version with the same id, same-run duplicates, deterministic near-duplicate flags (≥ 0.9) never merged | ✅ | `GenerationIT`, smoke test (rerun on unchanged evidence creates and updates nothing) |
+| Approval policy (auto-accept; hold high-risk, low-confidence, unverified; max per run); held drafts approved/rejected by script.edit | ✅ | `GenerationIT` |
+| Requirements: Markdown/text (stories, acceptance criteria, Gherkin), CSV, OpenAPI JSON/YAML (safe SnakeYAML); idempotent uploads, fingerprinted items, business rules need approval | ✅ | `RequirementParsersTest`, `GenerationIT` |
+| Management API + UI: filters (status, category, scenario, priority, severity, basis, source, automation, tag, module, search), module counts, create/edit, bulk actions, versions + field comparison, evidence viewer, near-duplicate dismissal | ✅ | `GenerationIT`, frontend typecheck/tests/build, Playwright check of every view against the running stack |
+| Export Excel/CSV/JSON (formula-neutralized, built-in xlsx writer) and validated import (preview, version check, all-or-nothing) | ✅ | `CsvXlsxTest`, `GenerationIT`, smoke test (export → import preview is a no-op) |
+| Traceability matrix (requirements, pages, elements, endpoints, modules) and coverage reported separately (discovered, requirements, automation) with gaps, never "complete" | ✅ | `GenerationIT`, smoke test |
+| Live Logs events and audit for generation, decisions, policy, requirements and case changes | ✅ | `GenerationIT`, `generation.test.ts` |
+| Flyway V13 (5 new tables, test case/version/result columns, `ACTIVE` → `VALIDATED`) | ✅ | ITs (clean migrate), dev DB migrated on startup |
 ## Done in Phase 5: autonomous application discovery
 
 | Area | Status | Evidence |
@@ -85,12 +101,19 @@ runtime; ai-engine and automation-engine (real Chromium); frontend shell; Docker
 
 ## Not implemented (later phases)
 
-Publishing agent outputs into `test_cases` / the script repository (they are stored per agent task), form
+Script generation and publishing into the script repository (Phase 4 `ScriptOutput` is stored per agent task), PDF/DOCX
+requirement uploads, embedding-based (semantic) similarity, form
 submission in approved mutation environments, per-role comparison views, execution engine, scheduler, notifications and
 the integrations listed as "not available" in the UI, self-healing, S3 storage, e-mail delivery of
 activation/reset links, the MFA factor flow (TOTP/WebAuthn), KMS-backed key wrapping.
 ## Known limitations
 
+* Test case similarity is lexical (token sets), not semantic: reworded duplicates with different vocabulary are not
+  flagged. Requirement uploads accept text formats only (Markdown/text, CSV, OpenAPI JSON/YAML).
+* Generation context is bounded (500 modules, 300 pages, 1500 elements, 300 endpoints, 500 existing cases); larger
+  projects are generated per module (`truncated` is reported).
+* Design agents run only when the project has an approved AI provider; they were exercised with scripted adapters,
+  not live providers, in this phase.
 * No e-mail channel: activation and reset links are shown once to the administrator who issues them.
 * Rate limiting fails open when Redis is down (by design, D25); account lockout still applies.
 * The crawler checks every navigation, redirect and request origin with `/internal/v1/network/check` but does not

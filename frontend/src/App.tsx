@@ -23,6 +23,9 @@ import { RepositoryPage } from "@/pages/dashboard/RepositoryPage";
 import { SchedulesPage } from "@/pages/dashboard/SchedulesPage";
 import { StudioPage } from "@/pages/dashboard/StudioPage";
 import { TestCasesPage } from "@/pages/dashboard/TestCasesPage";
+import { GenerationPage } from "@/pages/dashboard/GenerationPage";
+import { RequirementsPage } from "@/pages/dashboard/RequirementsPage";
+import { CoveragePage } from "@/pages/dashboard/CoveragePage";
 import { ConfirmProvider } from "@/components/ui/dialog";
 import { ToastProvider } from "@/components/ui/toast";
 import { ProjectProvider } from "@/project/ProjectContext";
@@ -84,6 +87,9 @@ export function App() {
             <Route path="/studio" element={<StudioPage />} />
             <Route path="/explorer" element={<ExplorerPage />} />
             <Route path="/test-cases" element={<TestCasesPage />} />
+            <Route path="/test-cases/generation" element={<GenerationPage />} />
+            <Route path="/test-cases/requirements" element={<RequirementsPage />} />
+            <Route path="/test-cases/coverage" element={<CoveragePage />} />
             <Route path="/repository" element={<RepositoryPage />} />
             <Route path="/execution" element={<ExecutionPage />} />
             <Route path="/history" element={<HistoryPage />} />

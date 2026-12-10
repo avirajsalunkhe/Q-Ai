@@ -91,6 +91,22 @@ Phase 4 job types: `exploration.run` (Studio) and `ai.orchestrate` (generic: `ag
 Blocked actions are listed in the report (`blockedActions`) and counted in `exploration.completed`; Studio
 orchestrations emit `exploration.discovery_requested` / `discovery_finished` / `discovery_failed` instead of the
 crawl events when the request has an environment.
+### Phase 6 generation and test case events (job type `generation.test-cases`, queue `ai`)
+
+| eventType | Stage | Meaning |
+|---|---|---|
+| `generation.requested` | TEST_DESIGN | A run was queued (sources, categories, scenario types, agents, `useAi`, `maxCases`) |
+| `generation.started` / `generation.rules_finished` | TEST_DESIGN | Context loaded (counts, `truncated`); evidence-rule drafts submitted with their totals and gaps |
+| `generation.ai_skipped` (WARN) | TEST_DESIGN | No approved AI provider for the project: the run continues with evidence rules only |
+| `agent.task_started` / `task_reused` / `task_succeeded` / `task_failed` | AGENT_TASK | One design agent (provider, model, attempts, tokens, cost; never prompts or responses) |
+| `generation.drafts_processed` | TEST_DESIGN | A batch was evaluated by the backend: created / updated / unchanged / duplicate / proposed / invalid |
+| `generation.finished` | TEST_DESIGN | Totals for the run; WARN when an agent failed (job PARTIALLY_SUCCEEDED) |
+| `generation.result_approved` | TEST_DESIGN | A held draft was approved and became (or updated) a case |
+| `testcase.created` / `updated` / `status_changed` / `bulk_updated` / `imported` | TEST_DESIGN | Manual changes, lifecycle transitions, bulk actions, applied imports |
+| `requirement.source_added` / `requirement.status_changed` | TEST_DESIGN | A requirements document was parsed; a requirement was approved, rejected or retired |
+
+Audit actions (`audit_logs`): `testcase.create` / `update` / `status` / `import`, `generation.result_approve` /
+`result_reject`, `generation.policy_update`, `requirement.upload`, `requirement.decide`.
 ## Project events (Phase 3, `platform-event.schema.json`)
 
 The observable activity log of a project, separate from the internal `qai:events` stream. Stored in MySQL

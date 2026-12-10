@@ -104,6 +104,20 @@ Sample application for trying it out (never deploy it): `node samples/demo-app/s
 generated passwords of its `admin` and `viewer` accounts. It listens on 127.0.0.1, which the network policy never
 allows; for a full-stack run set `DEMO_HOST` to this machine's private address and approve that address (the smoke
 test does this automatically and removes the approval afterwards).
+## Test case generation (Phase 6)
+
+1. Explore the application first (Phase 5), and optionally add requirements: **Test cases › Requirements**
+   accepts Markdown/text, CSV (a `title` column) and OpenAPI JSON/YAML. Business rules wait for a project
+   administrator's approval; only approved requirements are used.
+2. **Test cases › Generation**: choose sources, categories and scenario types. Without an approved AI provider for the
+   project (Phase 4 setup) generation runs the deterministic evidence rules only and says so in Live logs; with one,
+   the selected design agents add scenarios within the project's AI budgets.
+3. Review held drafts (high risk, low confidence, near-duplicates, changes to reviewed cases) in the same view.
+   The approval policy is a project setting there.
+4. **Test cases › Cases**: filter, edit (every save is a new version), change status, compare versions, export to
+   Excel/CSV/JSON and re-import (preview first). **Coverage & traceability** shows what the cases cover.
+
+No new environment variables or secrets.
 ## Profiles
 
 | Profile | Use | Differences |

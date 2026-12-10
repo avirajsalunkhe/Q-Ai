@@ -52,6 +52,27 @@ process-wide (`ProviderRegistry`); budgets, tasks and caches live in MySQL.
 `guard.ts` request policy, `safety.ts` classification, `extract.ts` in-page extraction, `redact.ts`, `routes.ts`,
 `client.ts` backend port). The backend `discovery` module owns the knowledge graph; the ai-engine runs discovery as
 a child of Studio explorations (`tools/crawl.ts` `runDiscovery`).
+### Test case generation (Phase 6)
+
+```
+ Test cases › Generation ─► POST /generation/runs ─► generation.test-cases (queue ai) ─► ai-engine generationHandler
+   1. GET /internal/v1/generation/jobs/{id}/context (bounded: modules, pages, elements, endpoints,
+      APPROVED requirements, existing cases, policy)
+   2. evidence rules (deterministic) ─► POST /drafts in batches ≤ 100
+   3. optional design agents (≤ 4 parallel, budgets + reuse via the AI runtime) ─► POST /drafts
+   4. backend per draft: normalize + validate ─► DraftEvidence check ─► fingerprint lookup
+        same content → UNCHANGED · same scenario → new version (same id) · near-duplicate / policy → PROPOSED
+        otherwise → new DRAFT case + links + similarity flags; generation_results row per draft
+   5. totals on the job result and in generation_jobs; events in Live Logs
+```
+
+Backend `generation` module: `GenerationService` (requests, runs, held drafts, policy), `GenerationRuntimeService`
+(lease-bound context + draft evaluation), `DraftEvidence`, `RequirementService` + `RequirementParsers` (text,
+CSV, OpenAPI JSON/YAML), `TraceabilityService` (matrix, coverage). `testcases` module: `TestCaseService` (manual
+create/edit/status/bulk/versions/evidence), `TestCaseRules` (normalization, validation, fingerprint, similarity),
+`TestCaseExchange` (export/import via `common.io` `Csv` / `Xlsx`). ai-engine `src/generation/`: `rules.ts`,
+`handler.ts`, `types.ts`; the nine design agents live in `agents/definitions.ts` and are excluded from generic
+planning.
 ## Modules
 
 Each module is a package `com.qai.<module>` with a `package-info.java` stating responsibility, owned tables and

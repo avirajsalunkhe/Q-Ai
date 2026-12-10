@@ -31,9 +31,12 @@ MySQL 8.4, `utf8mb4_0900_ai_ci`, InnoDB. Managed exclusively by Flyway
 | V10 observability (Phase 3) | **new** project_event_sequences, event_log; workers + job_types; test_cases + category; execution_results + browser; application_modules status/timestamps |
 | V11 AI orchestration (Phase 4) | **new** ai_providers, ai_models, project_ai_policies, ai_budget_reservations, ai_response_cache; agent_tasks + task_key, depends_on, input_hash, provider, model, tokens, cost, started/finished; agent_attempts + provider |
 | V12 application knowledge graph (Phase 5) | **new** module_aliases, page_urls, ui_elements, api_endpoints, graph_edges, page_access, auth_interactions; application_modules + slug, hierarchy_source, merged_into_id, status MERGED; application_pages + route_key/route_sha256, dom_signature, breadcrumbs, headings, http_status, last_exploration_id; exploration_evidence + content_sha256; exploration_jobs + parent_job_id, auth_profile_id; credentials.secret_ciphertext → MEDIUMBLOB |
+| V13 test case generation (Phase 6) | **new** test_case_links, test_case_similarities, requirement_sources, requirements, test_generation_policies; test_cases + subcategory, severity, basis, mutation_risk, automation_feasibility, confidence, required_role, fingerprint, content_sha256, blocked_reason, last_generation_job_id, status widened to VARCHAR(24) with the Phase 6 lifecycle (`ACTIVE` rows → `VALIDATED`), category/status checks; test_case_versions + content JSON, content_sha256, fingerprint, source, change_note, generation_job_id; generation_results + reason_code, fingerprint, module_id, similar_case_id, agent, decided_by/at, extended status check |
 
-54 tables, each defined exactly once. V7–V12 are additive (new nullable/defaulted columns, new tables): an older
-binary keeps working on a newer schema, so a backend rollback needs no database rollback.
+59 tables, each defined exactly once. V7–V12 are additive (new nullable/defaulted columns, new tables): an older
+binary keeps working on a newer schema, so a backend rollback needs no database rollback. V13 is additive except
+for one data change: test case status `ACTIVE` becomes `VALIDATED` (see Phase 6 below and the rollback note in
+`PHASE_HANDOFF.md`).
 
 ## Key tables (implemented in Phase 1)
 
@@ -146,6 +149,33 @@ VISIBLE / DENIED / LOGIN_REDIRECT / ERROR as seen by each tested-application rol
 completed at, completed_by (user). **exploration_evidence** gained `content_sha256` (UNIQUE per project, job, kind);
 **exploration_jobs** gained `parent_job_id`, `auth_profile_id`. **credentials.secret_ciphertext** widened to
 MEDIUMBLOB (storage states up to 256 KiB; other kinds keep their limits).
+## Key tables (Phase 6, V13)
+
+**test_cases** gained the structured classification columns (`subcategory` = scenario type, `severity`, `basis`,
+`mutation_risk`, `automation_feasibility`, `confidence`, `required_role`), `fingerprint` (SHA-256 of the normalized
+scenario identity: module, category, scenario type, role, sorted evidence refs and normalized title; indexed per
+project, not unique, so a near-identical scenario can coexist after review), `content_sha256` (of the canonical
+content; equal hash = unchanged), `blocked_reason` (required when BLOCKED) and `last_generation_job_id`. Status is
+the Phase 6 lifecycle DRAFT / VALIDATED / READY_FOR_AUTOMATION / AUTOMATED / BLOCKED / DEPRECATED / ARCHIVED;
+V13 rewrites `ACTIVE` to `VALIDATED`. **test_case_versions** gained the full `content` JSON with its hash,
+fingerprint, source, change note and generating job: every save is a new immutable version under the same case id.
+
+**test_case_links** (PK case, target kind, target id): the traceability edges from a case to MODULE / PAGE /
+UI_ELEMENT / API_ENDPOINT / EVIDENCE / REQUIREMENT / TEST_CASE, rebuilt from the case's evidence refs on each version.
+**test_case_similarities** (PK ordered pair, `test_case_id < similar_case_id`): deterministic similarity score ≥ 0.9
+with status OPEN / DISMISSED; pairs are flagged for review and never merged.
+
+**requirement_sources** (UNIQUE project, kind, content_sha256: re-uploading the same document is a no-op): kind
+USER_STORIES / ACCEPTANCE_CRITERIA / REQUIREMENTS / BUSINESS_RULES / OPENAPI / CSV, name, media type, size, the
+original text (≤ 1 M characters) and item count. **requirements** (UNIQUE project + `req_key` REQ-n, UNIQUE project +
+fingerprint): kind, title, body, parent (story → criterion), module, external ref, status PROPOSED / APPROVED /
+REJECTED / RETIRED, decided by/at. Business rules start PROPOSED; only APPROVED requirements reach generation.
+
+**test_generation_policies** (one row per project; defaults when absent): auto-accept, hold high-risk, hold
+low-confidence, hold unverified, max cases per run (1–1000), optimistic `version`. **generation_results** gained
+`reason_code` (CREATED / UPDATED / SAME_RUN / NEAR_DUPLICATE / APPROVAL_REQUIRED / HIGH_RISK / LOW_CONFIDENCE /
+UNVERIFIED / REVIEWED_CASE_UPDATE / RETIRED / SCHEMA / LIMIT), fingerprint, module, similar case, agent and the
+reviewer's decision.
 ## Test database
 
 `qai_it` (created by `infrastructure/mysql/init/01-test-database.sh`) is rebuilt by the integration tests with

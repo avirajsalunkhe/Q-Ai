@@ -51,9 +51,12 @@ body {
   @apply bg-background text-foreground font-sans antialiased;
 }
 
-/* Native dialogs: dim the page behind them. */
+/* Native dialogs: dim the page behind them, and centre them again (the Tailwind preflight resets their margin). */
 dialog::backdrop {
   background: rgb(15 23 42 / 0.55);
+}
+dialog[open] {
+  margin: auto;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,6 +1,71 @@
-# Phase handoff: Phase 5 → Phase 6
+# Phase handoff: Phase 6 → Phase 7
 
-## What Phase 6 can rely on
+## What Phase 7 can rely on
+
+* **Test cases** (backend `testcases`, contract `test-case.schema.json`): structured, versioned cases with stable ids
+  and keys (`TC-n`), scenario fingerprints, content hashes, evidence refs resolved into `test_case_links`, and a
+  lifecycle DRAFT → VALIDATED → READY_FOR_AUTOMATION → AUTOMATED (plus BLOCKED, DEPRECATED, ARCHIVED). Every
+  expectation carries its evidence basis; only OBSERVED/DOCUMENTED results are `executable` assertions, so script
+  generation must never assert INFERRED/UNKNOWN lines. Cases list `scriptCount`; AUTOMATED is refused without a linked
+  script.
+* **Generation** (`generation.test-cases`, queue `ai`; ai-engine `src/generation/`): deterministic evidence rules
+  plus nine design agents, evaluated draft by draft on the server (`GenerationRuntimeService`) with dedup, policy
+  holds and reasons in `generation_results`. Rerunning on unchanged evidence is a no-op (D41, smoke test).
+* **Requirements** (`requirements`, `requirement_sources`): parsed stories, acceptance criteria, business rules and
+  OpenAPI operations with REQ-n keys; only APPROVED ones feed generation.
+* **Traceability and coverage** (`TraceabilityService`): case ↔ requirement/page/element/endpoint/module matrix and
+  three separate coverage measures; the `scripts` column is ready for Phase 7 links.
+* **Exchange**: Excel/CSV/JSON export and validated, all-or-nothing import (`TestCaseExchange`, `common.io`).
+* **UI**: Test cases › Cases (filters, module counts, bulk, detail with versions/compare/evidence/duplicates,
+  editor, import/export), Generation (run form, policy, held drafts, runs), Requirements, Coverage & traceability.
+
+## Required next (Phase 7)
+
+1. **Script generation and publishing**: turn READY_FOR_AUTOMATION cases into repository scripts (Phase 4
+   `ScriptOutput` is still stored per agent task only), with review; link scripts to cases (`test_scripts.test_case_id`)
+   so AUTOMATED and the automation coverage become reachable. Map steps to knowledge-graph locators.
+2. **Execution engine** on the Phase 5 browser manager (isolated contexts, auth sessions) running published scripts;
+   feed failures into `failure-analysis`, and knowledge-graph changes into `change-detection` / `maintenance` (mark
+   cases whose evidence changed for review instead of editing them silently).
+3. Carried over: mutation flows with per-action approval and test data management, per-role comparison views, DNS
+   pinning for browser egress, query-parameter page identities.
+4. Generation follow-ups: semantic (embedding) similarity alongside the lexical check, PDF/DOCX requirement
+   uploads, live-provider runs of the design agents in an env-gated test.
+
+## Rules to keep (Phase 6 additions)
+
+* Never invent behaviour: an expectation is OBSERVED only with an observation ref the project holds, DOCUMENTED only
+  with an approved requirement; everything else is an assumption and is never asserted.
+* Never create a second case for the same scenario fingerprint; update the existing id. Never merge near-duplicates
+  automatically, and never change a reviewed case without approval.
+* Never mark a case AUTOMATED without a linked script and evidence-backed expectations.
+* Coverage is always reported as separate measures with gaps; never claim complete coverage.
+* Uploaded and imported content is untrusted data: bounded parsers, no formula evaluation, no instructions taken from it.
+
+## Upgrade notes (Phase 5 → 6)
+
+1. No new environment variables or secrets.
+2. Deploy order: backend first (Flyway V13), then ai-engine (registers `generation.test-cases`; without it runs stay
+   QUEUED with `job.awaiting_worker`), then frontend.
+3. V13 is additive except for one data change: `test_cases.status` `ACTIVE` → `VALIDATED` (column widened, new check
+   constraint). Phase 5 never wrote test cases, so a rollback to the Phase 5 build keeps working on the V13 schema;
+   its dashboard shows the new status names as they are. Do not roll the schema back (applied migrations are
+   immutable); a forward fix is the rollback path for data.
+4. Rollback: redeploy the Phase 5 backend, ai-engine and frontend. Queued `generation.test-cases` jobs wait until a
+   Phase 6 ai-engine returns.
+
+## Phase 6 verification record (2026-12-10, Windows 11, Docker 29.9, JDK 21.0.13, Node 26.13)
+
+`mvnw verify` (205 unit tests, 1 skipped; 50 ITs incl. `GenerationIT`), `npm run build` / `typecheck` / `test` for
+every workspace (contracts 15, worker-runtime 16, ai-engine 56 + 1 skipped, automation-engine 25, frontend 54),
+smoke test 21/21 against the host stack on 8081 (discovery of the sample app, generation from its evidence, rerun
+without new or changed cases, export → import preview with no changes, coverage statement), a Playwright pass over
+every new view against the running stack, secret scan. Not run: design agents against a live AI provider (scripted
+adapters only), the container stack.
+
+## Phase 5 → 6 handoff (history)
+
+### What Phase 6 could rely on
 
 * **Application discovery** (`exploration.discover`, queue `automation`, `automation-engine/src/discovery`):
   bounded breadth-first exploration (pages, depth, duration, concurrency 1–4 lanes in one isolated browser context)
@@ -32,7 +97,7 @@
 * **Controlled sample app** (`samples/demo-app`): nested modules, roles, JS navigation, forms, APIs, an MFA
   account and disguised destructive actions; counts every write (`stats.mutations`).
 
-## Required next (Phase 6)
+### Required next (Phase 6) — item 1 (publish test design output as test cases) done in Phase 6; script publishing moves to Phase 7
 
 1. **Publish agent outputs** (carried over): `TestDesignOutput` → `test_cases`, `ScriptOutput` → repository
    scripts, with review/approval; the knowledge graph now gives stable module ids and locators to attach them to.
