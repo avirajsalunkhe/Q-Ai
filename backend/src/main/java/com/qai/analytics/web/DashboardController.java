@@ -4,6 +4,7 @@ import com.qai.analytics.DashboardService;
 import com.qai.analytics.DashboardService.Overview;
 import com.qai.analytics.DashboardService.Trends;
 import com.qai.analytics.ExplorerReadService;
+import com.qai.analytics.InsightsService;
 import com.qai.analytics.ExplorerReadService.ModuleTree;
 import com.qai.analytics.ExplorerReadService.PageSummary;
 import com.qai.common.web.PageResponse;
@@ -23,13 +24,16 @@ public class DashboardController {
 
     private final DashboardService dashboard;
     private final ExplorerReadService explorer;
+    private final InsightsService insights;
 
     public DashboardController(
         DashboardService dashboard,
-        ExplorerReadService explorer
+        ExplorerReadService explorer,
+        InsightsService insights
     ) {
         this.dashboard = dashboard;
         this.explorer = explorer;
+        this.insights = insights;
     }
 
     @GetMapping("/api/v1/dashboard/overview")
@@ -41,6 +45,18 @@ public class DashboardController {
         @RequestParam(required = false) Integer days
     ) {
         return dashboard.overview(projectId, days);
+    }
+
+    @GetMapping("/api/v1/projects/{projectId}/analytics/insights")
+    @Operation(
+        summary = "Pass rates, durations (p50/p95), flaky trend, browsers, agents, AI tokens/cost, queues and workers; " +
+            "each section says MEASURED or ESTIMATED"
+    )
+    public InsightsService.Insights insights(
+        @PathVariable UUID projectId,
+        @RequestParam(required = false) Integer days
+    ) {
+        return insights.insights(projectId, days);
     }
 
     @GetMapping("/api/v1/projects/{projectId}/analytics/trends")

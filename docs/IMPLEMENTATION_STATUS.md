@@ -1,6 +1,23 @@
 # Implementation status
 
-Last updated: 2026-12-11 (end of Phase 9).
+Last updated: 2026-12-11 (end of Phase 10; all ten phases implemented).
+
+## Done in Phase 10: production readiness
+
+| Area | Status | Evidence |
+|---|---|---|
+| Schedules: EXECUTION and EXPLORATION kinds, recurring (cron + IANA zone) and one-time, pause/resume, missed occurrences (RUN_ONCE / SKIP, 15 min grace), duplicate prevention across instances (SKIP LOCKED + occurrence idempotency key) | ✅ | `ScheduleCronTest`, `ProductionReadinessIT`, `ExecutionIT` |
+| Notifications: in-app inbox with per-user read markers; signed webhooks (topics: generation/execution completed, tests failed, job failed, budget exhausted, app changed, repository inconsistent, scheduled result); retries, dead letters, replay, test delivery, secret rotation, retention | ✅ | `NotificationTopicsTest`, `ProductionReadinessIT` (real HTTP receiver on a private IPv4, signatures verified) |
+| E-mail notifications | ⏸ pending approval | Needs `spring-boot-starter-mail` (D72) |
+| CI/CD: project tokens (Phase 8), polling, JUnit, server-side regression gate (pass rate, failure budget, flaky policy, not-run policy), signed webhook callbacks, deployment-smoke and GitHub Actions / GitLab examples | ✅ | `CiGateTest`, `ExecutionIT`, `ProductionReadinessIT`, smoke test (gate on a real run), `docs/CI.md` (YAML parsed, not run in GitHub/GitLab) |
+| Analytics: pass/fail trend, run and test duration percentiles, flaky trend, browser compatibility, slowest tests, agent durations and tokens, AI tokens and estimated cost, queue latency, worker utilization; each section MEASURED or ESTIMATED; coverage/traceability from Phase 6 | ✅ | `InsightsPercentilesTest`, `ProductionReadinessIT`, benchmark |
+| Production compose: Nginx edge, backend, both workers, MySQL, Redis; segmented networks, health checks, restart policies, resource limits, log rotation, scaling, TLS example, secrets guidance | ✅ (config) | `docker compose --profile app config`, `nginx -t` (HTTP config); images not rebuilt, stack not started in containers this phase |
+| Prometheus / Grafana, S3 | ⏸ pending approval | New dependencies (D72, OPERATIONS.md §7) |
+| Reliability: verified backup and restore (scratch-DB restore check, manifest hashes, retention), stale jobs and DLQ (Phase 1 leases), worker health (heartbeats), abandoned workspace cleanup, notification retention, DR and upgrade runbooks | ✅ | backup run with VERIFICATION PASSED (OPERATIONS.md), `workspace-cleanup.test.ts`, `ProductionReadinessIT` (retention) |
+| Security review of the new surface | ✅ | `SECURITY_MODEL.md` (Phase 10 review), `EventSanitizerTest` |
+| Benchmarks (measured, small data) | ✅ | `docs/BENCHMARKS.md` |
+| UI: Notifications page (inbox, webhooks, deliveries), schedule kinds/one-time/missed policy/pause, analytics insights | ✅ | frontend typecheck, tests, build |
+| Flyway V17 | ✅ | ITs (clean migrate), dev DB migrated |
 
 ## Done in Phase 9: intelligent maintenance and change detection
 
@@ -149,12 +166,20 @@ runtime; ai-engine and automation-engine (real Chromium); frontend shell; Docker
 
 ## Not implemented (later phases)
 
-Notifications, analytics and production packaging (Phase 10), PDF/DOCX
-requirement uploads, embedding-based (semantic) similarity, form
-submission in approved mutation environments, per-role comparison views, notifications and
-the integrations listed as "not available" in the UI, S3 storage, e-mail delivery of
-activation/reset links, the MFA factor flow (TOTP/WebAuthn), KMS-backed key wrapping.
+Pending approval of new dependencies: e-mail (notifications, activation/reset links), Prometheus/Grafana metrics,
+S3 storage (D72). Not implemented: PDF/DOCX requirement uploads, embedding-based (semantic) similarity, form
+submission in approved mutation environments, per-role comparison views, the integrations listed as "not available"
+in the UI, the MFA factor flow (TOTP/WebAuthn), KMS-backed key wrapping, visual pixel baselines, remote browser
+providers, DNS pinning for discovery and webhooks.
 ## Known limitations
+
+* Webhook and callback URLs are checked by the network policy before every delivery, but the address is not pinned
+  (DNS can change between the check and the connect); prefer allowed domains you control.
+* A schedule keeps running after its creator loses access, until someone with `schedule.manage` pauses or deletes it.
+* Benchmarks were measured on a small development dataset (docs/BENCHMARKS.md); production-volume performance is not
+  measured. The container stack (`--profile app`) was validated by configuration only in Phase 10.
+* Webhook deliveries are sent sequentially by one sweep (at most 20 per 10 s cycle per instance); a slow receiver
+  delays the others by up to its 10 s timeout.
 
 * Change detection compares observed structure; visual changes are detected only from screenshot hashes (no pixel
   baseline), and VISUAL changes are informational.

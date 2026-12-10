@@ -14,7 +14,7 @@ RUN ./mvnw -B -q package -DskipTests && cp target/qai-backend-*.jar /src/app.jar
 FROM eclipse-temurin:21-jre
 RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/* \
     && groupadd --system qai && useradd --system --gid qai --home /app qai \
-    && mkdir -p /data/storage && chown qai:qai /data/storage
+    && mkdir -p /data/storage /data/workspace && chown qai:qai /data/storage /data/workspace
 WORKDIR /app
 COPY --from=build /src/app.jar app.jar
 USER qai

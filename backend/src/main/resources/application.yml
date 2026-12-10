@@ -154,6 +154,11 @@ qai:
     reconcile-interval: PT6H
     git-root: ${QAI_GIT_EXPORT_ROOT:../workspace/git}
     git-executable: ${QAI_GIT_EXECUTABLE:git}
+  # Phase 10: in-app notifications and signed webhook deliveries (event-log cursor + delivery outbox).
+  notifications:
+    sweep-interval: PT10S
+    delivery-retention-days: 30
+    retention-days: 90
   outbox:
     relay-enabled: true
     relay-interval: 500ms

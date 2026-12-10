@@ -262,6 +262,21 @@ denials and job control actions. Project admins read it at `GET /api/v1/projects
 * **Reasoning**: provider "thinking" content is never logged or stored (Anthropic thinking blocks are only replayed
   in the same tool-use turn as the API requires; Gemini thought parts are dropped).
 
+## Phase 10 security review
+
+Reviewed the new attack surface. Findings and how each is handled:
+
+| Area | Risk | Handling |
+|---|---|---|
+| Webhook and callback URLs | SSRF to internal services | Network policy (allowed domains, approved private ranges, never loopback or metadata addresses) when saved **and** before every delivery; no redirects; 5 s connect and 10 s request timeouts. Residual: DNS can change between the check and the connect (same limitation as discovery, see status) |
+| Signing secrets | Disclosure | Server-generated (`SecureTokens`), shown once, envelope-encrypted with AAD bound to project + channel (or run), never logged, never in list responses (asserted in `ProductionReadinessIT`) |
+| Receivers | Forgery, replay | HMAC-SHA256 over `timestamp.body`; receivers check the signature, a 5-minute timestamp window, and deduplicate on `X-Qai-Delivery` |
+| Payload content | Leaking secrets to third parties | Payloads carry only sanitized event data (sanitized when stored, see `EVENT_CONTRACTS.md`); the `pass…` count fix keeps `passed` while still redacting `pass`, `password`, `passwd` and `passphrase` |
+| Authorization | Cross-project access | Channels, deliveries and retries need `project.update`; inbox and lists need `project.read`; read markers are per user; CI gate and callback use the CI token of the run's project only; insights need `report.read`, and the AI section `ai.usage.read` |
+| Schedules | Privilege on behalf of a creator | Creating or changing needs `schedule.manage` plus the kind's run permission; runs start as a system actor with the creator recorded. Residual: a schedule keeps running after its creator loses access, until someone with `schedule.manage` pauses or deletes it |
+| Resource use | Floods | At most 20 channels per project, 20 deliveries per sweep, bounded retries, a 1000-row retention batch; schedules at most every 5 minutes, at most 100 per project |
+| Operations | Exposed services | Compose publishes only Nginx (127.0.0.1 by default). MySQL, Redis and workers sit on internal networks; secrets come only from `.env` (OPERATIONS.md §2) |
+
 ## Observability data (Phase 3)
 
 * Every event, history, export and stream endpoint requires project membership and `project.read`; the overview

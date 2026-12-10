@@ -900,22 +900,60 @@
         }
       }
     },
+    "ScheduleKind": {
+      "title": "ScheduleKind",
+      "type": "string",
+      "enum": ["EXECUTION", "EXPLORATION"]
+    },
+    "MissedPolicy": {
+      "title": "MissedPolicy",
+      "description": "What happens to an occurrence found more than 15 minutes late: RUN_ONCE starts one run for all missed occurrences, SKIP starts none. Both count the miss.",
+      "type": "string",
+      "enum": ["RUN_ONCE", "SKIP"]
+    },
+    "CiGateResult": {
+      "title": "CiGateResult",
+      "description": "Regression gate of a CI run. passRate = (passed + flaky, unless flaky counts as failure) / executed, in percent (measured). passed is false until the run finishes.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["runId", "state", "finished", "passed", "passRate", "executed", "failed", "flaky", "notRun", "reasons"],
+      "properties": {
+        "runId": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "state": { "type": "string" },
+        "finished": { "type": "boolean" },
+        "passed": { "type": "boolean" },
+        "passRate": { "type": "number", "minimum": 0, "maximum": 100 },
+        "executed": { "type": "integer", "minimum": 0 },
+        "failed": { "type": "integer", "minimum": 0 },
+        "flaky": { "type": "integer", "minimum": 0 },
+        "notRun": { "type": "integer", "minimum": 0 },
+        "reasons": { "type": "array", "items": { "type": "string" } }
+      }
+    },
     "ScheduleInput": {
       "title": "ScheduleInput",
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "name",
-        "environmentId",
-        "cronExpression",
-        "timezone",
-        "selection"
-      ],
+      "description": "Give exactly one of cronExpression (recurring) and runAt (one-time). EXECUTION needs selection; EXPLORATION needs exploration (its environmentId must match).",
+      "required": ["name", "environmentId"],
       "properties": {
         "name": {
           "type": "string",
           "minLength": 1,
           "maxLength": 200
+        },
+        "kind": {
+          "$ref": "#/$defs/ScheduleKind"
+        },
+        "runAt": {
+          "$ref": "common.schema.json#/$defs/Timestamp",
+          "description": "One-time schedules: the single occurrence (future, within a year)."
+        },
+        "missedPolicy": {
+          "$ref": "#/$defs/MissedPolicy"
+        },
+        "exploration": {
+          "$ref": "discovery.schema.json#/$defs/DiscoveryInput"
         },
         "environmentId": {
           "$ref": "common.schema.json#/$defs/Uuid"
@@ -929,7 +967,8 @@
         "timezone": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 64
+          "maxLength": 64,
+          "description": "IANA time zone; defaults to UTC."
         },
         "enabled": {
           "type": "boolean"
@@ -1438,11 +1477,11 @@
         "id",
         "environmentId",
         "name",
-        "cronExpression",
+        "kind",
         "timezone",
         "enabled",
-        "selection",
-        "config",
+        "missedPolicy",
+        "missedCount",
         "createdAt"
       ],
       "properties": {
@@ -1480,11 +1519,32 @@
           "$ref": "common.schema.json#/$defs/Timestamp"
         },
         "lastRunId": {
-          "$ref": "common.schema.json#/$defs/Uuid"
+          "$ref": "common.schema.json#/$defs/Uuid",
+          "description": "The execution run, or the discovery job of an EXPLORATION schedule."
         },
         "lastError": {
           "type": "string",
           "maxLength": 2000
+        },
+        "kind": {
+          "$ref": "#/$defs/ScheduleKind"
+        },
+        "runAt": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        },
+        "missedPolicy": {
+          "$ref": "#/$defs/MissedPolicy"
+        },
+        "missedCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "lastMissedAt": {
+          "$ref": "common.schema.json#/$defs/Timestamp"
+        },
+        "exploration": {
+          "type": "object",
+          "description": "The stored DiscoveryRequest of an EXPLORATION schedule."
         },
         "createdBy": {
           "type": "string",

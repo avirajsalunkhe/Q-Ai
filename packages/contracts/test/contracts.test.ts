@@ -159,6 +159,53 @@ describe("ContractValidator", () => {
     ).toBe(false);
   });
 
+  it("validates Phase 10 schedules, notifications and CI gates", () => {
+    const recurring = {
+      name: "nightly",
+      environmentId: uuid,
+      kind: "EXPLORATION",
+      cronExpression: "0 3 * * *",
+      timezone: "Asia/Kolkata",
+      missedPolicy: "SKIP",
+      exploration: { environmentId: uuid, url: "https://app.example.com/" },
+    };
+    expect(validator.validate("execution.schema.json", recurring, "ScheduleInput").ok).toBe(true);
+    expect(
+      validator.validate("execution.schema.json", { ...recurring, missedPolicy: "LATER" }, "ScheduleInput").ok,
+    ).toBe(false);
+    expect(
+      validator.validate(
+        "notification.schema.json",
+        { name: "ops", url: "https://hooks.example.com/q", topics: ["TESTS_FAILED"] },
+        "NotificationChannelInput",
+      ).ok,
+    ).toBe(true);
+    expect(
+      validator.validate(
+        "notification.schema.json",
+        { name: "ops", url: "ftp://hooks.example.com", topics: ["EVERYTHING"] },
+        "NotificationChannelInput",
+      ).ok,
+    ).toBe(false);
+    const gate = {
+      runId: uuid,
+      state: "COMPLETED",
+      finished: true,
+      passed: false,
+      passRate: 90,
+      executed: 10,
+      failed: 1,
+      flaky: 0,
+      notRun: 0,
+      reasons: ["1 failed test(s); at most 0 allowed"],
+    };
+    expect(validator.validate("execution.schema.json", gate, "CiGateResult").ok).toBe(true);
+    expect(validator.validate("execution.schema.json", { ...gate, passRate: 120 }, "CiGateResult").ok).toBe(false);
+    expect(
+      validator.validate("analytics.schema.json", { p50: 5, p95: 9, max: 10, samples: 3, sampled: false }, "Percentiles").ok,
+    ).toBe(true);
+  });
+
   it("assert throws a ContractValidationError with issue paths", () => {
     expect(() =>
       validator.assert("job-envelope.schema.json", {

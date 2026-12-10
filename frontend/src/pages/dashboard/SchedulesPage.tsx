@@ -25,7 +25,9 @@ import {
   type Device,
   type Engine,
   type ExecutionMode,
+  type MissedPolicy,
   type ScheduleInput,
+  type ScheduleKind,
   type ScheduleView,
 } from "@/lib/executions";
 import { formatDateTime, humanize, relativeTime } from "@/lib/format";
@@ -45,8 +47,11 @@ export function SchedulesPage() {
 
 function Schedules({ projectId }: { projectId: string }) {
   const { permissions } = useProject();
-  const canManage =
-    permissions.has("schedule.manage") && permissions.has("execution.run");
+  const kinds: ScheduleKind[] = [
+    ...(permissions.has("execution.run") ? (["EXECUTION"] as const) : []),
+    ...(permissions.has("exploration.run") ? (["EXPLORATION"] as const) : []),
+  ];
+  const canManage = permissions.has("schedule.manage") && kinds.length > 0;
   const notify = useToast();
   const confirm = useConfirm();
   const action = useAction();
@@ -61,6 +66,13 @@ function Schedules({ projectId }: { projectId: string }) {
     action.run(async () =>
       setEditing(await api.get<ScheduleView>(`${base}/${s.id}`)),
     );
+  const toggle = async (s: ScheduleSummary) => {
+    const verb = s.enabled ? "pause" : "resume";
+    if (await action.run(() => api.post(`${base}/${s.id}/${verb}`, {}))) {
+      notify("success", s.enabled ? "Schedule paused" : "Schedule resumed");
+      schedules.reload();
+    }
+  };
   const remove = async (s: ScheduleSummary) => {
     if (
       !(await confirm({
@@ -80,7 +92,7 @@ function Schedules({ projectId }: { projectId: string }) {
     <>
       <PageTitle
         title="Schedules"
-        description="Recurring runs of the published repository: cron in a time zone, at most one run every 5 minutes, one run per occurrence."
+        description="Recurring (cron in a time zone, at most every 5 minutes) or one-time test runs and re-explorations. An occurrence found more than 15 minutes late is missed: run it once, or skip it."
       >
         {canManage && (
           <Button onClick={() => setEditing("new")}>
@@ -98,7 +110,7 @@ function Schedules({ projectId }: { projectId: string }) {
         onRowClick={canManage ? (s) => void open(s) : undefined}
         empty={{
           title: "No schedules",
-          description: "Schedules start runs on a cron expression.",
+          description: "Schedules start test runs or re-explorations.",
         }}
         columns={[
           {
@@ -108,9 +120,23 @@ function Schedules({ projectId }: { projectId: string }) {
             render: (s) => s.name,
           },
           {
+            key: "kind",
+            header: "Kind",
+            render: (s) => (
+              <Badge tone={s.kind === "EXPLORATION" ? "info" : "neutral"}>
+                {s.kind === "EXPLORATION" ? "Re-exploration" : "Test run"}
+              </Badge>
+            ),
+          },
+          {
             key: "cron",
-            header: "Cron",
-            render: (s) => <code className="text-xs">{s.cronExpression}</code>,
+            header: "When",
+            render: (s) =>
+              s.cronExpression ? (
+                <code className="text-xs">{s.cronExpression}</code>
+              ) : (
+                `Once at ${s.runAt ? formatDateTime(s.runAt) : "—"}`
+              ),
           },
           { key: "tz", header: "Time zone", render: (s) => s.timezone },
           {
@@ -125,7 +151,16 @@ function Schedules({ projectId }: { projectId: string }) {
           {
             key: "next",
             header: "Next run",
-            render: (s) => (s.nextRunAt ? formatDateTime(s.nextRunAt) : "—"),
+            render: (s) => (
+              <>
+                {s.nextRunAt ? formatDateTime(s.nextRunAt) : "—"}
+                {s.missedCount > 0 && (
+                  <span className="ml-2 text-xs text-muted">
+                    {s.missedCount} missed
+                  </span>
+                )}
+              </>
+            ),
           },
           {
             key: "last",
@@ -137,16 +172,28 @@ function Schedules({ projectId }: { projectId: string }) {
             header: "",
             render: (s) =>
               canManage ? (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    void remove(s);
-                  }}
-                >
-                  Delete
-                </Button>
+                <div className="flex gap-1">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      void toggle(s);
+                    }}
+                  >
+                    {s.enabled ? "Pause" : "Resume"}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      void remove(s);
+                    }}
+                  >
+                    Delete
+                  </Button>
+                </div>
               ) : null,
           },
         ]}
@@ -163,6 +210,7 @@ function Schedules({ projectId }: { projectId: string }) {
       />
       <ScheduleDialog
         projectId={projectId}
+        kinds={kinds}
         editing={editing}
         onClose={() => setEditing(null)}
         onSaved={() => {
@@ -177,6 +225,12 @@ function Schedules({ projectId }: { projectId: string }) {
 interface Form {
   name: string;
   environmentId: string;
+  kind: ScheduleKind;
+  recurring: boolean;
+  runAt: string;
+  missedPolicy: MissedPolicy;
+  url: string;
+  maxPages: string;
   cronExpression: string;
   timezone: string;
   enabled: boolean;
@@ -186,23 +240,43 @@ interface Form {
   retries: string;
 }
 
+/** ISO instant to the value of a datetime-local input (browser time zone), and back. */
+export function toLocalInput(iso: string): string {
+  const d = new Date(iso);
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60_000)
+    .toISOString()
+    .slice(0, 16);
+}
+
+export function fromLocalInput(local: string): string {
+  return new Date(local).toISOString();
+}
+
 function initial(s: ScheduleView | "new" | null): Form {
   if (s && s !== "new") {
     const sel = s.selection;
-    const list = [
-      ...(sel.caseIds ?? []),
-      ...(sel.scriptIds ?? []),
-      ...(sel.moduleIds ?? []),
-      ...(sel.categories ?? []),
-      ...(sel.tags ?? []),
-    ].join(", ");
+    const list = sel
+      ? [
+          ...(sel.caseIds ?? []),
+          ...(sel.scriptIds ?? []),
+          ...(sel.moduleIds ?? []),
+          ...(sel.categories ?? []),
+          ...(sel.tags ?? []),
+        ].join(", ")
+      : "";
     return {
       name: s.name,
       environmentId: s.environmentId,
-      cronExpression: s.cronExpression,
+      kind: s.kind,
+      recurring: Boolean(s.cronExpression),
+      runAt: s.runAt ? toLocalInput(s.runAt) : "",
+      missedPolicy: s.missedPolicy,
+      url: s.exploration?.url ?? "",
+      maxPages: String(s.exploration?.maxPages ?? 25),
+      cronExpression: s.cronExpression ?? "0 2 * * *",
       timezone: s.timezone,
       enabled: s.enabled,
-      mode: sel.mode,
+      mode: sel?.mode ?? "REGRESSION",
       list,
       targets: s.config?.browsers ?? [
         { engine: "CHROMIUM", device: "DESKTOP" },
@@ -213,6 +287,12 @@ function initial(s: ScheduleView | "new" | null): Form {
   return {
     name: "",
     environmentId: "",
+    kind: "EXECUTION",
+    recurring: true,
+    runAt: "",
+    missedPolicy: "RUN_ONCE",
+    url: "",
+    maxPages: "25",
     cronExpression: "0 2 * * *",
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
     enabled: true,
@@ -225,11 +305,13 @@ function initial(s: ScheduleView | "new" | null): Form {
 
 function ScheduleDialog({
   projectId,
+  kinds,
   editing,
   onClose,
   onSaved,
 }: {
   projectId: string;
+  kinds: ScheduleKind[];
   editing: ScheduleView | "new" | null;
   onClose: () => void;
   onSaved: () => void;
@@ -237,7 +319,15 @@ function ScheduleDialog({
   const notify = useToast();
   const action = useAction();
   const [f, setF] = useState<Form>(() => initial(editing));
-  useEffect(() => setF(initial(editing)), [editing]);
+  const kindsKey = kinds.join(",");
+  useEffect(() => {
+    const next = initial(editing);
+    const allowed = kindsKey.split(",") as ScheduleKind[];
+    const first = allowed[0];
+    if (editing === "new" && first && !allowed.includes(next.kind))
+      next.kind = first;
+    setF(next);
+  }, [editing, kindsKey]);
   const envs = useLoad(
     () =>
       editing
@@ -248,7 +338,11 @@ function ScheduleDialog({
   useEffect(() => {
     const first = envs.data?.find((e) => e.isDefault) ?? envs.data?.[0];
     if (!f.environmentId && first)
-      setF((x) => ({ ...x, environmentId: first.id }));
+      setF((x) => ({
+        ...x,
+        environmentId: first.id,
+        url: x.url || first.baseUrl,
+      }));
   }, [envs.data, f.environmentId]);
   const set = <K extends keyof Form>(k: K, v: Form[K]) =>
     setF((x) => ({ ...x, [k]: v }));
@@ -260,11 +354,25 @@ function ScheduleDialog({
       const body: ScheduleInput = {
         name: f.name.trim(),
         environmentId: f.environmentId,
-        cronExpression: f.cronExpression.trim(),
+        kind: f.kind,
         timezone: f.timezone.trim(),
+        missedPolicy: f.missedPolicy,
         enabled: f.enabled,
-        selection: selectionFor(f.mode, f.list),
-        config: { browsers: f.targets, retries: Number(f.retries) },
+        ...(f.recurring
+          ? { cronExpression: f.cronExpression.trim() }
+          : { runAt: fromLocalInput(f.runAt) }),
+        ...(f.kind === "EXECUTION"
+          ? {
+              selection: selectionFor(f.mode, f.list),
+              config: { browsers: f.targets, retries: Number(f.retries) },
+            }
+          : {
+              exploration: {
+                environmentId: f.environmentId,
+                url: f.url.trim(),
+                maxPages: Number(f.maxPages),
+              },
+            }),
       };
       const base = `/api/v1/projects/${projectId}/schedules`;
       if (editing && editing !== "new")
@@ -309,17 +417,50 @@ function ScheduleDialog({
               ))}
             </Select>
           </Field>
-          <Field
-            label="Cron"
-            hint="minute hour day month weekday, e.g. 0 2 * * 1-5 (02:00 on weekdays)"
-          >
-            <Input
-              value={f.cronExpression}
-              onChange={(e) => set("cronExpression", e.target.value)}
-              required
-              className="font-mono"
-            />
+          <Field label="Kind">
+            <Select
+              value={f.kind}
+              onChange={(e) => set("kind", e.target.value as ScheduleKind)}
+              disabled={editing !== "new" && editing !== null}
+            >
+              {kinds.map((k) => (
+                <option key={k} value={k}>
+                  {k === "EXPLORATION" ? "Re-exploration" : "Test run"}
+                </option>
+              ))}
+            </Select>
           </Field>
+          <Field label="Repeats">
+            <Select
+              value={f.recurring ? "RECURRING" : "ONCE"}
+              onChange={(e) => set("recurring", e.target.value === "RECURRING")}
+            >
+              <option value="RECURRING">Recurring (cron)</option>
+              <option value="ONCE">Once</option>
+            </Select>
+          </Field>
+          {f.recurring ? (
+            <Field
+              label="Cron"
+              hint="minute hour day month weekday, e.g. 0 2 * * 1-5 (02:00 on weekdays)"
+            >
+              <Input
+                value={f.cronExpression}
+                onChange={(e) => set("cronExpression", e.target.value)}
+                required
+                className="font-mono"
+              />
+            </Field>
+          ) : (
+            <Field label="Run at" hint="In your browser's time zone">
+              <Input
+                type="datetime-local"
+                value={f.runAt}
+                onChange={(e) => set("runAt", e.target.value)}
+                required
+              />
+            </Field>
+          )}
           <Field label="Time zone" hint="IANA name, e.g. Europe/Berlin">
             <Input
               value={f.timezone}
@@ -327,28 +468,69 @@ function ScheduleDialog({
               required
             />
           </Field>
-          <Field label="What to run">
+          <Field
+            label="Missed occurrences"
+            hint="Found more than 15 minutes late (e.g. the server was down)"
+          >
             <Select
-              value={f.mode}
-              onChange={(e) => set("mode", e.target.value as ExecutionMode)}
+              value={f.missedPolicy}
+              onChange={(e) =>
+                set("missedPolicy", e.target.value as MissedPolicy)
+              }
             >
-              {START_MODES.map((m) => (
-                <option key={m} value={m}>
-                  {humanize(m)}
-                </option>
-              ))}
+              <option value="RUN_ONCE">Run once when noticed</option>
+              <option value="SKIP">Skip</option>
             </Select>
           </Field>
-          <Field label="Retries">
-            <Input
-              type="number"
-              min={0}
-              value={f.retries}
-              onChange={(e) => set("retries", e.target.value)}
-            />
-          </Field>
         </div>
-        {label && (
+        {f.kind === "EXPLORATION" ? (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field
+              label="Start URL"
+              hint="Must pass the project's network policy"
+            >
+              <Input
+                type="url"
+                value={f.url}
+                onChange={(e) => set("url", e.target.value)}
+                required
+              />
+            </Field>
+            <Field label="Max pages">
+              <Input
+                type="number"
+                min={1}
+                max={200}
+                value={f.maxPages}
+                onChange={(e) => set("maxPages", e.target.value)}
+              />
+            </Field>
+          </div>
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="What to run">
+              <Select
+                value={f.mode}
+                onChange={(e) => set("mode", e.target.value as ExecutionMode)}
+              >
+                {START_MODES.map((m) => (
+                  <option key={m} value={m}>
+                    {humanize(m)}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Retries">
+              <Input
+                type="number"
+                min={0}
+                value={f.retries}
+                onChange={(e) => set("retries", e.target.value)}
+              />
+            </Field>
+          </div>
+        )}
+        {f.kind === "EXECUTION" && label && (
           <Field label={label}>
             <Textarea
               value={f.list}
@@ -357,30 +539,32 @@ function ScheduleDialog({
             />
           </Field>
         )}
-        <fieldset>
-          <legend className="mb-1 text-sm font-medium">Browsers</legend>
-          <div className="flex flex-wrap gap-x-4 gap-y-1">
-            {ENGINES.flatMap((e) =>
-              DEVICES.map((d) => (
-                <Checkbox
-                  key={`${e}-${d}`}
-                  label={`${ENGINE_LABEL[e]} · ${humanize(d)}`}
-                  checked={has(e, d)}
-                  onChange={() =>
-                    set(
-                      "targets",
-                      has(e, d)
-                        ? f.targets.filter(
-                            (t) => !(t.engine === e && t.device === d),
-                          )
-                        : [...f.targets, { engine: e, device: d }],
-                    )
-                  }
-                />
-              )),
-            )}
-          </div>
-        </fieldset>
+        {f.kind === "EXECUTION" && (
+          <fieldset>
+            <legend className="mb-1 text-sm font-medium">Browsers</legend>
+            <div className="flex flex-wrap gap-x-4 gap-y-1">
+              {ENGINES.flatMap((e) =>
+                DEVICES.map((d) => (
+                  <Checkbox
+                    key={`${e}-${d}`}
+                    label={`${ENGINE_LABEL[e]} · ${humanize(d)}`}
+                    checked={has(e, d)}
+                    onChange={() =>
+                      set(
+                        "targets",
+                        has(e, d)
+                          ? f.targets.filter(
+                              (t) => !(t.engine === e && t.device === d),
+                            )
+                          : [...f.targets, { engine: e, device: d }],
+                      )
+                    }
+                  />
+                )),
+              )}
+            </div>
+          </fieldset>
+        )}
         <Checkbox
           label="Enabled (unchecked = paused)"
           checked={f.enabled}
@@ -393,7 +577,9 @@ function ScheduleDialog({
           </Button>
           <Button
             type="submit"
-            disabled={action.busy || f.targets.length === 0}
+            disabled={
+              action.busy || (f.kind === "EXECUTION" && f.targets.length === 0)
+            }
           >
             Save
           </Button>

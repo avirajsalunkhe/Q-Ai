@@ -173,6 +173,8 @@ defaults do not fit. Backend intervals: `qai.maintenance.sweep-interval` (PT30S)
 | `prod` | containers / deployments | all settings from environment, API docs disabled, `QAI_STORAGE_ROOT` required |
 | `it` | integration tests | settings injected from the environment by the tests; never imports `.env` |
 
+Production deployment (compose profile `app`, HTTPS, scaling), backups and recovery: [OPERATIONS.md](OPERATIONS.md).
+
 ## Troubleshooting
 
 - **`release version 21 not supported` / odd Maven errors**: `JAVA_HOME` points at another JDK.

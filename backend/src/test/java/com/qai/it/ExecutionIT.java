@@ -761,6 +761,42 @@ class ExecutionIT {
                 .path("state")
                 .asText()
         ).isEqualTo("QUEUED");
+        // Regression gate: never passes while the run is unfinished.
+        Resp gate = ci(
+            HttpMethod.GET,
+            "/api/v1/ci/executions/" + id(ci.body()) + "/gate?minPassRate=90",
+            token,
+            null
+        );
+        assertThat(gate.status()).as(gate.raw()).isEqualTo(200);
+        assertThat(gate.body().path("finished").asBoolean()).isFalse();
+        assertThat(gate.body().path("passed").asBoolean()).isFalse();
+        // A callback URL the network policy rejects fails the request before any run starts.
+        long runsBefore = count(
+            "SELECT COUNT(*) FROM execution_runs WHERE project_id = ?",
+            project.toString()
+        );
+        HttpHeaders loopback = new HttpHeaders();
+        loopback.setContentType(MediaType.APPLICATION_JSON);
+        loopback.add("X-Qai-Ci-Token", token);
+        loopback.add("X-Qai-Callback-Url", "http://127.0.0.1:9/cb");
+        assertThat(
+            http
+                .exchange(
+                    "/api/v1/ci/executions",
+                    HttpMethod.POST,
+                    new HttpEntity<>(request(s, "PROJECT", 1, null), loopback),
+                    String.class
+                )
+                .getStatusCode()
+                .value()
+        ).isEqualTo(400);
+        assertThat(
+            count(
+                "SELECT COUNT(*) FROM execution_runs WHERE project_id = ?",
+                project.toString()
+            )
+        ).isEqualTo(runsBefore);
         assertThat(
             ci(
                 HttpMethod.GET,

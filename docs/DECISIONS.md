@@ -353,3 +353,63 @@ Optional per project: Q-AI commits each validated version to an unprotected bran
 (`main`, `master`, `develop`, `release/*` by default), checked out elsewhere, dirty, or moved since Q-AI's last commit
 (manual work is never overwritten). Rollback in Q-AI is a new version, so the next export commits it.
 
+
+**D67. Notifications follow the project event log.**
+A per-project cursor (`notification_cursors`) reads `event_log` in sequence order. Notable events map to topics
+(`NotificationTopics`, pure) and become one in-app notification each, plus one delivery for each subscribed enabled
+channel. All of these commit together with the cursor, so a restart neither loses nor repeats a notification, and
+several backend instances are safe (cursor row lock; deliveries are unique per target and event). No new events
+were added: every topic is derived from an existing event (`execution.finished` now also carries `trigger` and
+`scheduleId`). A project's first ingestion starts at its newest event, so history is not replayed.
+
+**D68. Webhooks are signed, policy-checked and bounded.**
+The server generates the signing secret, shows it once and stores it envelope-encrypted (`SecretSealer`, with AAD
+binding it to the channel). Requests carry `X-Qai-Timestamp` and `X-Qai-Signature = sha256=HMAC(secret,
+timestamp.body)`. URLs pass the project network policy when saved and again before every delivery (DNS can change).
+Each delivery has a 5 s connect and 10 s request timeout and follows no redirects. A failure is retried with backoff
+(30 s doubling, capped at 1 h, 6 attempts). 4xx responses other than 408 and 429 are final. Exhausted deliveries are
+DEAD, visible in the UI, and a person can replay them. Deliveries are claimed with `FOR UPDATE SKIP LOCKED` and a
+2-minute lease; a crash during a send can repeat that one delivery, so receivers deduplicate on `X-Qai-Delivery`.
+
+**D69. CI gates are evaluated by the server; callbacks are keyed by the CI token.**
+`/gate` computes the measured pass rate ((passed + flaky) / executed, or with flaky counted as a failure when the
+pipeline asks for that) and checks it against thresholds. Tests that did not run fail the gate unless the pipeline
+allows them, and an unfinished run never passes. Callback URLs are validated before the run starts. Callbacks are
+signed with the SHA-256 (hex) of the CI token, so a pipeline can verify them without a second secret, and the token
+itself is never stored. The key is stored envelope-encrypted per run.
+
+**D70. Schedules: kinds, one-time runs, missed occurrences.**
+A schedule is EXECUTION (Phase 8) or EXPLORATION (re-exploration through `DiscoveryService.submitScheduled`, with the
+same validation and the network policy at run time). It is recurring (cron in an IANA zone, at least 5 minutes
+apart) or one-time (`runAt`, in the future, within a year). Duplicate prevention: due rows are claimed with
+`FOR UPDATE SKIP LOCKED` (a database lock, safe across instances), and the occurrence time is the run or job
+idempotency key. An occurrence found more than 15 minutes late is missed. RUN_ONCE starts one run for all missed
+occurrences (the next occurrence is computed from now); SKIP starts none. Both count the miss. Pausing stops
+starts; resuming continues from the next future occurrence, so paused time is never counted as missed.
+
+**D71. Analytics state their basis.**
+Every insights section is labelled MEASURED (recorded timestamps, outcomes, provider token counts) or ESTIMATED
+(AI cost from the price table). Percentiles are nearest-rank over at most 20,000 newest values, and responses say
+when that bound was reached. Worker utilization is a heartbeat snapshot without host names or worker ids. Nothing
+is extrapolated, and absent data shows as "no data", never 0.
+
+**D72. No placeholder integrations.**
+E-mail delivery, Prometheus/Grafana and S3 need new dependencies (`spring-boot-starter-mail`,
+`micrometer-registry-prometheus`, an S3 client), which need the owner's approval. They are documented as pending in
+`OPERATIONS.md` §7 and not stubbed. The topic model and delivery outbox are channel-neutral, so e-mail can be added
+as a channel kind without a schema break (`notification_channels.kind` check to be widened by a later migration).
+
+**D73. The Phase 3 `notifications` table is left alone.**
+V3 created a per-recipient `notifications` table that no code uses. Following expand-only migrations, V17 adds
+`project_notifications` (one row per notable project event, read markers per user in `notification_reads`) instead
+of altering or dropping it. Removing V3's table is a later contract step.
+
+**D74. Operations: verified backups, segmented compose.**
+Backups (`scripts/backup.*`) dump MySQL with the Flyway version and archive storage, repositories and Git exports.
+A manifest records the SHA-256 of every file. Each backup is verified by restoring it into a scratch database
+(`qai_restore_check`) and comparing row counts. Restore always verifies hashes and keeps a safety dump of the
+current database. The compose `app` profile separates `edge`, `app` and `data` networks, publishes only the Nginx
+frontend (bound to 127.0.0.1 by default), and gives every service a health check, restart policy, resource limits
+and log rotation. Workers scale with `--scale`. Abandoned execution workspaces are removed by the automation engine
+after 25 h (longer than the longest allowed run). Notification rows expire after 30 days (finished deliveries,
+queued CI callbacks) or 90 days (in-app notifications).

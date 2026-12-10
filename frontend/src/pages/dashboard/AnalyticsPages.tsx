@@ -9,10 +9,23 @@ import {
   TrendColumns,
   StatTile,
 } from "@/components/charts";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DataTable } from "@/components/ui/data-table";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorText, Select } from "@/components/ui/form";
-import { compactNumber, formatNumber, formatUsd, percent } from "@/lib/format";
+import {
+  compactNumber,
+  formatDuration,
+  formatNumber,
+  formatUsd,
+  percent,
+} from "@/lib/format";
+import {
+  percentileText,
+  type Basis,
+  type Insights,
+} from "@/lib/notifications";
 import { api } from "@/lib/session";
 import type { DashboardOverview, Trends, TrendDay } from "@/lib/types";
 import { useLoad } from "@/lib/useLoad";
@@ -119,7 +132,184 @@ function Analytics({ projectId }: { projectId: string }) {
           </Section>
         </div>
       )}
+      <InsightsPanel projectId={projectId} days={days} />
     </>
+  );
+}
+
+function BasisBadge({ basis }: { basis: Basis }) {
+  return (
+    <Badge
+      tone={basis === "MEASURED" ? "success" : "warning"}
+      title={
+        basis === "MEASURED"
+          ? "From recorded timestamps, outcomes and provider token counts"
+          : "Computed from a price table; not an invoice"
+      }
+    >
+      {basis === "MEASURED" ? "Measured" : "Estimated"}
+    </Badge>
+  );
+}
+
+function rateText(rate: number | undefined): string {
+  return rate === undefined ? "n/a" : `${rate}%`;
+}
+
+/** Durations, browser compatibility, flaky trend, agents, queues and workers; each section states its basis. */
+function InsightsPanel({ projectId, days }: { projectId: string; days: number }) {
+  const insights = useLoad(
+    () =>
+      api.get<Insights>(
+        `/api/v1/projects/${projectId}/analytics/insights${query({ days })}`,
+      ),
+    [projectId, days],
+  );
+  const i = insights.data;
+  if (insights.error) return <ErrorText>{insights.error}</ErrorText>;
+  if (!i) return null;
+  return (
+    <div className="mt-4 space-y-4">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <StatTile
+          label="Run duration"
+          value={percentileText(i.runs.runDurationMs, formatDuration)}
+          detail={<BasisBadge basis={i.runs.basis} />}
+        />
+        <StatTile
+          label="Test duration"
+          value={percentileText(i.runs.testDurationMs, formatDuration)}
+          detail={<BasisBadge basis={i.runs.basis} />}
+        />
+        <StatTile
+          label="AI tokens (in / out)"
+          value={
+            i.ai
+              ? `${compactNumber(i.ai.inputTokens)} / ${compactNumber(i.ai.outputTokens)}`
+              : "restricted"
+          }
+          detail={i.ai && <BasisBadge basis={i.ai.basis} />}
+        />
+        <StatTile
+          label="AI cost"
+          value={
+            i.ai
+              ? i.ai.estimatedCostUsd === undefined
+                ? "no price data"
+                : formatUsd(i.ai.estimatedCostUsd)
+              : "restricted"
+          }
+          detail={i.ai && <BasisBadge basis={i.ai.costBasis} />}
+        />
+      </div>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Section
+          title="Browser compatibility"
+          action={<BasisBadge basis={i.browsers.basis} />}
+        >
+          <DataTable
+            caption="Browser compatibility"
+            rows={i.browsers.engines}
+            rowKey={(r) => r.engine}
+            empty={{ title: "No results in this window" }}
+            columns={[
+              { key: "engine", header: "Engine", render: (r) => r.engine },
+              { key: "executed", header: "Executed", render: (r) => formatNumber(r.executed) },
+              { key: "failed", header: "Failed", render: (r) => formatNumber(r.failed) },
+              { key: "flaky", header: "Flaky", render: (r) => formatNumber(r.flaky) },
+              { key: "rate", header: "Pass rate", render: (r) => rateText(r.passRate) },
+            ]}
+          />
+        </Section>
+        <Section title="Flaky results per day" action={<BasisBadge basis={i.flaky.basis} />}>
+          <DailyColumns
+            points={i.flaky.days.map((d) => ({ date: d.day, value: d.flakyResults }))}
+            label="Flaky results"
+          />
+          {Object.keys(i.flaky.currentStates).length > 0 && (
+            <p className="mt-2 text-xs text-muted">
+              Now:{" "}
+              {Object.entries(i.flaky.currentStates)
+                .map(([state, n]) => `${n} ${state.toLowerCase()}`)
+                .join(", ")}
+            </p>
+          )}
+        </Section>
+        <Section
+          title="Slowest tests"
+          className="lg:col-span-2"
+          action={<BasisBadge basis={i.slowest.basis} />}
+        >
+          <DataTable
+            caption="Slowest tests"
+            rows={i.slowest.tests}
+            rowKey={(r) => `${r.path}|${r.title}|${r.engine}`}
+            empty={{ title: "No timed results in this window" }}
+            columns={[
+              { key: "test", header: "Test", render: (r) => <span title={r.path}>{r.title}</span> },
+              { key: "engine", header: "Browser", render: (r) => r.engine },
+              { key: "n", header: "Results", render: (r) => formatNumber(r.results) },
+              { key: "avg", header: "Average", render: (r) => formatDuration(r.avgMs) },
+              { key: "max", header: "Max", render: (r) => formatDuration(r.maxMs) },
+            ]}
+          />
+        </Section>
+        <Section title="AI agents" action={<BasisBadge basis={i.agents.basis} />}>
+          <DataTable
+            caption="AI agents"
+            rows={i.agents.agents}
+            rowKey={(r) => r.agentType}
+            empty={{ title: "No agent attempts in this window" }}
+            columns={[
+              { key: "agent", header: "Agent", render: (r) => r.agentType },
+              { key: "attempts", header: "Attempts", render: (r) => `${r.attempts} (${r.failed} failed)` },
+              { key: "duration", header: "Duration", render: (r) => percentileText(r.durationMs, formatDuration) },
+              {
+                key: "tokens",
+                header: "Tokens in / out",
+                render: (r) => `${compactNumber(r.inputTokens)} / ${compactNumber(r.outputTokens)}`,
+              },
+            ]}
+          />
+        </Section>
+        <Section title="Queues" action={<BasisBadge basis={i.queues.basis} />}>
+          <DataTable
+            caption="Queues"
+            rows={i.queues.queues}
+            rowKey={(r) => r.queue}
+            empty={{ title: "No jobs in this window" }}
+            columns={[
+              { key: "queue", header: "Queue", render: (r) => r.queue },
+              {
+                key: "jobs",
+                header: "Jobs",
+                render: (r) => `${r.jobs} (${r.failed} failed, ${r.deadLettered} dead)`,
+              },
+              { key: "wait", header: "Wait", render: (r) => percentileText(r.waitMs, formatDuration) },
+              { key: "run", header: "Run", render: (r) => percentileText(r.runMs, formatDuration) },
+            ]}
+          />
+        </Section>
+        <Section
+          title="Worker utilization (now)"
+          className="lg:col-span-2"
+          action={<BasisBadge basis={i.workers.basis} />}
+        >
+          <DataTable
+            caption="Worker utilization"
+            rows={i.workers.services}
+            rowKey={(r) => r.service}
+            empty={{ title: "No workers have reported" }}
+            columns={[
+              { key: "service", header: "Service", render: (r) => r.service },
+              { key: "workers", header: "Workers", render: (r) => `${r.active} active, ${r.stale} stale` },
+              { key: "slots", header: "Busy / slots", render: (r) => `${r.activeJobs} / ${r.concurrency}` },
+              { key: "util", header: "Utilization", render: (r) => rateText(r.utilization) },
+            ]}
+          />
+        </Section>
+      </div>
+    </div>
   );
 }
 

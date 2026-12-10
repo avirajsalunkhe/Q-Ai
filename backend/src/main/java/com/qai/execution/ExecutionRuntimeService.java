@@ -832,6 +832,11 @@ public class ExecutionRuntimeService {
             meta.put("state", state);
             meta.put("counts", store.convert(c, Map.class));
             meta.put("durationMs", duration);
+            meta.put("trigger", run.trigger());
+            if (run.scheduleId() != null) meta.put(
+                "scheduleId",
+                run.scheduleId().toString()
+            );
             events.append(
                 EventDraft.of(
                     "execution.finished",

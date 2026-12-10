@@ -245,6 +245,21 @@ Under `/api/v1/projects/{projectId}/maintenance`.
 | `POST /reconciliations` `{mode: CHECK\|REPAIR}` · `GET /reconciliations` | `script.edit` (REPAIR) / `script.read` | Repository reconciliation and its history |
 | `GET /git` · `PUT /git` · `POST /git/export` · `POST /git/acknowledge` · `GET /git/exports` | `script.read` · `project.update` · `script.edit` | Optional local Git export (never pushed) |
 
+### Phase 10: notifications, schedules, CI gates, insights (`notification`, `execution`, `analytics` schemas)
+
+| Route | Permission | Purpose |
+|---|---|---|
+| `GET /projects/{p}/notifications/channels` | `project.read` | Webhook channels (never the secret) |
+| `POST /projects/{p}/notifications/channels` (201) · `PUT …/{id}` · `DELETE …/{id}` (204) | `project.update` | Create (`NotificationChannelCreated`: secret shown once), update (omitted fields kept), delete (with its deliveries). URL checked by the network policy; at most 20 channels |
+| `POST …/channels/{id}/rotate-secret` · `POST …/channels/{id}/test` (202) | `project.update` | New secret (shown once); queue a signed TEST delivery |
+| `GET /projects/{p}/notifications/deliveries?channelId=&state=&limit=` · `POST …/deliveries/{id}/retry` | `project.read` · `project.update` | Delivery outbox; replay a DEAD delivery |
+| `GET /projects/{p}/notifications/inbox?limit=` · `POST …/inbox/read` `{upTo}` | `project.read` | In-app notifications with the caller's unread count; mark read up to a sequence number |
+| `POST /projects/{p}/schedules/{id}/pause` · `…/resume` | `schedule.manage` + `execution.run` or `exploration.run` (by kind) | Pause; resume from the next future occurrence (409 for a past one-time schedule) |
+| `ScheduleInput` additions | | `kind` EXECUTION / EXPLORATION (with `exploration`: `DiscoveryInput`), `runAt` (one-time, instead of `cronExpression`), `missedPolicy` RUN_ONCE / SKIP; views add `missedCount`, `lastMissedAt` |
+| `GET /api/v1/ci/executions/{runId}/gate?minPassRate=&maxFailed=&flakyAsFailure=&allowNotRun=&minExecuted=` | CI token | `CiGateResult` (docs/CI.md) |
+| `POST /api/v1/ci/executions` + header `X-Qai-Callback-Url` | CI token | Signed callback when the run finishes; 400 before the run starts if the URL is rejected |
+| `GET /projects/{p}/analytics/insights?days=` (1-180, default 30) | `report.read` (+ `ai.usage.read` for `ai`) | `Insights`: run pass rate and durations, flaky trend, browsers, slowest tests, agents, AI tokens and cost, queues, workers; each section MEASURED or ESTIMATED |
+
 ## Internal API (`/internal/v1`, header `X-Qai-Internal-Token`, never exposed by nginx)
 
 Phase 3 added `POST /internal/v1/jobs/{jobId}/events` (`WorkerEventsRequest` → `{accepted}`; 409 unless the

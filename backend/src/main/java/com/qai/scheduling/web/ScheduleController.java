@@ -64,6 +64,16 @@ public class ScheduleController {
         return service.update(projectId, scheduleId, input);
     }
 
+    @PostMapping(BASE + "/{scheduleId}/pause")
+    public ScheduleView pause(@PathVariable UUID projectId, @PathVariable UUID scheduleId) {
+        return service.pause(projectId, scheduleId);
+    }
+
+    @PostMapping(BASE + "/{scheduleId}/resume")
+    public ScheduleView resume(@PathVariable UUID projectId, @PathVariable UUID scheduleId) {
+        return service.resume(projectId, scheduleId);
+    }
+
     @DeleteMapping(BASE + "/{scheduleId}")
     public ResponseEntity<Void> delete(@PathVariable UUID projectId, @PathVariable UUID scheduleId) {
         service.delete(projectId, scheduleId);

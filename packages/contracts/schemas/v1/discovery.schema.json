@@ -15,6 +15,37 @@
       "type": "string",
       "enum": ["DESKTOP", "MOBILE", "TABLET"]
     },
+    "DiscoveryInput": {
+      "title": "DiscoveryInput",
+      "description": "API request that starts a discovery (POST /projects/{id}/discovery) and the stored request of an EXPLORATION schedule. Defaults: CHROMIUM, DESKTOP, headless, 25 pages, depth 3, 10 minutes, concurrency 2, screenshots, READ_ONLY.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["environmentId", "url"],
+      "properties": {
+        "environmentId": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "url": { "type": "string", "maxLength": 2048, "pattern": "^https?://.+" },
+        "moduleName": { "type": "string", "maxLength": 200 },
+        "authProfileId": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "browser": { "$ref": "#/$defs/DiscoveryBrowser" },
+        "device": { "$ref": "#/$defs/DiscoveryDevice" },
+        "viewport": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["width", "height"],
+          "properties": {
+            "width": { "type": "integer", "minimum": 320, "maximum": 3840 },
+            "height": { "type": "integer", "minimum": 320, "maximum": 2160 }
+          }
+        },
+        "headless": { "type": "boolean" },
+        "maxPages": { "type": "integer", "minimum": 1, "maximum": 200 },
+        "maxDepth": { "type": "integer", "minimum": 0, "maximum": 10 },
+        "maxRunMinutes": { "type": "integer", "minimum": 1, "maximum": 60 },
+        "concurrency": { "type": "integer", "minimum": 1, "maximum": 4 },
+        "captureScreenshots": { "type": "boolean" },
+        "mode": { "type": "string", "enum": ["READ_ONLY", "MUTATION"] }
+      }
+    },
     "DiscoveryRequest": {
       "title": "DiscoveryRequest",
       "description": "Payload of an exploration.discover job.",

@@ -226,6 +226,18 @@ quarantine reason). **maintenance_processed_runs** (idempotent run processing). 
 (mode, state, counts, findings). **git_integrations** (branch, protected branches, author, last publication and
 commit) and **git_exports**.
 
+## Key tables (Phase 10, V17, additive)
+
+**schedules** gains `kind` (EXECUTION / EXPLORATION), `run_at` (one-time), `missed_policy`, `missed_count`,
+`last_missed_at`, and `cron_expression` becomes NULL-able (check: cron or run_at). **notification_channels**
+(WEBHOOK, url, topics JSON, sealed signing secret, last delivery/error; unique name per project).
+**notification_deliveries** (outbox: channel or CI callback, `target_key` + `event_id` unique, payload, state
+PENDING / RETRYING / DELIVERED / DEAD, attempts, next attempt, last status/error). **project_notifications** (in-app,
+one per project event). **notification_reads** (per user, last read sequence). **notification_cursors** (per project,
+last ingested event sequence). **ci_callbacks** (run, token, URL, sealed key, queued time). The V3 `notifications`
+table is unused and kept (D73). Rollback: redeploy the Phase 9 backend; V17 tables are ignored, and old code reads
+`schedules` rows of kind EXECUTION with a cron unchanged (pause any EXPLORATION or one-time schedules first).
+
 ## Test database
 
 `qai_it` (created by `infrastructure/mysql/init/01-test-database.sh`) is rebuilt by the integration tests with

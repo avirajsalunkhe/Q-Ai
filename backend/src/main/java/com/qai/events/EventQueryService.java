@@ -73,6 +73,21 @@ public class EventQueryService {
         return new ProjectEvent.Page(List.copyOf(rows), latest, more);
     }
 
+    /**
+     * System read for internal consumers (notifications): events after a sequence, ascending, without an access
+     * check. Never expose this through a web endpoint.
+     */
+    @Transactional(readOnly = true)
+    public List<ProjectEvent> systemAfter(UUID projectId, long after, int limit) {
+        return repository.findAfter(projectId, after, EventLogRepository.Filter.none(), Math.max(1, Math.min(limit, MAX_PAGE)));
+    }
+
+    /** Latest sequence number of a project's log (0 when empty); system use. */
+    @Transactional(readOnly = true)
+    public long systemLatestSequence(UUID projectId) {
+        return repository.latestSequence(projectId);
+    }
+
     /** Streams up to {@value #MAX_EXPORT} matching events, oldest first, to the sink (NDJSON download). */
     @Transactional(readOnly = true)
     public void export(

@@ -15,6 +15,9 @@
 !/workspace/README.md
 !/workspace/.gitkeep
 
+### Backups (scripts/backup.ps1 / backup.sh): database dumps and data archives, never committed ###
+/backups/
+
 ### Node / TypeScript ###
 node_modules/
 dist/

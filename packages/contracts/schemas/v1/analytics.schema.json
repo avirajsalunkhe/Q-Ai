@@ -1,0 +1,214 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.q-ai.internal/v1/analytics.schema.json",
+  "title": "AnalyticsContracts",
+  "description": "Phase 10 insights (GET /api/v1/projects/{projectId}/analytics/insights). Every section states its basis: MEASURED (recorded timestamps, outcomes, provider token counts) or ESTIMATED (AI cost from a price table; not an invoice). Percentiles are nearest-rank over at most 20000 newest values; sampled=true when that bound was reached.",
+  "$defs": {
+    "Basis": { "title": "Basis", "type": "string", "enum": ["MEASURED", "ESTIMATED"] },
+    "Percentiles": {
+      "title": "Percentiles",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["samples", "sampled"],
+      "properties": {
+        "p50": { "type": "integer" },
+        "p95": { "type": "integer" },
+        "max": { "type": "integer" },
+        "samples": { "type": "integer", "minimum": 0 },
+        "sampled": { "type": "boolean" }
+      }
+    },
+    "Insights": {
+      "title": "Insights",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["generatedAt", "windowDays", "runs", "flaky", "browsers", "slowest", "agents", "queues", "workers", "restricted"],
+      "properties": {
+        "generatedAt": { "$ref": "common.schema.json#/$defs/Timestamp" },
+        "windowDays": { "type": "integer", "minimum": 1, "maximum": 180 },
+        "runs": {
+          "type": "object",
+          "required": ["basis", "days", "runDurationMs", "testDurationMs"],
+          "properties": {
+            "basis": { "$ref": "#/$defs/Basis" },
+            "days": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["day", "runs", "executed", "passed", "failed", "flaky"],
+                "properties": {
+                  "day": { "type": "string" },
+                  "runs": { "type": "integer" },
+                  "executed": { "type": "integer" },
+                  "passed": { "type": "integer" },
+                  "failed": { "type": "integer" },
+                  "flaky": { "type": "integer" },
+                  "passRate": { "type": "number" }
+                }
+              }
+            },
+            "runDurationMs": { "$ref": "#/$defs/Percentiles" },
+            "testDurationMs": { "$ref": "#/$defs/Percentiles" }
+          }
+        },
+        "flaky": {
+          "type": "object",
+          "required": ["basis", "days", "currentStates"],
+          "properties": {
+            "basis": { "$ref": "#/$defs/Basis" },
+            "days": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["day", "flakyResults", "executedResults"],
+                "properties": { "day": { "type": "string" }, "flakyResults": { "type": "integer" }, "executedResults": { "type": "integer" } }
+              }
+            },
+            "currentStates": { "type": "object", "additionalProperties": { "type": "integer" } }
+          }
+        },
+        "browsers": {
+          "type": "object",
+          "required": ["basis", "engines"],
+          "properties": {
+            "basis": { "$ref": "#/$defs/Basis" },
+            "engines": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["engine", "executed", "passed", "failed", "flaky"],
+                "properties": {
+                  "engine": { "type": "string" },
+                  "executed": { "type": "integer" },
+                  "passed": { "type": "integer" },
+                  "failed": { "type": "integer" },
+                  "flaky": { "type": "integer" },
+                  "passRate": { "type": "number" }
+                }
+              }
+            }
+          }
+        },
+        "slowest": {
+          "type": "object",
+          "required": ["basis", "tests"],
+          "properties": {
+            "basis": { "$ref": "#/$defs/Basis" },
+            "tests": {
+              "type": "array",
+              "maxItems": 10,
+              "items": {
+                "type": "object",
+                "required": ["path", "title", "engine", "results", "avgMs", "maxMs"],
+                "properties": {
+                  "path": { "type": "string" },
+                  "title": { "type": "string" },
+                  "engine": { "type": "string" },
+                  "results": { "type": "integer" },
+                  "avgMs": { "type": "integer" },
+                  "maxMs": { "type": "integer" }
+                }
+              }
+            }
+          }
+        },
+        "agents": {
+          "type": "object",
+          "required": ["basis", "agents"],
+          "properties": {
+            "basis": { "$ref": "#/$defs/Basis" },
+            "agents": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["agentType", "attempts", "failed", "durationMs", "inputTokens", "outputTokens"],
+                "properties": {
+                  "agentType": { "type": "string" },
+                  "attempts": { "type": "integer" },
+                  "failed": { "type": "integer" },
+                  "durationMs": { "$ref": "#/$defs/Percentiles" },
+                  "inputTokens": { "type": "integer" },
+                  "outputTokens": { "type": "integer" }
+                }
+              }
+            }
+          }
+        },
+        "ai": {
+          "description": "Absent (and listed in restricted) without ai.usage.read.",
+          "type": "object",
+          "required": ["basis", "costBasis", "days", "inputTokens", "outputTokens"],
+          "properties": {
+            "basis": { "$ref": "#/$defs/Basis" },
+            "costBasis": { "$ref": "#/$defs/Basis" },
+            "days": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["day", "inputTokens", "outputTokens", "calls"],
+                "properties": {
+                  "day": { "type": "string" },
+                  "inputTokens": { "type": "integer" },
+                  "outputTokens": { "type": "integer" },
+                  "calls": { "type": "integer" },
+                  "estimatedCostUsd": { "type": "number" }
+                }
+              }
+            },
+            "inputTokens": { "type": "integer" },
+            "outputTokens": { "type": "integer" },
+            "estimatedCostUsd": { "type": "number" }
+          }
+        },
+        "queues": {
+          "type": "object",
+          "required": ["basis", "queues"],
+          "properties": {
+            "basis": { "$ref": "#/$defs/Basis" },
+            "queues": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["queue", "jobs", "succeeded", "failed", "deadLettered", "waitMs", "runMs"],
+                "properties": {
+                  "queue": { "type": "string" },
+                  "jobs": { "type": "integer" },
+                  "succeeded": { "type": "integer" },
+                  "failed": { "type": "integer" },
+                  "deadLettered": { "type": "integer" },
+                  "waitMs": { "$ref": "#/$defs/Percentiles" },
+                  "runMs": { "$ref": "#/$defs/Percentiles" }
+                }
+              }
+            }
+          }
+        },
+        "workers": {
+          "description": "Platform-wide snapshot from worker heartbeats (no host names or worker ids).",
+          "type": "object",
+          "required": ["basis", "observedAt", "services"],
+          "properties": {
+            "basis": { "$ref": "#/$defs/Basis" },
+            "observedAt": { "$ref": "common.schema.json#/$defs/Timestamp" },
+            "services": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["service", "active", "stale", "concurrency", "activeJobs"],
+                "properties": {
+                  "service": { "type": "string" },
+                  "active": { "type": "integer" },
+                  "stale": { "type": "integer" },
+                  "concurrency": { "type": "integer" },
+                  "activeJobs": { "type": "integer" },
+                  "utilization": { "type": "number", "description": "activeJobs / concurrency of ACTIVE workers, percent." }
+                }
+              }
+            }
+          }
+        },
+        "restricted": { "type": "array", "items": { "type": "string" } }
+      }
+    }
+  }
+}

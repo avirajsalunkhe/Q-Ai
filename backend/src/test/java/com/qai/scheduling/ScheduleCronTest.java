@@ -45,4 +45,19 @@ class ScheduleCronTest {
             )
         ).isEqualTo(Instant.parse("2027-03-15T06:30:00Z"));
     }
+
+    @Test
+    void anOccurrenceIsMissedOnlyAfterTheGracePeriod() {
+        Instant at = Instant.parse("2026-12-11T10:00:00Z");
+        assertThat(ScheduleService.missed(at, at)).isFalse();
+        assertThat(
+            ScheduleService.missed(at, at.plus(ScheduleService.MISSED_GRACE))
+        ).isFalse();
+        assertThat(
+            ScheduleService.missed(
+                at,
+                at.plus(ScheduleService.MISSED_GRACE).plusSeconds(1)
+            )
+        ).isTrue();
+    }
 }

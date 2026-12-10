@@ -25,7 +25,10 @@ public class ScheduleQueryService {
         String timezone,
         boolean enabled,
         Instant nextRunAt,
-        Instant lastRunAt
+        Instant lastRunAt,
+        String kind,
+        Instant runAt,
+        int missedCount
     ) {}
 
     private final NamedParameterJdbcTemplate jdbc;
@@ -62,7 +65,7 @@ public class ScheduleQueryService {
         );
         p.addValue("limit", s).addValue("offset", (long) pg * s);
         List<ScheduleSummary> items = jdbc.query(
-            "SELECT id, environment_id, name, cron_expression, timezone, enabled, next_run_at, last_run_at FROM schedules " +
+            "SELECT id, environment_id, name, cron_expression, timezone, enabled, next_run_at, last_run_at, kind, run_at, missed_count FROM schedules " +
                 "WHERE project_id = :p ORDER BY name, id LIMIT :limit OFFSET :offset",
             p,
             (rs, i) ->
@@ -74,7 +77,10 @@ public class ScheduleQueryService {
                     rs.getString("timezone"),
                     rs.getBoolean("enabled"),
                     instant(rs.getTimestamp("next_run_at")),
-                    instant(rs.getTimestamp("last_run_at"))
+                    instant(rs.getTimestamp("last_run_at")),
+                    rs.getString("kind"),
+                    instant(rs.getTimestamp("run_at")),
+                    rs.getInt("missed_count")
                 )
         );
         return new PageResponse<>(items, pg, s, total == null ? 0 : total);

@@ -159,6 +159,7 @@ class ModuleBoundariesTest {
                 "common",
                 "configuration",
                 "orchestration",
+                "notifications",
                 "testrepository",
                 "environments",
                 "credentials",
@@ -185,6 +186,7 @@ class ModuleBoundariesTest {
                 "common",
                 "configuration",
                 "orchestration",
+                "discovery",
                 "execution",
                 "events",
                 "audit"
@@ -192,7 +194,15 @@ class ModuleBoundariesTest {
         ),
         Map.entry(
             "notifications",
-            Set.of("common", "configuration", "users", "events")
+            Set.of(
+                "common",
+                "configuration",
+                "users",
+                "events",
+                "audit",
+                "credentials",
+                "environments"
+            )
         ),
         Map.entry("analytics", Set.of("common", "configuration", "events")),
         Map.entry(

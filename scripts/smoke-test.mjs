@@ -988,6 +988,26 @@ if (ADMIN_EMAIL && ADMIN_PASSWORD) {
               junit.json.includes("<testsuites"),
             `JUnit export HTTP ${junit.status}`,
           );
+          // Regression gate (Phase 10): measured on the finished run; tests that did not run fail it unless allowed.
+          const gate = await http(
+            "GET",
+            `/api/v1/ci/executions/${runId}/gate?minPassRate=100&allowNotRun=true`,
+            { headers: ciHeaders },
+          );
+          validator.assert("execution.schema.json", gate.json, "CiGateResult");
+          assert(
+            gate.json.finished && gate.json.passed && gate.json.passRate === 100,
+            `gate: ${JSON.stringify(gate.json)}`,
+          );
+          const strict = await http(
+            "GET",
+            `/api/v1/ci/executions/${runId}/gate`,
+            { headers: ciHeaders },
+          );
+          assert(
+            strict.json.passed === (run.counts.notRun === 0),
+            `strict gate: ${JSON.stringify(strict.json)}`,
+          );
           const tests = await http(
             "GET",
             `/api/v1/projects/${projectId}/executions/${runId}/tests`,

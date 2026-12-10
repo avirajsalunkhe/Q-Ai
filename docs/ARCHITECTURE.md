@@ -100,6 +100,24 @@ Change detection lives in `discovery` (it owns the graph); repairs, analysis and
 reconciliation and Git export in `testrepository`. Regeneration reuses the Phase 7 pipeline unchanged (deterministic
 builder, validation, atomic publication), so maintenance never writes repository files itself.
 
+### Production readiness (Phase 10)
+
+```
+ event_log ─► NotificationSweep (10 s) ─► NotificationDispatcher.ingest (per-project cursor, one transaction)
+                                         ├─► project_notifications (in-app inbox, per-user read markers)
+                                         └─► notification_deliveries (outbox; one per subscribed channel or CI callback)
+            NotificationDispatcher.deliver ─► claim (SKIP LOCKED, 2 min lease) ─► network policy ─► signed POST
+                                         ─► DELIVERED / RETRYING (backoff) / DEAD (replayable)
+ ScheduleTicker (30 s) ─► due rows (SKIP LOCKED) ─► missed? (15 min grace: RUN_ONCE / SKIP)
+                       ─► EXECUTION: ExecutionService.start  |  EXPLORATION: DiscoveryService.submitScheduled
+ CI ─► POST /ci/executions (+ X-Qai-Callback-Url) ─► GET /gate (CiGate, pure) ─► callback via the same outbox
+ InsightsService ─► SQL read models over execution_tests, agent_attempts, ai_usage, jobs, workers (MEASURED/ESTIMATED)
+```
+
+The `notifications` module owns the channels, the outbox and the inbox. It reads the event log through
+`EventQueryService` system methods and seals secrets with `credentials.SecretSealer`. `execution` depends on it only
+to register CI callbacks. Deployment, backups and recovery are described in `OPERATIONS.md`.
+
 ### Script generation and repository (Phase 7)
 
 ```

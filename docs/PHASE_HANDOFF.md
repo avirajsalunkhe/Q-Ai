@@ -1,6 +1,67 @@
-# Phase handoff: Phase 9 → Phase 10
+# Phase handoff: Phase 10 (final) → operations and the next release
 
-## What Phase 10 can rely on
+All ten phases are implemented. `docs/ACCEPTANCE_REPORT.md` maps every requirement to its evidence, and
+`docs/IMPLEMENTATION_STATUS.md` lists what is pending approval or not implemented.
+
+## What the next release can rely on
+
+* **Notifications** (`notifications` module): a per-project event-log cursor, an in-app inbox, signed webhooks with a
+  durable outbox (retry, DEAD, replay) and retention. New channel kinds (e-mail) plug into the same topics and
+  outbox (D67, D68, D72).
+* **Schedules**: EXECUTION and EXPLORATION kinds, recurring or one-time, missed policy, pause/resume (D70).
+* **CI**: tokens, polling, JUnit, the server-side `/gate` and signed callbacks (D69, `docs/CI.md`).
+* **Insights**: `GET /analytics/insights`, with every section MEASURED or ESTIMATED (D71).
+* **Operations**: segmented compose, verified backup/restore, DR and upgrade runbooks (`docs/OPERATIONS.md`, D74).
+
+## Required next
+
+1. Approve or decline the new dependencies: `spring-boot-starter-mail` (e-mail channel and account e-mails),
+   `micrometer-registry-prometheus` with Prometheus/Grafana services, and an S3 client for storage and off-host
+   backups (`OPERATIONS.md` §7). Each is designed in but not stubbed.
+2. Rebuild the images and run the `--profile app` stack end to end. That includes the frontend health check, the
+   `/data/workspace` permission fix and the new networks (validated only as configuration in Phase 10).
+3. A production-volume benchmark with a seeded dataset and a raised rate limit (`docs/BENCHMARKS.md`).
+4. Carried over: DNS pinning (discovery and webhooks), visual pixel baselines, remote browser providers, per-role
+   comparison views, semantic similarity, PDF/DOCX requirements, MFA, KMS key wrapping, the Spring Boot 4 upgrade (D9).
+
+## Rules to keep (Phase 10 additions)
+
+* Notifications derive from the event log; never send from inside a business transaction. Always go through the
+  outbox (`notification_deliveries`).
+* Every outbound URL passes the project network policy when saved and again before each request. No redirects,
+  always timeouts.
+* Secrets the server generates are shown once and stored sealed (`SecretSealer`, with AAD bound to the owner row).
+* Analytics never present an estimate as a measurement; label the basis and say "no data" instead of 0.
+* No placeholder integrations: a feature that needs an unapproved dependency is documented as pending, not faked.
+
+## Upgrade notes (Phase 9 → 10)
+
+1. No new required secrets. New optional settings: `qai.notifications.sweep-interval` (PT10S),
+   `delivery-retention-days` (30), `retention-days` (90). Compose-only variables `QAI_FRONTEND_BIND_ADDRESS`,
+   `QAI_COMPOSE_PUBLIC_BASE_URL`, `QAI_BACKUP_ROOT` and `QAI_BACKUP_KEEP` are all optional (`.env.example`).
+2. Deploy order: take a backup (`scripts/backup.ps1`), then the backend (Flyway V17), then the automation engine
+   (workspace cleanup), then the frontend. The ai-engine is unchanged.
+3. V17 is additive. Rollback: redeploy the Phase 9 backend. Before that, pause EXPLORATION and one-time schedules,
+   because Phase 9 code only understands cron EXECUTION schedules. The V17 tables are then ignored. Restore from the
+   pre-upgrade backup only if data must be rolled back.
+4. The next `docker compose up -d` recreates mysql and redis once (new networks and limits). Data stays in the
+   named volumes.
+
+## Phase 10 verification record (2026-12-11, Windows 11, Docker 29.9, JDK 21.0.13, Node 26.13)
+
+| Check | Result |
+|---|---|
+| `mvnw verify` (real MySQL 8.4 + Redis) | 254 unit tests (1 skipped: symlink test on Windows), 59 integration tests incl. `ProductionReadinessIT` (3) and `ExecutionIT` gate checks, ArchUnit module boundaries; BUILD SUCCESS |
+| Node | contracts 16, worker-runtime 16, ai-engine 61 + 1 skipped, automation-engine 62 (incl. workspace cleanup), frontend 74; `npm run typecheck` and `npm run build` clean |
+| Smoke (`scripts/smoke-test.mjs`, backend migrated to V17) | 21/21, incl. the regression gate on a real CI-token run (contract-validated) |
+| Backup | `scripts/backup.ps1`: VERIFICATION PASSED (83 tables, 11,584 rows restored into the scratch DB, then dropped) |
+| Compose / Nginx | `docker compose --profile app config -q`, `nginx -t` OK (images not rebuilt) |
+| Benchmark | `docs/BENCHMARKS.md` (measured, small dataset) |
+| Secret scan | no findings (615 files) |
+
+## Phase 9 → 10 handoff (history)
+
+### What Phase 10 could rely on
 
 * **Change reports** (`change_reports` / `change_items`, `GET /maintenance/change-reports`): one per completed
   exploration, state BASELINE / NO_CHANGES / CHANGES with counts by classification; emitted as
@@ -14,7 +75,7 @@
 * **Sweeps**: `MaintenanceSweep` (30 s) shows the pattern for idempotent background processing (claim rows, retry on
   conflict, never hold a transaction across file or Git I/O).
 
-## Required next (Phase 10)
+### Required next (Phase 10) — done in Phase 10 (e-mail, Prometheus/Grafana and S3 pending approval; carried items listed above)
 
 1. Scheduling of re-exploration and regression (one-time and recurring, time zones, pause/resume, duplicate
    prevention, missed occurrences, distributed locks) on top of Phase 8 schedules.

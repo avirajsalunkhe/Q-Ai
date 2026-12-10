@@ -58,6 +58,11 @@ export const NAV_SECTIONS: NavSection[] = [
   { to: "/logs", label: "Live Logs", projectPermission: "project.read" },
   { to: "/agents", label: "AI Agents", projectPermission: "project.read" },
   { to: "/schedules", label: "Schedules", projectPermission: "schedule.read" },
+  {
+    to: "/notifications",
+    label: "Notifications",
+    projectPermission: "project.read",
+  },
   { to: "/analytics", label: "Analytics", projectPermission: "report.read" },
   {
     to: "/integrations",

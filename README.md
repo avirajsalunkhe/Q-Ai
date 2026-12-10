@@ -1,6 +1,6 @@
 # Q-AI
 
-AI-powered QA automation platform, built in 10 phases. **Phases 1–8 are complete**: the modular backend,
+AI-powered QA automation platform, built in 10 phases. **All ten phases are complete**: the modular backend,
 versioned contracts, durable job system, storage, worker runtime and local infrastructure (Phase 1), plus
 authentication, RBAC, projects, environments, the credential vault, application auth profiles and SSRF-safe
 network policy with their admin UI (Phase 2), the enterprise dashboard with a sanitized, ordered,
@@ -19,8 +19,13 @@ logs, merged HTML/JSON/JUnit reports, artifacts, schedules and CI tokens (Phase 
 Intelligent maintenance (Phase 9) compares every exploration with the previous one (missing evidence is never a
 removal), regenerates only affected scripts, repairs locators from evidence without weakening assertions, classifies
 failures (labelled inferences), manages flaky tests, reconciles the repository and optionally commits validated
-versions to a local Git branch. Production readiness comes next; see
-[docs/PHASE_HANDOFF.md](docs/PHASE_HANDOFF.md) and [docs/SECURITY_MODEL.md](docs/SECURITY_MODEL.md).
+versions to a local Git branch. Production readiness (Phase 10) adds re-exploration and one-time schedules with
+missed-occurrence handling, an in-app inbox and signed webhooks for notable events, CI regression gates and signed
+callbacks, measured-vs-estimated analytics, a segmented production compose file, and verified backup and restore. See
+[docs/ACCEPTANCE_REPORT.md](docs/ACCEPTANCE_REPORT.md), [docs/OPERATIONS.md](docs/OPERATIONS.md),
+[docs/BENCHMARKS.md](docs/BENCHMARKS.md), [docs/PHASE_HANDOFF.md](docs/PHASE_HANDOFF.md) and
+[docs/SECURITY_MODEL.md](docs/SECURITY_MODEL.md). E-mail, Prometheus/Grafana and S3 are pending approval of their
+dependencies.
 
 First sign-in: the backend creates a SUPER_ADMIN from `QAI_BOOTSTRAP_ADMIN_EMAIL` / `QAI_BOOTSTRAP_ADMIN_PASSWORD`
 in `.env` (setup generates the password). Change it after signing in.

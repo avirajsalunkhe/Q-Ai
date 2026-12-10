@@ -127,6 +127,35 @@ public class DiscoveryService {
             projectId,
             Permission.EXPLORATION_RUN
         );
+        UUID jobId = start(
+            projectId,
+            in,
+            idempotencyKey,
+            Actor.user(principal.userId())
+        );
+        return projectJobs.get(projectId, jobId);
+    }
+
+    /**
+     * Starts a scheduled re-exploration (system actor; the schedule's creator held schedule.manage and
+     * exploration.run). The same validation as {@link #submit} applies; the occurrence is the idempotency key.
+     */
+    @Transactional
+    public UUID submitScheduled(
+        UUID projectId,
+        DiscoveryInput in,
+        String idempotencyKey,
+        Actor actor
+    ) {
+        return start(projectId, in, idempotencyKey, actor);
+    }
+
+    private UUID start(
+        UUID projectId,
+        DiscoveryInput in,
+        String idempotencyKey,
+        Actor actor
+    ) {
         projects.requireActive(projectId);
         if (!environments.exists(projectId, in.environmentId())) {
             throw QaiException.notFound("Environment", in.environmentId());
@@ -212,7 +241,7 @@ public class DiscoveryService {
                 null
             ),
             idempotencyKey,
-            Actor.user(principal.userId())
+            actor
         );
         if (result.created()) {
             runtime.ensureExploration(result.job());
@@ -232,7 +261,7 @@ public class DiscoveryService {
                     .withModule(in.moduleName())
             );
         }
-        return projectJobs.get(projectId, result.job().id());
+        return result.job().id();
     }
 
     /** Latest manual sign-in request of a job, or null. */

@@ -164,6 +164,26 @@ contents; error texts are sanitized.
 
 No new job types: regeneration uses `script.build`, controlled reruns `execution.run`, AI analysis `ai.orchestrate`.
 
+### Phase 10: notifications
+
+No new events. `execution.finished` metadata now also carries `trigger` (MANUAL / SCHEDULE / API / CI) and, for
+scheduled runs, `scheduleId`. Notification topics are derived from existing events:
+
+| Topic | From |
+|---|---|
+| `EXECUTION_COMPLETED` | `execution.finished` |
+| `TESTS_FAILED` | `execution.finished` with failed + timedOut + interrupted > 0, or state FAILED |
+| `SCHEDULED_RESULT` | `execution.finished` with `trigger` SCHEDULE |
+| `GENERATION_COMPLETED` | `generation.finished` |
+| `JOB_FAILED` | `job.state_changed` to FAILED |
+| `BUDGET_EXHAUSTED` | `job.state_changed` to FAILED with `errorCode` AI_BUDGET_EXHAUSTED |
+| `APP_CHANGED` | `maintenance.changes_detected` with state CHANGES |
+| `REPOSITORY_INCONSISTENT` | `repository.reconciled` with a state other than CONSISTENT / REPAIRED |
+
+Webhook body: `WebhookPayload` (`notification.schema.json`). Its `event` holds the sanitized event: id, type,
+sequence, time, severity, message, job/run ids and metadata. Headers: `X-Qai-Delivery` (deduplicate on it),
+`X-Qai-Event`, `X-Qai-Topic`, `X-Qai-Timestamp`, `X-Qai-Signature`.
+
 ## Project events (Phase 3, `platform-event.schema.json`)
 
 The observable activity log of a project, separate from the internal `qai:events` stream. Stored in MySQL

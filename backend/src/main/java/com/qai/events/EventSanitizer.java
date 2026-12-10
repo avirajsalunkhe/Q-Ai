@@ -29,7 +29,7 @@ public final class EventSanitizer {
     static final int MAX_MESSAGE = 2000;
 
     private static final Pattern SENSITIVE_KEY = Pattern.compile(
-        "pass(word|wd|phrase)?|secret|token|api[_-]?key|apikey|^auth$|authoriz|auth[_-]?(header|token)|cookie|session|" +
+        "pass(word|wd|phrase)|^pass$|secret|token|api[_-]?key|apikey|^auth$|authoriz|auth[_-]?(header|token)|cookie|session|" +
             "private[_-]?key|credential|otp|totp|mfa[_-]?code|signature|" +
             "(request|response)[_-]?body|reasoning|chain[_-]?of[_-]?thought|thinking|scratchpad"
     );

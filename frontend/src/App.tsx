@@ -18,6 +18,7 @@ import { ExecutionPage, HistoryPage } from "@/pages/dashboard/ExecutionPages";
 import { ExplorerPage } from "@/pages/dashboard/ExplorerPage";
 import { LiveLogsPage } from "@/pages/dashboard/LiveLogsPage";
 import { MaintenancePage } from "@/pages/dashboard/MaintenancePage";
+import { NotificationsPage } from "@/pages/dashboard/NotificationsPage";
 import { AdministrationPage, IntegrationsPage, SettingsPage } from "@/pages/dashboard/MiscPages";
 import { OverviewPage } from "@/pages/dashboard/OverviewPage";
 import { RepositoryPage } from "@/pages/dashboard/RepositoryPage";
@@ -96,6 +97,7 @@ export function App() {
             <Route path="/execution" element={<ExecutionPage />} />
             <Route path="/history" element={<HistoryPage />} />
             <Route path="/maintenance" element={<MaintenancePage />} />
+            <Route path="/notifications" element={<NotificationsPage />} />
             <Route path="/reports" element={<ReportsPage />} />
             <Route path="/logs" element={<LiveLogsPage />} />
             <Route path="/agents" element={<AgentsPage />} />

@@ -633,9 +633,12 @@ export interface ScheduleSummary {
   id: string;
   environmentId: string;
   name: string;
-  cronExpression: string;
+  kind: "EXECUTION" | "EXPLORATION";
+  cronExpression?: string;
+  runAt?: string;
   timezone: string;
   enabled: boolean;
+  missedCount: number;
   nextRunAt?: string;
   lastRunAt?: string;
 }

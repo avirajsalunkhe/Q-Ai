@@ -1,13 +1,30 @@
 # Q-AI local stack.
 #   Infrastructure only (default):  docker compose up -d            -> mysql, redis
 #   Full stack in containers:       docker compose --profile app up -d --build
+#   More automation workers:        docker compose --profile app up -d --scale automation-engine=2
 # Secrets come from .env (see .env.example); compose refuses to start when a required one is missing.
+# Production notes (networks, limits, HTTPS, backups): docs/OPERATIONS.md.
 name: qai
 
 x-required-secrets:
   db-password: &db-password ${QAI_DB_PASSWORD:?Set QAI_DB_PASSWORD in .env}
   redis-password: &redis-password ${QAI_REDIS_PASSWORD:?Set QAI_REDIS_PASSWORD in .env}
   internal-token: &internal-token ${QAI_INTERNAL_TOKEN:?Set QAI_INTERNAL_TOKEN in .env}
+
+# Container log rotation (json-file default driver), so long-running services cannot fill the disk.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "5"
+
+# Network segmentation. Only "frontend" (Nginx) publishes a port in the app profile; mysql and redis keep their
+# loopback-only host ports for the host development workflow (remove them in production, see docs/OPERATIONS.md).
+#   edge: Nginx <-> backend          app: backend, workers, redis          data: backend <-> mysql
+networks:
+  edge:
+  app:
+  data:
 
 services:
   mysql:
@@ -25,6 +42,7 @@ services:
       - --default-time-zone=+00:00
     ports:
       - "127.0.0.1:${QAI_DB_HOST_PORT:-3307}:3306"
+    networks: [data]
     volumes:
       - mysql-data:/var/lib/mysql
       - ./infrastructure/mysql/init:/docker-entrypoint-initdb.d:ro
@@ -38,6 +56,12 @@ services:
       timeout: 5s
       retries: 30
       start_period: 20s
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 2G
+    logging: *logging
 
   redis:
     image: redis:8.4.10-alpine
@@ -56,6 +80,7 @@ services:
       REDISCLI_AUTH: *redis-password
     ports:
       - "127.0.0.1:${QAI_REDIS_PORT:-6379}:6379"
+    networks: [app]
     volumes:
       - redis-data:/data
     healthcheck:
@@ -63,6 +88,12 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 512M
+    logging: *logging
 
   backend:
     profiles: [app]
@@ -85,15 +116,18 @@ services:
       QAI_STORAGE_ROOT: /data/storage
       QAI_REPOSITORIES_ROOT: /data/workspace/projects
       QAI_TEMPORARY_ROOT: /data/workspace/temporary
+      QAI_GIT_EXPORT_ROOT: /data/workspace/git
       QAI_JWT_SECRET: ${QAI_JWT_SECRET:?Set QAI_JWT_SECRET in .env (scripts/setup adds it)} # secret-scan:allow (from .env)
       QAI_MASTER_KEY: ${QAI_MASTER_KEY:?Set QAI_MASTER_KEY in .env (scripts/setup adds it)} # secret-scan:allow (from .env)
       QAI_MASTER_KEY_ID: ${QAI_MASTER_KEY_ID:-k1}
       QAI_BOOTSTRAP_ADMIN_EMAIL: ${QAI_BOOTSTRAP_ADMIN_EMAIL:-}
       QAI_BOOTSTRAP_ADMIN_PASSWORD: ${QAI_BOOTSTRAP_ADMIN_PASSWORD:-} # secret-scan:allow (from .env)
       # The UI is served by Nginx on the frontend port; links in activation/reset e-mails point there.
-      QAI_PUBLIC_BASE_URL: http://localhost:${QAI_FRONTEND_HOST_PORT:-8088}
+      # Production: set QAI_COMPOSE_PUBLIC_BASE_URL to the public HTTPS URL.
+      QAI_PUBLIC_BASE_URL: ${QAI_COMPOSE_PUBLIC_BASE_URL:-http://localhost:${QAI_FRONTEND_HOST_PORT:-8088}}
       QAI_CORS_ALLOWED_ORIGINS: ${QAI_CORS_ALLOWED_ORIGINS:-}
       QAI_COOKIE_SECURE: ${QAI_COOKIE_SECURE:-true}
+    networks: [edge, app, data]
     volumes:
       - storage-data:/data/storage
       - workspace-data:/data/workspace
@@ -107,6 +141,12 @@ services:
       timeout: 5s
       retries: 30
       start_period: 40s
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 2G
+    logging: *logging
 
   ai-engine:
     profiles: [app]
@@ -126,6 +166,8 @@ services:
       QAI_REDIS_PASSWORD: *redis-password # secret-scan:allow (alias to ${...} from .env)
       WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-2}
       LOG_LEVEL: ${LOG_LEVEL:-info}
+    # Workers reach backend and redis only; "app" is not internal because they call AI providers / tested sites.
+    networks: [app]
     healthcheck:
       test:
         [
@@ -137,7 +179,15 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+      start_period: 20s
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 512M
+    logging: *logging
 
+  # Scalable: no container_name and no published ports, so --scale automation-engine=N never conflicts.
   automation-engine:
     profiles: [app]
     build:
@@ -157,6 +207,7 @@ services:
       QAI_BROWSER_MAX_CONTEXTS: ${QAI_BROWSER_MAX_CONTEXTS:-4}
       # Containers have no display: manual sign-in needs a worker on a desktop (see docs/SETUP.md).
       QAI_BROWSER_ALLOW_HEADED: "false"
+    networks: [app]
     healthcheck:
       test:
         [
@@ -168,7 +219,15 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 4G
+    logging: *logging
 
+  # Nginx reverse proxy and SPA server (the only service publishing a port in the app profile).
   frontend:
     profiles: [app]
     build:
@@ -178,7 +237,28 @@ services:
     depends_on:
       backend: { condition: service_healthy }
     ports:
-      - "127.0.0.1:${QAI_FRONTEND_HOST_PORT:-8088}:80"
+      - "${QAI_FRONTEND_BIND_ADDRESS:-127.0.0.1}:${QAI_FRONTEND_HOST_PORT:-8088}:80"
+    networks: [edge]
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "wget",
+          "-q",
+          "-O",
+          "/dev/null",
+          "http://127.0.0.1/nginx-health",
+        ]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 128M
+    logging: *logging
 
 volumes:
   mysql-data:

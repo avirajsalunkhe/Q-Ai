@@ -1,6 +1,13 @@
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
-import { copyFile, mkdir, rm, writeFile } from "node:fs/promises";
+import {
+  copyFile,
+  mkdir,
+  readdir,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -54,6 +61,39 @@ export async function removeWorkspace(ws: Workspace): Promise<void> {
     maxRetries: 5,
     retryDelay: 200,
   });
+}
+
+/**
+ * Default age after which a workspace is considered abandoned: longer than the longest allowed run (24 h), so a
+ * workspace of a run still in progress on another worker sharing this folder is never removed.
+ */
+export const STALE_WORKSPACE_MS = 25 * 60 * 60 * 1000;
+
+/**
+ * Removes workspaces left behind by a crashed or killed worker (normal runs remove their own). Only direct
+ * subfolders of the root older than {@link STALE_WORKSPACE_MS} are removed; returns how many.
+ */
+export async function sweepStaleWorkspaces(
+  root: string = workspaceRoot(),
+  maxAgeMs: number = STALE_WORKSPACE_MS,
+  now: number = Date.now(),
+): Promise<number> {
+  if (!existsSync(root)) return 0;
+  let removed = 0;
+  for (const entry of await readdir(root, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    const dir = path.join(root, entry.name);
+    const info = await stat(dir);
+    if (now - info.mtimeMs < maxAgeMs) continue;
+    await rm(dir, {
+      recursive: true,
+      force: true,
+      maxRetries: 5,
+      retryDelay: 200,
+    });
+    removed++;
+  }
+  return removed;
 }
 
 /** Writes the published repository version after checking every path and hash (content-addressed snapshot). */

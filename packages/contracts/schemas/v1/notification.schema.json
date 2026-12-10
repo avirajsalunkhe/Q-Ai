@@ -1,0 +1,144 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.q-ai.internal/v1/notification.schema.json",
+  "title": "NotificationContracts",
+  "description": "Phase 10 notifications: signed webhook channels, their delivery outbox (retries, dead letters), the in-app inbox, and the webhook payload. Webhook requests carry X-Qai-Delivery, X-Qai-Event, X-Qai-Topic, X-Qai-Timestamp and X-Qai-Signature = sha256=hex(HMAC-SHA256(secret, timestamp + '.' + body)). CI callbacks use the same format, keyed by the SHA-256 (hex) of the CI token.",
+  "$defs": {
+    "NotificationTopic": {
+      "title": "NotificationTopic",
+      "type": "string",
+      "enum": [
+        "GENERATION_COMPLETED",
+        "EXECUTION_COMPLETED",
+        "TESTS_FAILED",
+        "JOB_FAILED",
+        "BUDGET_EXHAUSTED",
+        "APP_CHANGED",
+        "REPOSITORY_INCONSISTENT",
+        "SCHEDULED_RESULT"
+      ]
+    },
+    "NotificationChannelInput": {
+      "title": "NotificationChannelInput",
+      "description": "Create: name, url and topics are required. Update: omitted fields keep their value.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "url": { "type": "string", "maxLength": 2048, "pattern": "^https?://", "description": "Must pass the project's network policy (checked again before each delivery)." },
+        "topics": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/NotificationTopic" } },
+        "enabled": { "type": "boolean" }
+      }
+    },
+    "NotificationChannel": {
+      "title": "NotificationChannel",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "kind", "url", "topics", "enabled", "createdAt"],
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "name": { "type": "string", "maxLength": 100 },
+        "kind": { "type": "string", "enum": ["WEBHOOK"] },
+        "url": { "type": "string", "maxLength": 2048 },
+        "topics": { "type": "array", "items": { "$ref": "#/$defs/NotificationTopic" } },
+        "enabled": { "type": "boolean" },
+        "lastDeliveryAt": { "$ref": "common.schema.json#/$defs/Timestamp" },
+        "lastError": { "type": "string", "maxLength": 500 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "$ref": "common.schema.json#/$defs/Timestamp" }
+      }
+    },
+    "NotificationChannelCreated": {
+      "title": "NotificationChannelCreated",
+      "description": "Create and rotate-secret response: the signing secret is shown only here and stored envelope-encrypted.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["channel", "signingSecret"],
+      "properties": {
+        "channel": { "$ref": "#/$defs/NotificationChannel" },
+        "signingSecret": { "type": "string", "minLength": 16 }
+      }
+    },
+    "NotificationDelivery": {
+      "title": "NotificationDelivery",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "eventId", "topic", "state", "attempts", "maxAttempts", "createdAt"],
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "channelId": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "callbackRunId": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "eventId": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "topic": { "type": "string", "maxLength": 40, "description": "A NotificationTopic, TEST or CI_CALLBACK." },
+        "state": { "type": "string", "enum": ["PENDING", "RETRYING", "DELIVERED", "DEAD"] },
+        "attempts": { "type": "integer", "minimum": 0 },
+        "maxAttempts": { "type": "integer", "minimum": 1 },
+        "nextAttemptAt": { "$ref": "common.schema.json#/$defs/Timestamp" },
+        "lastStatus": { "type": "integer" },
+        "lastError": { "type": "string", "maxLength": 500 },
+        "createdAt": { "$ref": "common.schema.json#/$defs/Timestamp" },
+        "deliveredAt": { "$ref": "common.schema.json#/$defs/Timestamp" }
+      }
+    },
+    "InAppNotification": {
+      "title": "InAppNotification",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "eventId", "sequenceNumber", "topic", "severity", "title", "body", "read", "createdAt"],
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "eventId": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "sequenceNumber": { "type": "integer", "minimum": 1 },
+        "topic": { "$ref": "#/$defs/NotificationTopic" },
+        "severity": { "type": "string" },
+        "title": { "type": "string", "maxLength": 200 },
+        "body": { "type": "string", "maxLength": 2000 },
+        "link": { "type": "string", "maxLength": 500 },
+        "read": { "type": "boolean" },
+        "createdAt": { "$ref": "common.schema.json#/$defs/Timestamp" }
+      }
+    },
+    "NotificationInbox": {
+      "title": "NotificationInbox",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["items", "unread"],
+      "properties": {
+        "items": { "type": "array", "items": { "$ref": "#/$defs/InAppNotification" } },
+        "unread": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "WebhookPayload": {
+      "title": "WebhookPayload",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["topic", "project", "event"],
+      "properties": {
+        "topic": { "type": "string" },
+        "topics": { "type": "array", "items": { "type": "string" } },
+        "title": { "type": "string" },
+        "project": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id"],
+          "properties": { "id": { "$ref": "common.schema.json#/$defs/Uuid" } }
+        },
+        "event": {
+          "type": "object",
+          "required": ["id", "type"],
+          "properties": {
+            "id": { "type": "string" },
+            "type": { "type": "string" },
+            "sequence": { "type": "integer" },
+            "occurredAt": { "type": "string" },
+            "severity": { "type": "string" },
+            "message": { "type": "string" },
+            "jobId": { "type": "string" },
+            "runId": { "type": "string" },
+            "metadata": { "type": "object" }
+          }
+        }
+      }
+    }
+  }
+}

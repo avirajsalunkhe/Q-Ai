@@ -1,4 +1,8 @@
-import { runWorkerService, systemEchoHandler } from "@qai/worker-runtime";
+import {
+  createLogger,
+  runWorkerService,
+  systemEchoHandler,
+} from "@qai/worker-runtime";
 import { browserCheckHandler } from "./browser-check.js";
 import { BrowserPool, browserPoolOptionsFromEnv } from "./browser/pool.js";
 import { crawlHandler } from "./crawl.js";
@@ -6,9 +10,28 @@ import { discoveryHandler } from "./discovery/explorer.js";
 import { executionReportHandler } from "./execution/report.js";
 import { executionRunHandler } from "./execution/run.js";
 import { scriptBuildHandler } from "./scripts/build.js";
+import { sweepStaleWorkspaces } from "./execution/workspace.js";
 
 // One browser manager per worker process: browsers are shared, every job gets an isolated context.
 const pool = new BrowserPool(browserPoolOptionsFromEnv());
+
+// Workspaces abandoned by a crashed or killed worker: removed at start and hourly (never those of live runs).
+const cleanupLog = createLogger(
+  "automation-engine",
+  process.env["LOG_LEVEL"] ?? "info",
+);
+const sweepWorkspaces = (): void => {
+  sweepStaleWorkspaces().then(
+    (removed) => {
+      if (removed > 0)
+        cleanupLog.info({ removed }, "removed abandoned execution workspaces");
+    },
+    (e: unknown) =>
+      cleanupLog.warn({ err: String(e) }, "workspace cleanup failed"),
+  );
+};
+sweepWorkspaces();
+setInterval(sweepWorkspaces, 60 * 60 * 1000).unref();
 
 await runWorkerService(
   "automation-engine",

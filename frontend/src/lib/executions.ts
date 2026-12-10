@@ -2,6 +2,7 @@
  * Test execution (Phase 8): views of the backend's execution, schedule, CI token and limits APIs
  * (packages/contracts/schemas/v1/execution.schema.json), plus pure UI helpers.
  */
+import type { DiscoveryInput } from "./types";
 
 export type Engine = "CHROMIUM" | "FIREFOX" | "WEBKIT" | "CHROME" | "EDGE";
 export type Device = "DESKTOP" | "MOBILE" | "TABLET";
@@ -288,18 +289,44 @@ export interface ExecutionPreview {
   rolesWithoutProfile: string[];
 }
 
+export type ScheduleKind = "EXECUTION" | "EXPLORATION";
+export type MissedPolicy = "RUN_ONCE" | "SKIP";
+
+/** Exactly one of cronExpression (recurring) and runAt (one-time); EXECUTION needs selection, EXPLORATION exploration. */
 export interface ScheduleInput {
   name: string;
   environmentId: string;
-  cronExpression: string;
-  timezone: string;
+  kind?: ScheduleKind;
+  cronExpression?: string;
+  runAt?: string;
+  timezone?: string;
+  missedPolicy?: MissedPolicy;
   enabled?: boolean;
-  selection: ExecutionSelection;
+  selection?: ExecutionSelection;
   config?: ExecutionConfig;
+  exploration?: Partial<DiscoveryInput> & {
+    environmentId: string;
+    url: string;
+  };
 }
 
-export interface ScheduleView extends ScheduleInput {
+export interface ScheduleView {
   id: string;
+  name: string;
+  environmentId: string;
+  kind: ScheduleKind;
+  cronExpression?: string;
+  runAt?: string;
+  timezone: string;
+  missedPolicy: MissedPolicy;
+  missedCount: number;
+  lastMissedAt?: string;
+  selection?: ExecutionSelection;
+  config?: ExecutionConfig;
+  exploration?: Partial<DiscoveryInput> & {
+    environmentId: string;
+    url: string;
+  };
   enabled: boolean;
   nextRunAt?: string;
   lastRunAt?: string;

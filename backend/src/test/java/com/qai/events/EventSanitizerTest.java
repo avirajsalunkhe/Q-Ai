@@ -50,6 +50,19 @@ class EventSanitizerTest {
     }
 
     @Test
+    void keepsTestCountsWhoseNamesStartWithPass() {
+        Map<String, Object> out = EventSanitizer.metadata(
+            Map.of("passed", 19, "passRate", 95, "password", "x", "passwd", "y", "pass", "z", "passphrase", "w")
+        );
+        assertThat(out.get("passed")).isEqualTo(19);
+        assertThat(out.get("passRate")).isEqualTo(95);
+        assertThat(out.get("password")).isEqualTo(EventSanitizer.REDACTED);
+        assertThat(out.get("passwd")).isEqualTo(EventSanitizer.REDACTED);
+        assertThat(out.get("pass")).isEqualTo(EventSanitizer.REDACTED);
+        assertThat(out.get("passphrase")).isEqualTo(EventSanitizer.REDACTED);
+    }
+
+    @Test
     void keepsTokenCountsAndIdsThatAreNotSecrets() {
         Map<String, Object> out = EventSanitizer.metadata(
             Map.of(

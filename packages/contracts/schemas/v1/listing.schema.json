@@ -159,9 +159,10 @@
         "id",
         "environmentId",
         "name",
-        "cronExpression",
+        "kind",
         "timezone",
-        "enabled"
+        "enabled",
+        "missedCount"
       ],
       "properties": {
         "id": { "$ref": "common.schema.json#/$defs/Uuid" },
@@ -171,7 +172,10 @@
         "timezone": { "type": "string" },
         "enabled": { "type": "boolean" },
         "nextRunAt": { "$ref": "common.schema.json#/$defs/Timestamp" },
-        "lastRunAt": { "$ref": "common.schema.json#/$defs/Timestamp" }
+        "lastRunAt": { "$ref": "common.schema.json#/$defs/Timestamp" },
+        "kind": { "type": "string", "enum": ["EXECUTION", "EXPLORATION"] },
+        "runAt": { "$ref": "common.schema.json#/$defs/Timestamp" },
+        "missedCount": { "type": "integer", "minimum": 0 }
       }
     }
   }
