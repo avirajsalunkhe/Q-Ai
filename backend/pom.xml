@@ -25,6 +25,8 @@
         <archunit.version>1.5.1</archunit.version>
         <json-schema-validator.version>1.5.9</json-schema-validator.version>
         <maven-lockfile.version>5.19.2</maven-lockfile.version>
+        <!-- Required by Spring Security's Argon2PasswordEncoder (Argon2id password hashing). -->
+        <bouncycastle.version>1.87</bouncycastle.version>
         <!-- Shared JSON Schemas (single source of truth for contracts) -->
         <contracts.dir>${project.basedir}/../packages/contracts/schemas</contracts.dir>
     </properties>
@@ -51,6 +53,20 @@
             <artifactId>spring-boot-starter-actuator</artifactId>
         </dependency>
         <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security</artifactId>
+        </dependency>
+        <dependency>
+            <!-- JWT encode/decode (Nimbus) for short-lived access tokens -->
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-oauth2-resource-server</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.bouncycastle</groupId>
+            <artifactId>bcprov-jdk18on</artifactId>
+            <version>${bouncycastle.version}</version>
+        </dependency>
+        <dependency>
             <groupId>org.flywaydb</groupId>
             <artifactId>flyway-core</artifactId>
         </dependency>
@@ -72,6 +88,11 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-test</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>

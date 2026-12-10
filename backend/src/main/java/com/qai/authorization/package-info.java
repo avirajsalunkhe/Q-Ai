@@ -1,9 +1,9 @@
 /**
- * Module {@code authorization}: Roles, permissions and project-level access decisions (RBAC). Enforces project isolation for every user-facing request.
+ * Module {@code authorization}: RBAC: permission catalog, built-in and custom roles, global role grants, project membership, and the ProjectAccess decisions every endpoint enforces (non-members get 404).
  *
- * <p><b>Status:</b> boundary only (Phase 1). Implementation arrives in a later phase; see docs/PHASE_HANDOFF.md.
+ * <p><b>Status:</b> implemented in Phase 2; see docs/IMPLEMENTATION_STATUS.md.
  *
- * <p><b>Owns tables:</b> roles, permissions, user_roles, role_permissions.
+ * <p><b>Owns tables:</b> roles, permissions, role_permissions, user_roles, project_members.
  *
  * <p><b>May depend on:</b> common, configuration, users, audit. Must not be depended on through its {@code domain}, {@code internal} or
  * {@code web} subpackages. Rules are enforced by ModuleBoundariesTest.

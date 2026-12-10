@@ -15,17 +15,44 @@ docker info >/dev/null 2>&1 || { echo "Docker engine is not running." >&2; exit 
 echo "java: $(java -version 2>&1 | head -n 1)"
 echo "node: $(node --version)"
 
-if [ -f .env ]; then
-  echo ".env exists: left unchanged."
-else
-  sed -e "s|^MYSQL_ROOT_PASSWORD=$|MYSQL_ROOT_PASSWORD=$(secret)|" \
-      -e "s|^QAI_DB_PASSWORD=$|QAI_DB_PASSWORD=$(secret)|" \
-      -e "s|^QAI_REDIS_PASSWORD=$|QAI_REDIS_PASSWORD=$(secret)|" \
-      -e "s|^QAI_INTERNAL_TOKEN=$|QAI_INTERNAL_TOKEN=$(secret 48)|" \
-      .env.example > .env
+aes_key() { head -c 32 /dev/urandom | base64 | tr -d '\n'; } # standard base64 of 32 bytes (QAI_MASTER_KEY)
+generate() {
+  case "$1" in
+    MYSQL_ROOT_PASSWORD|QAI_DB_PASSWORD|QAI_REDIS_PASSWORD) secret ;;
+    QAI_INTERNAL_TOKEN|QAI_JWT_SECRET) secret 48 ;;
+    QAI_MASTER_KEY) aes_key ;;
+    QAI_BOOTSTRAP_ADMIN_PASSWORD) secret 18 ;;
+    *) return 1 ;;
+  esac
+}
+
+if [ ! -f .env ]; then
+  : > .env
   chmod 600 .env
+  while IFS= read -r line || [ -n "$line" ]; do
+    key="${line%%=*}"
+    if [[ "$line" =~ ^[A-Z0-9_]+=$ ]] && value="$(generate "$key")"; then
+      printf '%s=%s\n' "$key" "$value" >> .env
+    else
+      printf '%s\n' "$line" >> .env
+    fi
+  done < .env.example
   echo ".env created with random secrets."
+else
+  # Never changes existing lines: only appends keys that are missing (e.g. added by a newer phase).
+  added=""
+  [ -n "$(tail -c 1 .env)" ] && printf '\n' >> .env
+  while IFS= read -r line || [ -n "$line" ]; do
+    [[ "$line" =~ ^[A-Z0-9_]+= ]] || continue
+    key="${line%%=*}"
+    grep -q "^${key}=" .env && continue
+    if value="$(generate "$key")"; then :; else value="${line#*=}"; fi
+    printf '%s=%s\n' "$key" "$value" >> .env
+    added="$added $key"
+  done < .env.example
+  if [ -n "$added" ]; then echo ".env exists: appended missing keys (existing values unchanged):$added"; else echo ".env exists: left unchanged."; fi
 fi
+echo "Bootstrap administrator: QAI_BOOTSTRAP_ADMIN_EMAIL / QAI_BOOTSTRAP_ADMIN_PASSWORD in .env (change the password after first sign-in)."
 
 mkdir -p workspace/storage
 npm ci --no-audit --no-fund

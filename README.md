@@ -1,9 +1,13 @@
 # Q-AI
 
-AI-powered QA automation platform. **Phase 1 of 10: core architecture and infrastructure.** This phase provides
-the modular backend, versioned contracts, the durable job system, storage, worker runtime, local infrastructure
-and a system-status UI. Product features (projects, discovery, generation, execution, …) arrive in later phases;
-see [docs/PHASE_HANDOFF.md](docs/PHASE_HANDOFF.md).
+AI-powered QA automation platform, built in 10 phases. **Phases 1–2 are complete**: the modular backend,
+versioned contracts, durable job system, storage, worker runtime and local infrastructure (Phase 1), plus
+authentication, RBAC, projects, environments, the credential vault, application auth profiles and SSRF-safe
+network policy with their admin UI (Phase 2). Discovery, generation and execution arrive in later phases; see
+[docs/PHASE_HANDOFF.md](docs/PHASE_HANDOFF.md) and [docs/SECURITY_MODEL.md](docs/SECURITY_MODEL.md).
+
+First sign-in: the backend creates a SUPER_ADMIN from `QAI_BOOTSTRAP_ADMIN_EMAIL` / `QAI_BOOTSTRAP_ADMIN_PASSWORD`
+in `.env` (setup generates the password). Change it after signing in.
 
 | Part | Path | Stack |
 |---|---|---|

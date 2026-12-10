@@ -96,6 +96,34 @@ qai:
   security:
     internal:
       token: ${QAI_INTERNAL_TOKEN}
+    http:
+      allowed-origins: ${QAI_CORS_ALLOWED_ORIGINS:} # comma-separated; empty = same-origin only (Nginx / Vite proxy)
+      rate-limit-enabled: ${QAI_RATE_LIMIT_ENABLED:true}
+      requests-per-minute: ${QAI_RATE_LIMIT_PER_MINUTE:300}
+  auth:
+    jwt-secret: ${QAI_JWT_SECRET} # >= 32 characters, no default
+    issuer: qai
+    access-token-ttl: ${QAI_ACCESS_TOKEN_TTL:15m}
+    session-idle-timeout: ${QAI_SESSION_IDLE_TIMEOUT:2h}
+    session-absolute-timeout: ${QAI_SESSION_ABSOLUTE_TIMEOUT:12h}
+    max-sessions-per-user: 10
+    refresh-reuse-grace: 10s
+    lock-after-failures: 5
+    lock-duration: 15m
+    login-attempts-per-ip-per-minute: ${QAI_LOGIN_ATTEMPTS_PER_IP_PER_MINUTE:20}
+    cookie-secure: ${QAI_COOKIE_SECURE:true}
+    bootstrap:
+      email: ${QAI_BOOTSTRAP_ADMIN_EMAIL:}
+      password: ${QAI_BOOTSTRAP_ADMIN_PASSWORD:}
+      display-name: Administrator
+  users:
+    public-base-url: ${QAI_PUBLIC_BASE_URL:http://localhost:5173}
+    activation-ttl: 72h
+    password-reset-ttl: 1h
+    password-min-length: 12
+  vault:
+    master-key: ${QAI_MASTER_KEY} # base64 of 32 random bytes, no default
+    key-id: ${QAI_MASTER_KEY_ID:k1}
   storage:
     backend: local
     root: ${QAI_STORAGE_ROOT:../workspace/storage}

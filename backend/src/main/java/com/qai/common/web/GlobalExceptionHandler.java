@@ -2,6 +2,7 @@ package com.qai.common.web;
 
 import com.qai.common.error.ErrorCode;
 import com.qai.common.error.QaiException;
+import com.qai.common.error.RateLimitedException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import java.util.List;
@@ -11,6 +12,8 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -51,6 +54,52 @@ public class GlobalExceptionHandler {
         }
         return respond(
             ApiErrors.of(ex.code(), ex.getMessage(), request.getRequestURI())
+        );
+    }
+
+    @ExceptionHandler(RateLimitedException.class)
+    ResponseEntity<ApiError> handleRateLimited(
+        RateLimitedException ex,
+        HttpServletRequest request
+    ) {
+        ApiError body = ApiErrors.of(
+            ex.code(),
+            ex.getMessage(),
+            request.getRequestURI()
+        );
+        return ResponseEntity.status(body.status())
+            .header("Retry-After", Long.toString(ex.retryAfterSeconds()))
+            .contentType(PROBLEM_JSON)
+            .body(body);
+    }
+
+    /** Method security (@PreAuthorize) and explicit denials. */
+    @ExceptionHandler(AccessDeniedException.class)
+    ResponseEntity<ApiError> handleAccessDenied(
+        AccessDeniedException ex,
+        HttpServletRequest request
+    ) {
+        log.info("Access denied: path={}", request.getRequestURI());
+        return respond(
+            ApiErrors.of(
+                ErrorCode.FORBIDDEN,
+                "Access denied",
+                request.getRequestURI()
+            )
+        );
+    }
+
+    @ExceptionHandler(AuthenticationException.class)
+    ResponseEntity<ApiError> handleAuthentication(
+        AuthenticationException ex,
+        HttpServletRequest request
+    ) {
+        return respond(
+            ApiErrors.of(
+                ErrorCode.UNAUTHENTICATED,
+                "Authentication required",
+                request.getRequestURI()
+            )
         );
     }
 

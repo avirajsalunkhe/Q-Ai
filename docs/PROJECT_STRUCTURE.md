@@ -23,7 +23,7 @@ Q-Ai/
 │   └── worker-runtime/                  Redis Streams consumer, backend client, worker loop, health server
 ├── ai-engine/                           AI worker (queue "ai")
 ├── automation-engine/                   Playwright worker (queue "automation")
-├── frontend/                            React + Vite + Tailwind UI (system status in Phase 1)
+├── frontend/                            React + Vite + Tailwind UI (auth, admin and project screens; src/auth, src/pages, src/lib/session.ts)
 ├── infrastructure/
 │   ├── docker/                          backend, worker, frontend Dockerfiles
 │   ├── mysql/init/                      creates the qai_it test database on first start

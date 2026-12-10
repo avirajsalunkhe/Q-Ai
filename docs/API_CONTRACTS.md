@@ -2,7 +2,7 @@
 
 Source of truth: JSON Schema 2020-12 files in `packages/contracts/schemas/v1/` (`$id` prefix
 `https://contracts.q-ai.internal/v1/`). TypeScript types are generated from them (`npm run contracts:generate`);
-Java records are verified against them by `JavaContractConformanceTest`. OpenAPI documents generated from the
+Java records are verified against them by `JavaContractConformanceTest` and `SecurityContractConformanceTest`. OpenAPI documents generated from the
 running backend are exported to `docs/openapi/public.json` and `docs/openapi/internal.json`
 (live at `/v3/api-docs/{public|internal}` and `/swagger-ui.html` in the `dev` profile).
 
@@ -27,9 +27,17 @@ running backend are exported to `docs/openapi/public.json` and `docs/openapi/int
 
 Codes: VALIDATION_FAILED, MALFORMED_REQUEST, UNAUTHENTICATED, FORBIDDEN, NOT_FOUND, METHOD_NOT_ALLOWED,
 UNSUPPORTED_MEDIA_TYPE, CONFLICT, INVALID_STATE_TRANSITION, JOB_NOT_LEASABLE, LEASE_NOT_HELD, PAYLOAD_TOO_LARGE,
-STORAGE_PATH_REJECTED, STORAGE_CONFLICT, STORAGE_FAILURE, SERVICE_UNAVAILABLE, INTERNAL_ERROR.
+STORAGE_PATH_REJECTED, STORAGE_CONFLICT, STORAGE_FAILURE, SERVICE_UNAVAILABLE, INTERNAL_ERROR; Phase 2 added
+INVALID_CREDENTIALS (401), TOO_MANY_REQUESTS (429, with `Retry-After`), CSRF_REJECTED (403), URL_REJECTED (400),
+PROJECT_ARCHIVED (409).
 
-## Public API (`/api/v1`, no authentication in Phase 1, exposes no project data)
+## Public API (`/api/v1`)
+
+Everything except the rows marked *public* requires `Authorization: Bearer <accessToken>` (401 otherwise).
+Lists marked *paged* take `page` (0-based) and `size` (max 100) and return `{items, page, size, total}`.
+Project-scoped routes answer **404** to non-members and **403** to members without the permission shown.
+
+### System (public)
 
 | Method | Path | Result |
 |---|---|---|
@@ -37,6 +45,72 @@ STORAGE_PATH_REJECTED, STORAGE_CONFLICT, STORAGE_FAILURE, SERVICE_UNAVAILABLE, I
 | GET | `/api/v1/system/stream` | SSE, `event: heartbeat` every 15 s |
 | GET | `/actuator/health`, `/health/liveness`, `/health/readiness` | Spring Boot health |
 
+### Authentication and account
+
+| Method | Path | Auth | Body → result |
+|---|---|---|---|
+| POST | `/api/v1/auth/login` | public | `{email, password}` → `auth-token`; sets `qai_refresh` (HttpOnly) + `qai_csrf` cookies |
+| POST | `/api/v1/auth/refresh` | refresh cookie + `X-CSRF-Token` | → `auth-token`, rotated cookies |
+| POST | `/api/v1/auth/logout` | refresh cookie + `X-CSRF-Token` | → 204, session revoked, cookies cleared |
+| GET | `/api/v1/auth/sessions` | bearer | → `session[]` (own sessions) |
+| DELETE | `/api/v1/auth/sessions/{id}` | bearer | → 204 |
+| POST | `/api/v1/auth/activate` | public, one-time token | `{token, password}` → 204 |
+| POST | `/api/v1/auth/password-reset/request` | public | `{email}` → 202 (always; no enumeration) |
+| POST | `/api/v1/auth/password-reset/confirm` | public, one-time token | `{token, newPassword}` → 204 |
+| GET / PATCH | `/api/v1/me` | bearer | → `user` / `{displayName}` → `user` |
+| PUT | `/api/v1/me/password` | bearer | `{currentPassword, newPassword}` → 204, all sessions revoked |
+| GET | `/api/v1/me/permissions` | bearer | → `{roles, permissions}` (global) |
+
+### Users, roles, permissions
+
+| Method | Path | Permission | Body → result |
+|---|---|---|---|
+| GET | `/api/v1/users` | user.manage | paged `user` |
+| POST | `/api/v1/users` | user.manage | `{email, displayName}` → 201 `{user, activationLink{url, expiresAt}}` |
+| GET / PATCH | `/api/v1/users/{id}` | user.manage | `user` / `{displayName}` |
+| POST | `/api/v1/users/{id}/deactivate`, `/reactivate` | user.manage | → `user` |
+| POST | `/api/v1/users/{id}/password-reset-link` | user.manage | → `{url, expiresAt}` (single use) |
+| GET / PUT | `/api/v1/users/{id}/global-roles` | user.manage / role.manage | `{roles}` |
+| GET | `/api/v1/permissions` | role.manage | `permission[]` |
+| GET | `/api/v1/roles` | signed in | `role[]` |
+| POST | `/api/v1/roles` | role.manage | `{code, name, description?, permissions}` → 201 `role` (PROJECT scope) |
+| PUT | `/api/v1/roles/{code}/permissions` | role.manage | `{permissions}` → `role` (project roles only) |
+| DELETE | `/api/v1/roles/{code}` | role.manage | → 204 (not built-in, not in use) |
+
+### Projects and members
+
+| Method | Path | Permission | Body → result |
+|---|---|---|---|
+| GET | `/api/v1/projects?includeArchived=` | member | paged `project` (own projects only) |
+| POST | `/api/v1/projects` | project.create | `{key, name, description?}` → 201 `project`; creator becomes PROJECT_ADMIN |
+| GET | `/api/v1/projects/{p}` | project.read | `project` |
+| PATCH | `/api/v1/projects/{p}` | project.update | partial: name, description, applicationName, applicationDescription, allowedDomains, executionPolicy, generationPolicy, artifactRetentionDays, aiMonthlyTokenLimit / aiMonthlyCostLimitUsd (`-1` = unlimited) |
+| POST | `/api/v1/projects/{p}/archive`, `/restore` | project.archive | → `project` (archived projects reject changes with 409 PROJECT_ARCHIVED) |
+| GET | `/api/v1/projects/{p}/my-permissions` | member | `{projectId, permissions}` |
+| GET | `/api/v1/projects/{p}/members` | member.read | `project-member[]` |
+| PUT / DELETE | `/api/v1/projects/{p}/members/{userId}` | member.manage | `{role}` → `project-member` / 204 |
+| GET | `/api/v1/projects/{p}/audit?action=` | audit.read | paged `audit-event` |
+
+### Environments and network policy
+
+| Method | Path | Permission | Body → result |
+|---|---|---|---|
+| GET | `/api/v1/projects/{p}/environments[/{id}]` | environment.read | `environment[]` / `environment` |
+| POST / PATCH | `/api/v1/projects/{p}/environments[/{id}]` | environment.manage | key, name, kind (`DEV`, `QA`, `STAGING`, `PROD`, `CUSTOM`→`OTHER`), baseUrl, apiBaseUrl, allowedOrigins, variables (non-secret), executionRestrictions, allowMutation, isDefault. URLs pass the SSRF/domain policy (400 URL_REJECTED). `allowMutation=true` on PROD needs global environment.production_mutation |
+| GET / POST | `/api/v1/admin/network-allowlist` | network.manage | `network-allowlist-entry[]` / `{kind: CIDR\|HOST, value, description?}` → 201 |
+| DELETE | `/api/v1/admin/network-allowlist/{id}` | network.manage | → 204 |
+
+### Credentials and auth profiles
+
+| Method | Path | Permission | Body → result |
+|---|---|---|---|
+| GET | `/api/v1/projects/{p}/credentials[/{id}]` | credential.read | `credential` (masked, never the secret) |
+| POST | `/api/v1/projects/{p}/credentials` | credential.manage | `{name, kind, provider?, username?, environmentId?, secret}` → 201 `credential` |
+| PATCH | `/api/v1/projects/{p}/credentials/{id}` | credential.manage | metadata only |
+| POST | `/api/v1/projects/{p}/credentials/{id}/rotate` | credential.manage | `{secret}` → `credential` (secretVersion + 1) |
+| POST | `/api/v1/projects/{p}/credentials/{id}/revoke` | credential.manage | → `credential` (irreversible) |
+| GET | `/api/v1/projects/{p}/auth-profiles[/{id}]` | credential.read | `auth-profile` |
+| POST / PATCH / DELETE | `/api/v1/projects/{p}/auth-profiles[/{id}]` | auth_profile.manage | environmentId, name, kind, appRole, credentialId, loginUrl, settings (non-secret), requiresInteraction |
 ## Internal API (`/internal/v1`, header `X-Qai-Internal-Token`, never exposed by nginx)
 
 | Method | Path | Body (schema `$defs` in `worker-protocol.schema.json`) | Result |
@@ -51,13 +125,22 @@ STORAGE_PATH_REJECTED, STORAGE_CONFLICT, STORAGE_FAILURE, SERVICE_UNAVAILABLE, I
 | POST | `/internal/v1/jobs/{id}/resume` | — | `Job` |
 | POST | `/internal/v1/workers/heartbeat` | `WorkerHeartbeat` | 204 |
 | GET | `/internal/v1/workers` | — | active workers |
+| POST | `/internal/v1/credentials/{id}/reveal` | `{projectId, jobId, workerId, purpose}` | `{credentialId, kind, username?, secret, secretVersion}` only while the worker holds the lease on a RUNNING job of the credential's project; audited; `no-store` |
+| POST | `/internal/v1/network/check` | `{projectId, url, redirectFrom?}` | `{allowed, normalizedUrl?, reason?}`: call before opening any URL or following a redirect |
 
 `Job` = `job.schema.json`. Outcomes in `CompleteRequest`: SUCCEEDED, PARTIALLY_SUCCEEDED, FAILED (with
 `error.retryable`), CANCELLED (only after a cancel request), PAUSED (with checkpoint).
 
+## Phase 2 contracts
+
+`user`, `auth-token`, `session` (UserSession), `role`, `permission` (+ `$defs/PermissionCode`, checked against
+the Java enum), `project-member`, `credential` (masked view; additionalProperties false, so a secret field can
+never pass validation), `auth-profile`, `network-allowlist-entry`. `project` and `environment` gained optional
+fields only (Phase 1 documents remain valid).
+
 ## Domain contracts defined for later phases
 
-`project`, `environment`, `application-module`, `exploration-job`, `agent-task`, `evidence`, `test-case`,
+`application-module`, `exploration-job`, `agent-task`, `evidence`, `test-case`,
 `test-script`, `generation-job`, `execution-run`, `execution-result`, `artifact`, `change-set`,
 `audit-event`, `application-event`. They are compiled and validated by the contract tests now so later phases build
 on stable shapes.

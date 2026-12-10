@@ -24,11 +24,11 @@ allowed dependencies. Public surface: the module's root package and `api` subpac
 (entities, repositories), `internal` (adapters, schedulers), `web` (controllers). `common` is the shared kernel and
 is exempt from the private-subpackage rule. Enforced by `backend/src/test/java/com/qai/architecture/ModuleBoundariesTest.java`.
 
-| Layer | Modules | Phase 1 status |
+| Layer | Modules | Status (end of Phase 2) |
 |---|---|---|
-| Kernel | common, configuration | implemented |
-| Platform | authentication (internal token), events (outbox, domain events), audit, artifacts (storage), orchestration (jobs, workers) | implemented |
-| Identity & tenancy | users, authorization, projects, environments, credentials | boundary + schema |
+| Kernel | common (incl. `security` Permission/ProjectAccess/CurrentUser, `net` UrlPolicy/Cidr), configuration | implemented |
+| Platform | authentication (internal token, Spring Security chains, JWT, sessions, rate limits), events (outbox, domain events), audit, artifacts (storage), orchestration (jobs, workers) | implemented |
+| Identity & tenancy | users, authorization (RBAC), projects, environments (+ network policy), credentials (vault, auth profiles) | implemented (Phase 2) |
 | AI | ai, agents | boundary + schema |
 | QA domain | discovery, testcases, testrepository, generation, execution, reporting, scheduling, maintenance | boundary + schema |
 | Cross-cutting | notifications, analytics | boundary + schema |
@@ -85,7 +85,35 @@ or generated and echoed, and propagated into jobs, events, outbox rows and audit
 `/actuator/health/liveness`, `/actuator/health/readiness` (db, redis, storage); outbox backlog is exposed as an
 `outbox` health contributor. Workers expose `/health/live` and `/health/ready` and send registry heartbeats.
 
+## Request security (Phase 2)
+
+```
+request ─► SecurityFilterChain
+            ├─ /internal/**  : InternalApiTokenFilter (X-Qai-Internal-Token), no sessions, no CORS
+            └─ /api/**       : CORS ─► BearerTokenAuthenticationFilter (HS256 JWT, Nimbus)
+                                       └─ SessionAuthenticationConverter: session active? load global roles
+                                ─► ApiRateLimitFilter (Redis, per user+IP) ─► controller
+controller ─► service ─► ProjectAccess.require(projectId, permission)   (authorization module)
+                           non-member → 404, missing permission → 403, denial audited (REQUIRES_NEW)
+```
+
+* The JWT carries identity and session id only; authorization data is read per request, so revocation and role
+  changes are immediate. Sessions, refresh tokens and one-time tokens live in MySQL (authoritative); Redis only
+  holds rate-limit counters.
+* `users` owns accounts and one-time tokens; `authentication` owns sessions/tokens and the filter chains;
+  `authorization` owns roles, permissions and memberships and implements `common.security.ProjectAccess`, which
+  every other module uses (no module depends on `authorization` internals).
+* `environments` owns `NetworkPolicyService` (UrlPolicy + admin allowlist); `credentials` uses it for auth-profile
+  URLs and owns the vault (`EnvelopeCipher`, AES-256-GCM, master key from env) and auth profiles. Credential reveal
+  checks the job lease through `orchestration`'s public API.
+* Events: `UserDeactivated` / `PasswordChanged` (Spring application events) revoke sessions in `authentication`.
+* Frontend: `AuthProvider` keeps the access token in memory and silently refreshes via the HttpOnly cookie
+  (single-flight, CSRF header); navigation and project tabs are filtered by `/me/permissions` and
+  `/projects/{id}/my-permissions`; the server enforces everything again.
+
+See `SECURITY_MODEL.md` for the full model.
+
 ## Real-time
 
-`GET /api/v1/system/stream` (SSE) emits `heartbeat` events. Project-scoped job progress over SSE/WebSocket
-requires user authentication and is part of Phase 2.
+`GET /api/v1/system/stream` (SSE) emits `heartbeat` events. Project-scoped job progress over SSE/WebSocket now
+has the authentication and project-access building blocks it needs and is planned for Phase 3.

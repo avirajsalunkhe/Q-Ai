@@ -63,3 +63,48 @@ the name ends in `_it`) and Redis logical DB 15 so they never touch dev data or 
 
 **D16. Migrations excluded from code formatting.**
 Reformatting changes Flyway checksums; `.prettierignore` covers `db/migration`.
+
+## Phase 2
+
+**D17. Bearer access token in memory + HttpOnly refresh cookie (not a cookie session, not localStorage).**
+Short-lived (15 min) HS256 JWTs keep API calls stateless and CSRF-free; the rotating refresh token sits in an
+HttpOnly, SameSite=Strict cookie scoped to `/api/v1/auth`, so XSS cannot read it and cross-site requests cannot
+use it. Refresh/logout add a double-submit CSRF header. HS256 (shared secret) suffices for one issuer/verifier;
+switch to an asymmetric key (RS256/EdDSA + JWKS) when other services must verify tokens.
+
+**D18. Session check on every request instead of roles-in-token.**
+The token carries `sub` + `sid` only; the converter loads session state and roles per request (indexed primary-key
+reads). Costs one small query per request but makes logout, deactivation, password change and role changes
+effective immediately. Cache later if profiling demands it.
+
+**D19. Refresh-token rotation with reuse detection and a short grace window.**
+Single-use tokens; a reused token outside `refresh-reuse-grace` (10 s, for parallel tabs/retries) revokes the
+whole session. The UI shares one in-flight refresh to avoid self-inflicted reuse.
+
+**D20. Argon2id via Spring's DelegatingPasswordEncoder (BouncyCastle).**
+Memory-hard default with an upgrade path: `{bcrypt}` hashes are still accepted, and re-hashing on login can be
+added with `PasswordEncoder.upgradeEncoding` (not implemented yet; no legacy hashes exist).
+
+**D21. Admin-issued one-time links until an e-mail channel exists.**
+Activation/reset tokens are random, hashed at rest, single-use, short-lived and sent in the URL fragment.
+`PasswordResetDelivery` is the seam for e-mail; until one is configured self-service requests are accepted but
+issue nothing (no enumeration).
+
+**D22. Not-member → 404, member-without-permission → 403.**
+Prevents enumeration of other projects while still telling members why an action failed. Permission checks live
+in services (`ProjectAccess`), not only in controllers, so non-HTTP callers are covered too.
+
+**D23. Envelope encryption with an environment-supplied master key (KMS-ready).**
+AES-256-GCM per-secret data keys wrapped by `QAI_MASTER_KEY`, AAD bound to project/credential/version, key id
+stored per row, previous keys configurable. A KMS implementation can replace the key-wrapping step without
+changing the schema. Plaintext only reaches a worker holding the lease of a running job in the same project.
+
+**D24. Default-deny egress for private networks; some ranges are never approvable.**
+Public destinations are allowed (subject to project domains); private ranges need an explicit admin allowlist;
+loopback, link-local, metadata and reserved ranges can never be allowed. Every resolved IP and every redirect hop
+is validated (workers call `/internal/v1/network/check`), limiting DNS-rebinding and redirect-based SSRF. Workers
+must also pin the validated address when connecting (Phase 3+ execution work).
+
+**D25. Rate limiting in Redis, failing open.**
+Fixed windows per IP (login) and per user+IP (API). Redis outages must not lock everyone out; account lockout in
+MySQL still bounds password guessing.

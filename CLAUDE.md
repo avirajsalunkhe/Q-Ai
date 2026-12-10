@@ -1,6 +1,6 @@
 # Q-Ai
 
-AI-powered QA automation platform, built in 10 phases. Phase 1 (core architecture + infrastructure) is complete.
+AI-powered QA automation platform, built in 10 phases. Phases 1 (core architecture + infrastructure) and 2 (auth, RBAC, projects/environments, credential vault, SSRF policy) are complete.
 Read `AGENTS.md` (rules) and `docs/IMPLEMENTATION_STATUS.md` / `docs/PHASE_HANDOFF.md` (state, next steps) first.
 
 ## Stack
@@ -21,7 +21,9 @@ Read `AGENTS.md` (rules) and `docs/IMPLEMENTATION_STATUS.md` / `docs/PHASE_HANDO
 - Never edit applied Flyway migrations (checksums); `.prettierignore` keeps the formatter off them.
 
 ## Config & secrets
-- Secrets only in `.env` (gitignored); all keys documented in `.env.example`. Required: `MYSQL_ROOT_PASSWORD`, `QAI_DB_PASSWORD`, `QAI_REDIS_PASSWORD`, `QAI_INTERNAL_TOKEN`.
+- Secrets only in `.env` (gitignored); all keys documented in `.env.example`. Required: `MYSQL_ROOT_PASSWORD`, `QAI_DB_PASSWORD`, `QAI_REDIS_PASSWORD`, `QAI_INTERNAL_TOKEN`, `QAI_JWT_SECRET`, `QAI_MASTER_KEY` (+ bootstrap admin). `scripts\setup.ps1` appends missing keys to an existing `.env`.
+- Every project-scoped service method starts with `ProjectAccess.require(projectId, Permission.X)`; see `docs/SECURITY_MODEL.md`.
+- Don't add `-q` to `spring-boot:run`: maven-lockfile 5.19.2 then fails its own checksum check.
 - Never bypass the secret-scan pre-commit hook.
 
 ## Conventions

@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.q-ai.internal/v1/auth-token.schema.json",
+  "title": "AuthToken",
+  "description": "Response of POST /api/v1/auth/login and /refresh. The refresh token is never in the body: it is an HttpOnly, Secure, SameSite=Strict cookie (qai_refresh) scoped to /api/v1/auth. Keep the access token in memory only.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "accessToken",
+    "tokenType",
+    "expiresIn",
+    "accessTokenExpiresAt",
+    "sessionExpiresAt",
+    "sessionId",
+    "user",
+    "globalRoles"
+  ],
+  "properties": {
+    "accessToken": { "type": "string", "minLength": 20, "maxLength": 4096 },
+    "tokenType": { "const": "Bearer" },
+    "expiresIn": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Seconds until the access token expires."
+    },
+    "accessTokenExpiresAt": { "$ref": "common.schema.json#/$defs/Timestamp" },
+    "sessionExpiresAt": {
+      "$ref": "common.schema.json#/$defs/Timestamp",
+      "description": "The session ends at this time unless refreshed (idle timeout, capped by the absolute timeout)."
+    },
+    "sessionId": { "$ref": "common.schema.json#/$defs/Uuid" },
+    "user": { "$ref": "user.schema.json" },
+    "globalRoles": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{2,63}$" }
+    }
+  }
+}

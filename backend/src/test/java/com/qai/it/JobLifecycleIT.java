@@ -19,13 +19,9 @@ import com.qai.orchestration.api.WorkerProtocol.CompleteRequest;
 import com.qai.orchestration.api.WorkerProtocol.HeartbeatRequest;
 import com.qai.orchestration.api.WorkerProtocol.LeaseRequest;
 import com.qai.orchestration.api.WorkerProtocol.SubmitJobRequest;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -35,15 +31,12 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.function.Supplier;
-import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.autoconfigure.flyway.FlywayMigrationStrategy;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.web.client.TestRestTemplate;
-import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.Range;
 import org.springframework.data.redis.connection.stream.MapRecord;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -54,6 +47,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -66,63 +60,17 @@ import org.springframework.test.context.DynamicPropertySource;
 @RequiresInfrastructure
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("it")
+@Import(ItCleanDatabase.class)
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class JobLifecycleIT {
 
-    private static final String TOKEN = randomToken();
+    private static final String TOKEN = ItEnv.INTERNAL_TOKEN;
     private static final Actor TEST_ACTOR = Actor.system("integration-test");
-
-    private static String randomToken() {
-        byte[] bytes = new byte[32];
-        new SecureRandom().nextBytes(bytes);
-        return HexFormat.of().formatHex(bytes);
-    }
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) throws Exception {
-        registry.add("spring.datasource.url", ItEnv::dbUrl);
-        registry.add("spring.datasource.username", () ->
-            ItEnv.get("QAI_DB_USERNAME", "qai")
-        );
-        registry.add("spring.datasource.password", () ->
-            ItEnv.get("QAI_DB_PASSWORD", "")
-        );
-        registry.add("spring.flyway.clean-disabled", () -> "false");
-        registry.add("spring.data.redis.host", ItEnv::redisHost);
-        registry.add("spring.data.redis.port", ItEnv::redisPort);
-        registry.add("spring.data.redis.password", () ->
-            ItEnv.get("QAI_REDIS_PASSWORD", "")
-        );
-        registry.add(
-            "spring.data.redis.database",
-            () -> ItEnv.REDIS_TEST_DATABASE
-        );
-        registry.add("qai.security.internal.token", () -> TOKEN);
-        registry.add("qai.jobs.maintenance-enabled", () -> "false");
+        ItEnv.registerCommon(registry);
         registry.add("qai.outbox.relay-interval", () -> "100ms");
-        // Under target/ so `mvnw clean` removes it; no leftovers in the system temp folder.
-        Path storage = Files.createDirectories(
-            Path.of("target", "it-storage")
-        ).toAbsolutePath();
-        registry.add("qai.storage.root", storage::toString);
-    }
-
-    @TestConfiguration
-    static class CleanDatabase {
-
-        /** Rebuilds the schema from the migrations, refusing to clean anything that is not an *_it database. */
-        @Bean
-        FlywayMigrationStrategy cleanThenMigrate() {
-            return (Flyway flyway) -> {
-                String url = ItEnv.dbUrl();
-                if (!url.contains("/qai_it?")) {
-                    throw new IllegalStateException(
-                        "Refusing to clean a non-test database"
-                    );
-                }
-                flyway.clean();
-                flyway.migrate();
-            };
-        }
     }
 
     @Autowired
@@ -227,7 +175,7 @@ class JobLifecycleIT {
             "SELECT COUNT(*) FROM flyway_schema_history WHERE success = 1 AND version IS NOT NULL",
             Integer.class
         );
-        assertThat(applied).isEqualTo(6);
+        assertThat(applied).isEqualTo(9);
         ResponseEntity<String> readiness = http.getForEntity(
             "/actuator/health/readiness",
             String.class

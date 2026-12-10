@@ -41,6 +41,37 @@
         ]
       }
     },
+    "/internal/v1/network/check": {
+      "post": {
+        "tags": [
+          "Internal"
+        ],
+        "summary": "Worker pre-flight: may this URL (or redirect target) be opened for the project?",
+        "operationId": "check",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UrlCheckRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/UrlCheckResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/internal/v1/jobs": {
       "post": {
         "tags": [
@@ -339,6 +370,48 @@
         ]
       }
     },
+    "/internal/v1/credentials/{credentialId}/reveal": {
+      "post": {
+        "tags": [
+          "Internal"
+        ],
+        "summary": "Decrypt a credential for the worker holding the job's lease (audited)",
+        "operationId": "reveal",
+        "parameters": [
+          {
+            "name": "credentialId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevealRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevealedSecret"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/internal/v1/workers": {
       "get": {
         "tags": [
@@ -458,6 +531,43 @@
           "version",
           "workerId"
         ]
+      },
+      "UrlCheckRequest": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "url": {
+            "type": "string",
+            "maxLength": 2048,
+            "minLength": 0
+          },
+          "redirectFrom": {
+            "type": "string",
+            "maxLength": 2048,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "projectId",
+          "url"
+        ]
+      },
+      "UrlCheckResponse": {
+        "type": "object",
+        "properties": {
+          "allowed": {
+            "type": "boolean"
+          },
+          "normalizedUrl": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
       },
       "SubmitJobRequest": {
         "type": "object",
@@ -744,6 +854,57 @@
           "workerId"
         ]
       },
+      "RevealRequest": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "jobId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "workerId": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 0
+          },
+          "purpose": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "jobId",
+          "projectId",
+          "purpose",
+          "workerId"
+        ]
+      },
+      "RevealedSecret": {
+        "type": "object",
+        "properties": {
+          "credentialId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          },
+          "secret": {
+            "type": "string"
+          },
+          "secretVersion": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "WorkerView": {
         "type": "object",
         "properties": {
@@ -781,6 +942,12 @@
       }
     },
     "securitySchemes": {
+      "bearer": {
+        "type": "http",
+        "description": "Short-lived access token from POST /api/v1/auth/login or /refresh",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      },
       "internalToken": {
         "type": "apiKey",
         "description": "Shared service token for /internal/** (workers only)",

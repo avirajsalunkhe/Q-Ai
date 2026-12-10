@@ -1,10 +1,11 @@
 /**
- * Module {@code authentication}: establishes who is calling.
+ * Module {@code authentication}: Platform sign-in: login, short-lived JWT access tokens, rotating refresh tokens, sessions, login/API rate limiting, Spring Security configuration, bootstrap administrator, internal service-token filter.
  *
- * <p>Phase 1: service-to-service authentication for {@code /internal/**} with a shared token
- * ({@link com.qai.authentication.InternalApiTokenFilter}). Phase 2 adds user authentication (Spring Security,
- * sessions/JWT) for {@code /api/**}; see docs/SECURITY_MODEL.md.
+ * <p><b>Status:</b> implemented in Phase 2; see docs/IMPLEMENTATION_STATUS.md.
  *
- * <p>Rules: may depend on {@code common} and {@code configuration}.
+ * <p><b>Owns tables:</b> user_sessions, refresh_tokens.
+ *
+ * <p><b>May depend on:</b> common, configuration, users, authorization, audit. Must not be depended on through its {@code domain}, {@code internal} or
+ * {@code web} subpackages. Rules are enforced by ModuleBoundariesTest.
  */
 package com.qai.authentication;

@@ -71,7 +71,8 @@ foreach ($port in $backendPort, 8091, 8092) {
     }
 }
 
-Start-Logged 'backend' (Join-Path $root 'backend\mvnw.cmd') '-B -q spring-boot:run' (Join-Path $root 'backend')
+# No -q: maven-lockfile 5.19.2 cannot verify its own checksum in quiet mode (validation fails).
+Start-Logged 'backend' (Join-Path $root 'backend\mvnw.cmd') '-B spring-boot:run' (Join-Path $root 'backend')
 Wait-Http "http://localhost:$backendPort/actuator/health/readiness" $TimeoutSeconds
 Write-Host "Backend ready on http://localhost:$backendPort"
 

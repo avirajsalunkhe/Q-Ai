@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.q-ai.internal/v1/user.schema.json",
+  "title": "User",
+  "description": "A platform user. Never contains password or MFA material.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "email",
+    "displayName",
+    "status",
+    "mfaEnabled",
+    "createdAt",
+    "updatedAt"
+  ],
+  "properties": {
+    "id": { "$ref": "common.schema.json#/$defs/Uuid" },
+    "email": { "type": "string", "format": "email", "maxLength": 320 },
+    "displayName": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "status": {
+      "type": "string",
+      "enum": ["PENDING", "ACTIVE", "DISABLED", "LOCKED"],
+      "description": "PENDING until the user sets a password with a one-time activation link."
+    },
+    "mfaEnabled": { "type": "boolean" },
+    "lastLoginAt": { "$ref": "common.schema.json#/$defs/Timestamp" },
+    "activatedAt": { "$ref": "common.schema.json#/$defs/Timestamp" },
+    "createdAt": { "$ref": "common.schema.json#/$defs/Timestamp" },
+    "updatedAt": { "$ref": "common.schema.json#/$defs/Timestamp" }
+  }
+}

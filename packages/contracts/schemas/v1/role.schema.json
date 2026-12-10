@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.q-ai.internal/v1/role.schema.json",
+  "title": "Role",
+  "description": "A platform role. GLOBAL roles are granted to users directly; PROJECT roles through project membership. Built-in (system) roles cannot be deleted.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "code", "name", "scope", "system", "permissions"],
+  "properties": {
+    "id": { "$ref": "common.schema.json#/$defs/Uuid" },
+    "code": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{2,63}$" },
+    "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "description": { "type": "string", "maxLength": 1000 },
+    "scope": { "type": "string", "enum": ["GLOBAL", "PROJECT"] },
+    "system": { "type": "boolean" },
+    "permissions": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "permission.schema.json#/$defs/PermissionCode" }
+    }
+  }
+}

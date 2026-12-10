@@ -53,7 +53,10 @@ class ModuleBoundariesTest {
     static final Map<String, Set<String>> ALLOWED = Map.ofEntries(
         Map.entry("common", Set.of()),
         Map.entry("configuration", Set.of("common")),
-        Map.entry("authentication", Set.of("common", "configuration")),
+        Map.entry(
+            "authentication",
+            Set.of("common", "configuration", "users", "authorization", "audit")
+        ),
         Map.entry("events", Set.of("common", "configuration")),
         Map.entry("audit", Set.of("common", "configuration")),
         Map.entry("artifacts", Set.of("common", "configuration")),
@@ -91,7 +94,7 @@ class ModuleBoundariesTest {
                 "configuration",
                 "projects",
                 "environments",
-                "audit"
+                "audit", "orchestration"
             )
         ),
         Map.entry("ai", Set.of("common", "configuration", "events", "audit")),

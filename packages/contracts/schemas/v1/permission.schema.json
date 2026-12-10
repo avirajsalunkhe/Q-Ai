@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.q-ai.internal/v1/permission.schema.json",
+  "title": "Permission",
+  "description": "An entry of the permission catalog (GET /api/v1/permissions). Codes are stable.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["code", "scope", "description"],
+  "properties": {
+    "code": { "$ref": "#/$defs/PermissionCode" },
+    "scope": { "type": "string", "enum": ["GLOBAL", "PROJECT"] },
+    "description": { "type": "string", "maxLength": 1000 }
+  },
+  "$defs": {
+    "PermissionCode": {
+      "title": "PermissionCode",
+      "type": "string",
+      "enum": [
+        "project.create",
+        "user.manage",
+        "role.manage",
+        "network.manage",
+        "environment.production_mutation",
+        "project.read",
+        "project.update",
+        "project.archive",
+        "member.read",
+        "member.manage",
+        "environment.read",
+        "environment.manage",
+        "credential.read",
+        "credential.manage",
+        "credential.use",
+        "auth_profile.manage",
+        "exploration.read",
+        "exploration.run",
+        "generation.read",
+        "generation.run",
+        "script.read",
+        "script.edit",
+        "execution.read",
+        "execution.run",
+        "report.read",
+        "report.export",
+        "schedule.read",
+        "schedule.manage",
+        "ai.configure",
+        "ai.usage.read",
+        "audit.read"
+      ]
+    }
+  }
+}

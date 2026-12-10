@@ -1,0 +1,3 @@
+# Flyway migrations are immutable once applied; formatting changes checksums. Prettier run from this folder
+# (as the editor/hook formatter does for SQL) reads this file, so nothing here is ever reformatted.
+*

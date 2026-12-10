@@ -3,7 +3,9 @@
 //   health + readiness, public system API, SSE heartbeat, internal-API auth, worker registry,
 //   job round-trips through Redis Streams to both workers (incl. a real headless Chromium check),
 //   idempotent submission, cancellation of a running job, contract validation of every job response,
-//   and export of the OpenAPI documents to docs/openapi/.
+//   platform sign-in (login, refresh rotation with CSRF, logout revocation), project/environment/credential
+//   contracts, secret masking, SSRF rejection, and export of the OpenAPI documents to docs/openapi/.
+//   Sign-in checks need QAI_BOOTSTRAP_ADMIN_EMAIL / QAI_BOOTSTRAP_ADMIN_PASSWORD (from .env).
 // Usage: node --env-file=.env scripts/smoke-test.mjs   (QAI_BACKEND_URL defaults to http://localhost:8080)
 import { mkdir, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
@@ -186,6 +188,209 @@ await step("invalid submission returns 400 VALIDATION_FAILED", async () => {
     `HTTP ${r.status} ${JSON.stringify(r.json)}`,
   );
 });
+
+// --- Phase 2: platform authentication, authorization, vault and network policy ---------------------------
+const ADMIN_EMAIL = process.env.QAI_BOOTSTRAP_ADMIN_EMAIL;
+const ADMIN_PASSWORD = process.env.QAI_BOOTSTRAP_ADMIN_PASSWORD;
+
+function cookieFrom(headers, name) {
+  const all = headers.getSetCookie?.() ?? [];
+  const match = all.find((c) => c.startsWith(`${name}=`));
+  return match ? match.slice(name.length + 1, match.indexOf(";")) : undefined;
+}
+
+await step("public API rejects anonymous calls with 401 ApiError", async () => {
+  const r = await http("GET", "/api/v1/projects");
+  assert(r.status === 401, `expected 401, got ${r.status}`);
+  validator.assert("api-error.schema.json", r.json);
+});
+
+if (ADMIN_EMAIL && ADMIN_PASSWORD) {
+  let access;
+  let refreshCookie;
+  let csrf;
+  const bearer = () => ({ Authorization: `Bearer ${access}` });
+
+  await step(
+    "bootstrap admin signs in (auth-token contract, hardened cookies)",
+    async () => {
+      const r = await http("POST", "/api/v1/auth/login", {
+        body: { email: ADMIN_EMAIL, password: ADMIN_PASSWORD },
+      });
+      assert(
+        r.status === 200,
+        `login HTTP ${r.status}: ${JSON.stringify(r.json)}`,
+      );
+      validator.assert("auth-token.schema.json", r.json);
+      assert(
+        r.json.globalRoles.includes("SUPER_ADMIN"),
+        "admin lacks SUPER_ADMIN",
+      );
+      const raw = (r.headers.getSetCookie?.() ?? []).find((c) =>
+        c.startsWith("qai_refresh="),
+      );
+      assert(
+        raw && /HttpOnly/i.test(raw) && /SameSite=Strict/i.test(raw),
+        `refresh cookie not hardened: ${raw}`,
+      );
+      access = r.json.accessToken;
+      refreshCookie = cookieFrom(r.headers, "qai_refresh");
+      csrf = cookieFrom(r.headers, "qai_csrf");
+      const me = await http("GET", "/api/v1/me", { headers: bearer() });
+      assert(me.status === 200, `me HTTP ${me.status}`);
+      validator.assert("user.schema.json", me.json);
+    },
+  );
+
+  await step(
+    "refresh token rotates (CSRF double-submit enforced)",
+    async () => {
+      const cookie = `qai_refresh=${refreshCookie}; qai_csrf=${csrf}`;
+      const denied = await http("POST", "/api/v1/auth/refresh", {
+        headers: { Cookie: cookie },
+      });
+      assert(
+        denied.status === 403 && denied.json?.code === "CSRF_REJECTED",
+        `no-CSRF refresh: HTTP ${denied.status}`,
+      );
+      const r = await http("POST", "/api/v1/auth/refresh", {
+        headers: { Cookie: cookie, "X-CSRF-Token": csrf },
+      });
+      assert(
+        r.status === 200,
+        `refresh HTTP ${r.status}: ${JSON.stringify(r.json)}`,
+      );
+      validator.assert("auth-token.schema.json", r.json);
+      const rotated = cookieFrom(r.headers, "qai_refresh");
+      assert(
+        rotated && rotated !== refreshCookie,
+        "refresh cookie was not rotated",
+      );
+      access = r.json.accessToken;
+      refreshCookie = rotated;
+      csrf = cookieFrom(r.headers, "qai_csrf");
+    },
+  );
+
+  let projectId;
+  await step(
+    "project, PROD environment and credential (contracts, masking, policies)",
+    async () => {
+      const key = `smoke-${randomUUID().slice(0, 8)}`;
+      const p = await http("POST", "/api/v1/projects", {
+        body: { key, name: `Smoke ${key}` },
+        headers: bearer(),
+      });
+      assert(
+        p.status === 201,
+        `create project HTTP ${p.status}: ${JSON.stringify(p.json)}`,
+      );
+      validator.assert("project.schema.json", p.json);
+      projectId = p.json.id;
+
+      const env = await http(
+        "POST",
+        `/api/v1/projects/${projectId}/environments`,
+        {
+          body: {
+            key: "prod",
+            name: "Production",
+            kind: "PROD",
+            baseUrl: "https://93.184.215.14/",
+          },
+          headers: bearer(),
+        },
+      );
+      assert(
+        env.status === 201,
+        `create env HTTP ${env.status}: ${JSON.stringify(env.json)}`,
+      );
+      validator.assert("environment.schema.json", env.json);
+      assert(
+        env.json.allowMutation === false,
+        "PROD environment allows mutation by default",
+      );
+
+      const secret = `sk-smoke-${randomUUID()}`;
+      const c = await http(
+        "POST",
+        `/api/v1/projects/${projectId}/credentials`,
+        {
+          body: { name: "smoke-key", kind: "API_KEY", secret },
+          headers: bearer(),
+        },
+      );
+      assert(c.status === 201, `create credential HTTP ${c.status}`);
+      validator.assert("credential.schema.json", c.json);
+      const list = await http(
+        "GET",
+        `/api/v1/projects/${projectId}/credentials`,
+        { headers: bearer() },
+      );
+      assert(
+        !JSON.stringify([c.json, list.json]).includes(secret),
+        "secret value returned by the API",
+      );
+    },
+  );
+
+  await step(
+    "SSRF guard rejects cloud metadata and loopback targets",
+    async () => {
+      for (const baseUrl of [
+        "http://169.254.169.254/latest/meta-data/",
+        "http://127.0.0.1:8080/",
+      ]) {
+        const r = await http(
+          "POST",
+          `/api/v1/projects/${projectId}/environments`,
+          {
+            body: {
+              key: `x${randomUUID().slice(0, 6)}`,
+              name: "x",
+              kind: "QA",
+              baseUrl,
+            },
+            headers: bearer(),
+          },
+        );
+        assert(
+          r.status === 400 && r.json?.code === "URL_REJECTED",
+          `${baseUrl}: HTTP ${r.status} ${JSON.stringify(r.json)}`,
+        );
+      }
+    },
+  );
+
+  await step(
+    "archive smoke project, then logout revokes the access token",
+    async () => {
+      const a = await http("POST", `/api/v1/projects/${projectId}/archive`, {
+        headers: bearer(),
+      });
+      assert(
+        a.status === 200 && a.json.status === "ARCHIVED",
+        `archive HTTP ${a.status}`,
+      );
+      const out = await http("POST", "/api/v1/auth/logout", {
+        headers: {
+          Cookie: `qai_refresh=${refreshCookie}; qai_csrf=${csrf}`,
+          "X-CSRF-Token": csrf,
+        },
+      });
+      assert(out.status === 204, `logout HTTP ${out.status}`);
+      const me = await http("GET", "/api/v1/me", { headers: bearer() });
+      assert(
+        me.status === 401,
+        `access token still valid after logout: HTTP ${me.status}`,
+      );
+    },
+  );
+} else {
+  console.log(
+    "  skip platform sign-in checks: QAI_BOOTSTRAP_ADMIN_EMAIL/PASSWORD not set",
+  );
+}
 
 await step("both workers are registered", async () => {
   const deadline = Date.now() + 30_000;

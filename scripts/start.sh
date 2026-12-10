@@ -38,7 +38,7 @@ for port in "$BACKEND_PORT" 8091 8092; do
   fi
 done
 
-(cd backend && nohup ./mvnw -B -q spring-boot:run > ../logs/backend.log 2>&1 & echo $! > ../logs/backend.pid)
+(cd backend && nohup ./mvnw -B spring-boot:run > ../logs/backend.log 2>&1 & echo $! > ../logs/backend.pid)
 wait_http "http://localhost:$BACKEND_PORT/actuator/health/readiness" "$TIMEOUT"
 echo "Backend ready on http://localhost:$BACKEND_PORT"
 

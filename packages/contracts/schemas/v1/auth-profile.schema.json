@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.q-ai.internal/v1/auth-profile.schema.json",
+  "title": "AuthProfile",
+  "description": "How automated runs sign in to the application under test in one environment. appRole is a role of the TESTED application, unrelated to Q-AI platform roles. Secrets are referenced through credentialId, never embedded. Q-AI never bypasses MFA or CAPTCHA: requiresInteraction makes runs pause for an authorized user.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "projectId",
+    "environmentId",
+    "name",
+    "kind",
+    "requiresInteraction",
+    "createdAt",
+    "updatedAt",
+    "version"
+  ],
+  "properties": {
+    "id": { "$ref": "common.schema.json#/$defs/Uuid" },
+    "projectId": { "$ref": "common.schema.json#/$defs/Uuid" },
+    "environmentId": { "$ref": "common.schema.json#/$defs/Uuid" },
+    "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "MANUAL_BROWSER",
+        "USERNAME_PASSWORD",
+        "COOKIE_SESSION",
+        "TOKEN",
+        "STORAGE_STATE"
+      ]
+    },
+    "appRole": { "type": "string", "maxLength": 100 },
+    "credentialId": { "$ref": "common.schema.json#/$defs/Uuid" },
+    "loginUrl": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https?://",
+      "maxLength": 2048
+    },
+    "settings": {
+      "type": "object",
+      "maxProperties": 50,
+      "description": "Non-secret settings such as selectors or header names."
+    },
+    "requiresInteraction": { "type": "boolean" },
+    "createdAt": { "$ref": "common.schema.json#/$defs/Timestamp" },
+    "updatedAt": { "$ref": "common.schema.json#/$defs/Timestamp" },
+    "version": { "type": "integer", "minimum": 0 }
+  }
+}

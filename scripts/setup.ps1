@@ -40,17 +40,54 @@ Write-Host "node: $(node --version)"
 docker info --format '{{.ServerVersion}}' | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'Docker is installed but the engine is not running. Start Docker Desktop.' }
 
-if (Test-Path .env) {
-    Write-Host '.env exists: left unchanged.'
-} else {
-    $content = Get-Content .env.example -Raw
-    $content = $content -replace '(?m)^MYSQL_ROOT_PASSWORD=$', "MYSQL_ROOT_PASSWORD=$(New-Secret)"
-    $content = $content -replace '(?m)^QAI_DB_PASSWORD=$', "QAI_DB_PASSWORD=$(New-Secret)"
-    $content = $content -replace '(?m)^QAI_REDIS_PASSWORD=$', "QAI_REDIS_PASSWORD=$(New-Secret)"
-    $content = $content -replace '(?m)^QAI_INTERNAL_TOKEN=$', "QAI_INTERNAL_TOKEN=$(New-Secret 48)"
-    [IO.File]::WriteAllText((Join-Path $root '.env'), $content, (New-Object Text.UTF8Encoding $false))
-    Write-Host '.env created with random secrets.'
+function New-AesKey {
+    # Standard base64 (with padding) of 32 random bytes: the format QAI_MASTER_KEY requires.
+    $buffer = New-Object byte[] 32
+    [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($buffer)
+    return [Convert]::ToBase64String($buffer)
 }
+
+# Generated secrets. Values are never printed.
+$generated = [ordered]@{
+    'MYSQL_ROOT_PASSWORD'          = { New-Secret }
+    'QAI_DB_PASSWORD'              = { New-Secret }
+    'QAI_REDIS_PASSWORD'           = { New-Secret }
+    'QAI_INTERNAL_TOKEN'           = { New-Secret 48 }
+    'QAI_JWT_SECRET'               = { New-Secret 48 }
+    'QAI_MASTER_KEY'               = { New-AesKey }
+    'QAI_BOOTSTRAP_ADMIN_PASSWORD' = { New-Secret 18 }
+}
+$envPath = Join-Path $root '.env'
+if (-not (Test-Path $envPath)) {
+    $content = Get-Content .env.example -Raw
+    foreach ($key in $generated.Keys) {
+        $content = $content -replace "(?m)^$key=\r?$", "$key=$(& $generated[$key])"
+    }
+    [IO.File]::WriteAllText($envPath, $content, (New-Object Text.UTF8Encoding $false))
+    Write-Host '.env created with random secrets.'
+} else {
+    # Never changes existing lines: only appends keys that are missing (e.g. added by a newer phase).
+    $existing = Get-Content $envPath -Raw
+    $added = @()
+    foreach ($line in (Get-Content .env.example)) {
+        if ($line -match '^([A-Z0-9_]+)=(.*)$') {
+            $key = $Matches[1]
+            if ($existing -notmatch "(?m)^$key=") {
+                $value = if ($generated.Contains($key)) { & $generated[$key] } else { $Matches[2] }
+                $prefix = if ($existing.Length -gt 0 -and -not $existing.EndsWith("`n")) { "`n" } else { '' }
+                [IO.File]::AppendAllText($envPath, "$prefix$key=$value`n", (New-Object Text.UTF8Encoding $false))
+                $existing += "$prefix$key=$value`n"
+                $added += $key
+            }
+        }
+    }
+    if ($added.Count -gt 0) {
+        Write-Host ".env exists: appended missing keys (existing values unchanged): $($added -join ', ')"
+    } else {
+        Write-Host '.env exists: left unchanged.'
+    }
+}
+Write-Host 'Bootstrap administrator: QAI_BOOTSTRAP_ADMIN_EMAIL / QAI_BOOTSTRAP_ADMIN_PASSWORD in .env (change the password after first sign-in).'
 
 New-Item -ItemType Directory -Force workspace/storage | Out-Null
 

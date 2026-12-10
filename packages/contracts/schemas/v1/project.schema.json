@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://contracts.q-ai.internal/v1/project.schema.json",
   "title": "Project",
-  "description": "Top-level isolation boundary. Every project-scoped record carries projectId.",
+  "description": "Top-level isolation boundary. Every project-scoped record carries projectId. Phase 2 added settings and policies (all optional, additive).",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -20,12 +20,77 @@
     "name": { "type": "string", "minLength": 1, "maxLength": 200 },
     "description": { "type": "string", "maxLength": 4000 },
     "status": { "type": "string", "enum": ["ACTIVE", "ARCHIVED"] },
+    "applicationName": {
+      "type": "string",
+      "maxLength": 200,
+      "description": "Name of the application under test."
+    },
+    "applicationDescription": { "type": "string", "maxLength": 10000 },
+    "allowedDomains": {
+      "type": "array",
+      "maxItems": 50,
+      "uniqueItems": true,
+      "description": "Host names or *.suffix patterns environments may target. Empty = no domain restriction (network policy still applies).",
+      "items": {
+        "type": "string",
+        "pattern": "^(\\*\\.)?[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$",
+        "maxLength": 253
+      }
+    },
+    "executionPolicy": { "$ref": "#/$defs/ExecutionPolicy" },
+    "generationPolicy": { "$ref": "#/$defs/GenerationPolicy" },
+    "artifactRetentionDays": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 3650
+    },
+    "aiMonthlyTokenLimit": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Absent = unlimited."
+    },
+    "aiMonthlyCostLimitUsd": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Absent = unlimited."
+    },
+    "archivedAt": { "$ref": "common.schema.json#/$defs/Timestamp" },
     "createdAt": { "$ref": "common.schema.json#/$defs/Timestamp" },
     "updatedAt": { "$ref": "common.schema.json#/$defs/Timestamp" },
     "version": {
       "type": "integer",
       "minimum": 0,
       "description": "Optimistic-lock version."
+    }
+  },
+  "$defs": {
+    "ExecutionPolicy": {
+      "title": "ExecutionPolicy",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "maxParallelRuns": { "type": "integer", "minimum": 1, "maximum": 50 },
+        "maxRunMinutes": { "type": "integer", "minimum": 1, "maximum": 1440 },
+        "allowMutationTesting": {
+          "type": "boolean",
+          "description": "Runs may perform state-changing actions. Production environments additionally need explicit approval."
+        },
+        "allowScheduledRuns": { "type": "boolean" }
+      }
+    },
+    "GenerationPolicy": {
+      "title": "GenerationPolicy",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "requireHumanReview": { "type": "boolean" },
+        "maxTestsPerRequest": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 500
+        },
+        "allowSelfHealing": { "type": "boolean" }
+      }
     }
   }
 }

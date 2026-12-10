@@ -83,6 +83,15 @@ services:
       QAI_REDIS_PASSWORD: *redis-password # secret-scan:allow (alias to ${...} from .env)
       QAI_INTERNAL_TOKEN: *internal-token
       QAI_STORAGE_ROOT: /data/storage
+      QAI_JWT_SECRET: ${QAI_JWT_SECRET:?Set QAI_JWT_SECRET in .env (scripts/setup adds it)} # secret-scan:allow (from .env)
+      QAI_MASTER_KEY: ${QAI_MASTER_KEY:?Set QAI_MASTER_KEY in .env (scripts/setup adds it)} # secret-scan:allow (from .env)
+      QAI_MASTER_KEY_ID: ${QAI_MASTER_KEY_ID:-k1}
+      QAI_BOOTSTRAP_ADMIN_EMAIL: ${QAI_BOOTSTRAP_ADMIN_EMAIL:-}
+      QAI_BOOTSTRAP_ADMIN_PASSWORD: ${QAI_BOOTSTRAP_ADMIN_PASSWORD:-} # secret-scan:allow (from .env)
+      # The UI is served by Nginx on the frontend port; links in activation/reset e-mails point there.
+      QAI_PUBLIC_BASE_URL: http://localhost:${QAI_FRONTEND_HOST_PORT:-8088}
+      QAI_CORS_ALLOWED_ORIGINS: ${QAI_CORS_ALLOWED_ORIGINS:-}
+      QAI_COOKIE_SECURE: ${QAI_COOKIE_SECURE:-true}
     volumes:
       - storage-data:/data/storage
     healthcheck:

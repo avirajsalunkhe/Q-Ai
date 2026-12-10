@@ -23,6 +23,11 @@ public enum ErrorCode {
     STORAGE_CONFLICT(HttpStatus.CONFLICT, "Storage location already exists"),
     STORAGE_FAILURE(HttpStatus.INTERNAL_SERVER_ERROR, "Storage failure"),
     SERVICE_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "Service unavailable"),
+    INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "Invalid credentials"),
+    TOO_MANY_REQUESTS(HttpStatus.TOO_MANY_REQUESTS, "Too many requests"),
+    CSRF_REJECTED(HttpStatus.FORBIDDEN, "CSRF token missing or invalid"),
+    URL_REJECTED(HttpStatus.BAD_REQUEST, "URL rejected by network policy"),
+    PROJECT_ARCHIVED(HttpStatus.CONFLICT, "Project is archived"),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "Internal error");
 
     private final HttpStatus status;

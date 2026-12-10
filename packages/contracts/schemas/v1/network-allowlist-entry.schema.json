@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.q-ai.internal/v1/network-allowlist-entry.schema.json",
+  "title": "NetworkAllowlistEntry",
+  "description": "An administrator-approved private destination for QA environments. Loopback, link-local and cloud-metadata ranges can never be approved.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "kind", "value", "createdAt"],
+  "properties": {
+    "id": { "$ref": "common.schema.json#/$defs/Uuid" },
+    "kind": { "type": "string", "enum": ["CIDR", "HOST"] },
+    "value": {
+      "type": "string",
+      "maxLength": 255,
+      "description": "CIDR block (e.g. 10.20.0.0/16) or host pattern (qa.internal.example.com, *.lab.example.com)."
+    },
+    "description": { "type": "string", "maxLength": 500 },
+    "approvedBy": { "$ref": "common.schema.json#/$defs/Uuid" },
+    "createdAt": { "$ref": "common.schema.json#/$defs/Timestamp" }
+  }
+}

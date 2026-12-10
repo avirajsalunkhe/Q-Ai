@@ -97,6 +97,42 @@ public class AuditLogEntity implements Persistable<UUID> {
         this.details = details;
     }
 
+    public Instant getOccurredAt() {
+        return occurredAt;
+    }
+
+    public String getActorType() {
+        return actorType;
+    }
+
+    public String getActorId() {
+        return actorId;
+    }
+
+    public String getResourceType() {
+        return resourceType;
+    }
+
+    public UUID getProjectId() {
+        return projectId;
+    }
+
+    public String getOutcome() {
+        return outcome;
+    }
+
+    public String getCorrelationId() {
+        return correlationId;
+    }
+
+    public String getClientIp() {
+        return clientIp;
+    }
+
+    public Map<String, Object> getDetails() {
+        return details;
+    }
+
     public String getAction() {
         return action;
     }

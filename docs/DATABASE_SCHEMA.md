@@ -12,7 +12,7 @@ MySQL 8.4, `utf8mb4_0900_ai_ci`, InnoDB. Managed exclusively by Flyway
 | Flexible data | `JSON` columns (payloads, results, checkpoints, details) |
 | Project isolation | Project-owned tables carry `project_id`; child tables reference parents by **composite** FK `(project_id, id)`, so a row can never point at another project's data |
 | Optimistic locking | `version BIGINT` where rows are updated concurrently (`jobs`) |
-| Secrets | `credentials` stores ciphertext (`VARBINARY`) + `encryption_key_id`, never plaintext |
+| Secrets | `credentials` stores AES-GCM ciphertext + wrapped data key (`VARBINARY`) + `encryption_key_id`, never plaintext; tokens (refresh, activation, reset) are stored only as SHA-256 hashes |
 | Changes | append-only migrations; expand-and-contract for renames/removals |
 
 ## Migrations
@@ -25,8 +25,12 @@ MySQL 8.4, `utf8mb4_0900_ai_ci`, InnoDB. Managed exclusively by Flyway
 | V4 exploration, agents, AI | exploration_jobs, exploration_evidence, agent_tasks, agent_attempts, ai_usage |
 | V5 test assets and generation | change_sets, test_cases, test_case_versions, test_scripts, test_script_versions, generation_jobs, generation_results, repository_manifests |
 | V6 execution and scheduling | schedules, execution_runs, execution_results |
+| V7 authentication sessions (Phase 2) | users + failed_login_attempts, locked_until, password_changed_at, activated_at, mfa_enabled, mfa_secret_ciphertext, status `PENDING`; **new** user_sessions, refresh_tokens, user_tokens |
+| V8 project/environment settings (Phase 2) | projects + application_name/description, allowed_domains, execution_policy, generation_policy, artifact_retention_days, ai_monthly_token_limit, ai_monthly_cost_limit_usd, archived_at; environments + api_base_url, allowed_origins, variables, execution_restrictions, allow_mutation; credentials unique `(project_id, id)`; **new** auth_profiles, network_allowlist |
+| V9 credential vault (Phase 2) | credentials + provider, data_key_ciphertext, secret_hint, secret_version, status (ACTIVE/REVOKED), revoked_at, created_by; extended kind check |
 
-35 tables, each defined exactly once.
+40 tables, each defined exactly once. V7–V9 are additive (new nullable/defaulted columns, new tables): a Phase 1
+binary keeps working on a V9 schema, so a backend rollback needs no database rollback.
 
 ## Key tables (implemented in Phase 1)
 
@@ -55,6 +59,28 @@ outlive the resources they describe.
 Domain job tables (`exploration_jobs`, `generation_jobs`, `execution_runs`) use the same primary key as their
 `jobs` row (`FOREIGN KEY (project_id, id) REFERENCES jobs (project_id, id)`) and hold no state column, so job
 state exists in exactly one place.
+
+## Key tables (Phase 2)
+
+**user_sessions**: one row per sign-in; `idle_expires_at` (moved forward on refresh), `absolute_expires_at`,
+`revoked_at` + `revoked_reason` (LOGOUT, USER_REVOKED, REFRESH_REUSE, SESSION_LIMIT, USER_DEACTIVATED, USER_INACTIVE, PASSWORD_CHANGED), client IP/agent.
+
+**refresh_tokens**: SHA-256 `token_hash` (unique), `used_at` and `replaced_by` form the rotation chain used for
+reuse detection. Cascade-deleted with the session.
+
+**user_tokens**: single-use ACTIVATION / PASSWORD_RESET tokens (hash only, `expires_at`, `used_at`, `created_by`).
+
+**roles / permissions / role_permissions / user_roles / project_members**: RBAC (V1/V2 tables). `roles.scope`
+GLOBAL or PROJECT; system roles seeded at startup by `RbacSeeder`; `project_members.role_id` holds the project role.
+
+**credentials**: `secret_ciphertext` (IV + AES-GCM ciphertext/tag, AAD bound to project, id, version),
+`data_key_ciphertext` (data key wrapped by the master key), `encryption_key_id`, `secret_version`, `secret_hint`
+(last 4 characters of long tokens only), `status`.
+
+**auth_profiles**: per environment and tested-app role; composite FKs to environment and credential of the same
+project.
+
+**network_allowlist**: administrator-approved private CIDRs and host patterns (global).
 
 ## Test database
 
