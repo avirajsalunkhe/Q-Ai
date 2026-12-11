@@ -14,13 +14,27 @@ Phase 10 (D75–D78, V18).
 * **Insights**: `GET /analytics/insights`, with every section MEASURED or ESTIMATED (D71).
 * **Operations**: segmented compose, verified backup/restore, DR and upgrade runbooks (`docs/OPERATIONS.md`, D74).
 
+## Phase 10 audit (2026-12-11)
+
+Findings, fixes and evidence: `IMPLEMENTATION_STATUS.md` → "Phase 10 audit". In short: BUDGET_EXHAUSTED now fires
+for every job that hits its budget (`budget.exhausted`, once per job); scheduled re-explorations report
+SCHEDULED_RESULT; Phase 10 responses are validated against their schemas in ITs; STALE workers expire after
+`qai.jobs.worker-retention` (P7D); backup/restore follow the compose project name; the container stack, a full
+restore and monitoring of the container backend were run for the first time.
+
+| Check | Result |
+|---|---|
+| `mvnw verify` (real MySQL, Redis, Mailpit, SeaweedFS) | 264 unit (1 skipped: symlink on Windows), 65 integration, 0 skipped; BUILD SUCCESS |
+| Node | contracts 16, worker-runtime 16, ai-engine 61 + 1 skipped (live provider), automation-engine 62 (real browsers), frontend 76; typecheck clean |
+| Container stack (`--profile app`, images built) | 6/6 healthy; smoke 20/21 from the compose `app` network (OpenAPI export is off in prod) |
+| Monitoring (containers) | Prometheus target `backend:8080` up with the token, 7 rules OK |
+| Backup / restore | container-mode backup VERIFICATION PASSED; full restore into an isolated compose project: 89 tables match, volumes byte-identical |
+
 ## Required next
 
-1. Approve or decline the new dependencies: `spring-boot-starter-mail` (e-mail channel and account e-mails),
-   `micrometer-registry-prometheus` with Prometheus/Grafana services, and an S3 client for storage and off-host
-   backups (`OPERATIONS.md` §7). Each is designed in but not stubbed.
-2. Rebuild the images and run the `--profile app` stack end to end. That includes the frontend health check, the
-   `/data/workspace` permission fix and the new networks (validated only as configuration in Phase 10).
+1. Decide on committing and pushing the uncommitted follow-up and audit work (nothing after `35c470e` is committed).
+2. Run the bash backup/restore twins on a Linux host (they need `jq`), and AI flows against an approved live
+   provider.
 3. A production-volume benchmark with a seeded dataset and a raised rate limit (`docs/BENCHMARKS.md`).
 4. Carried over: DNS pinning (discovery and webhooks), visual pixel baselines, remote browser providers, per-role
    comparison views, semantic similarity, PDF/DOCX requirements, MFA, KMS key wrapping, the Spring Boot 4 upgrade (D9).

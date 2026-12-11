@@ -173,12 +173,17 @@ scheduled runs, `scheduleId`. Notification topics are derived from existing even
 |---|---|
 | `EXECUTION_COMPLETED` | `execution.finished` |
 | `TESTS_FAILED` | `execution.finished` with failed + timedOut + interrupted > 0, or state FAILED |
-| `SCHEDULED_RESULT` | `execution.finished` with `trigger` SCHEDULE |
+| `SCHEDULED_RESULT` | `execution.finished` with `trigger` SCHEDULE; `job.state_changed` of an `exploration.discover` job to a terminal state with `trigger` SCHEDULE (scheduled re-exploration, also when it failed or was cancelled) |
 | `GENERATION_COMPLETED` | `generation.finished` |
-| `JOB_FAILED` | `job.state_changed` to FAILED |
-| `BUDGET_EXHAUSTED` | `job.state_changed` to FAILED with `errorCode` AI_BUDGET_EXHAUSTED |
+| `JOB_FAILED` | `job.state_changed` to FAILED (title says so when `errorCode` is AI_BUDGET_EXHAUSTED) |
+| `BUDGET_EXHAUSTED` | `budget.exhausted`: the first refused budget reservation of a job, once per job, whether the job then fails or carries on without AI |
 | `APP_CHANGED` | `maintenance.changes_detected` with state CHANGES |
 | `REPOSITORY_INCONSISTENT` | `repository.reconciled` with a state other than CONSISTENT / REPAIRED |
+
+Added after Phase 10 (audit): **`budget.exhausted`** (stage AI_REQUEST, ERROR, job id set; metadata `limit`:
+PROJECT_MONTH_TOKENS / PROJECT_MONTH_COST / JOB_TOKENS / JOB_COST), recorded by the backend's budget service under
+the project lock, and **`trigger: SCHEDULE`** in `job.created` / `job.state_changed` metadata for jobs a schedule
+submitted (idempotency key prefix `schedule:`).
 
 Webhook body: `WebhookPayload` (`notification.schema.json`). Its `event` holds the sanitized event: id, type,
 sequence, time, severity, message, job/run ids and metadata. Headers: `X-Qai-Delivery` (deduplicate on it),

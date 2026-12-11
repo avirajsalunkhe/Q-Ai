@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.qai.events.EventDraft;
+import com.qai.contracts.ContractSchemas;
 import com.qai.events.EventSeverity;
 import com.qai.events.EventStage;
 import com.qai.events.ProjectEventLog;
@@ -197,18 +198,19 @@ class ProductionReadinessIT {
             )
         );
         assertThat(created.status()).as(created.raw()).isEqualTo(201);
+        assertContract("notification.schema.json", "NotificationChannelCreated", created.body());
         String secret = created.body().path("signingSecret").asText();
         UUID channelId = UUID.fromString(
             created.body().path("channel").path("id").asText()
         );
         assertThat(secret).isNotBlank();
-        assertThat(
-            call(
-                HttpMethod.GET,
-                base(project) + "/notifications/channels",
-                null
-            ).raw()
-        ).doesNotContain(secret);
+        Resp listed = call(
+            HttpMethod.GET,
+            base(project) + "/notifications/channels",
+            null
+        );
+        assertThat(listed.raw()).doesNotContain(secret);
+        for (JsonNode c : listed.body()) assertContract("notification.schema.json", "NotificationChannel", c);
         Resp failing = call(
             HttpMethod.POST,
             base(project) + "/notifications/channels",
@@ -296,6 +298,7 @@ class ProductionReadinessIT {
             null
         );
         assertThat(inbox.body().path("unread").asLong()).isEqualTo(1);
+        assertContract("notification.schema.json", "NotificationInbox", inbox.body());
         assertThat(
             inbox.body().path("items").get(0).path("topic").asText()
         ).isEqualTo("TESTS_FAILED");
@@ -342,16 +345,13 @@ class ProductionReadinessIT {
             String.class,
             project.toString()
         );
-        assertThat(
-            call(
-                HttpMethod.POST,
-                base(project) + "/notifications/deliveries/" + dead + "/retry",
-                null
-            )
-                .body()
-                .path("state")
-                .asText()
-        ).isEqualTo("PENDING");
+        JsonNode replayed = call(
+            HttpMethod.POST,
+            base(project) + "/notifications/deliveries/" + dead + "/retry",
+            null
+        ).body();
+        assertContract("notification.schema.json", "NotificationDelivery", replayed);
+        assertThat(replayed.path("state").asText()).isEqualTo("PENDING");
         assertThat(
             call(
                 HttpMethod.GET,
@@ -359,13 +359,21 @@ class ProductionReadinessIT {
                 null
             ).raw()
         ).contains("HTTP 500");
-        // The budget event also produced the BUDGET_EXHAUSTED in-app notification.
+        // A job that failed on its budget is JOB_FAILED only: BUDGET_EXHAUSTED comes once per job from the budget
+        // service's own budget.exhausted event (AiOrchestrationIT), so it is never announced twice.
+        assertThat(
+            count(
+                "SELECT COUNT(*) FROM project_notifications WHERE project_id = ? AND topic = 'JOB_FAILED' " +
+                    "AND title = 'Job failed: AI budget exhausted'",
+                project
+            )
+        ).isEqualTo(1);
         assertThat(
             count(
                 "SELECT COUNT(*) FROM project_notifications WHERE project_id = ? AND topic = 'BUDGET_EXHAUSTED'",
                 project
             )
-        ).isEqualTo(1);
+        ).isZero();
 
         // Test delivery and secret rotation.
         Resp rotated = call(
@@ -550,6 +558,7 @@ class ProductionReadinessIT {
             )
         );
         assertThat(nightly.status()).as(nightly.raw()).isEqualTo(201);
+        assertContract("execution.schema.json", "ScheduleView", nightly.body());
         assertThat(
             nightly.body().path("exploration").path("url").asText()
         ).isEqualTo(APP + "/");
@@ -566,6 +575,25 @@ class ProductionReadinessIT {
         ).body();
         assertThat(view.path("lastRunId").asText()).isNotBlank();
         assertThat(absent(view.path("lastError"))).isTrue();
+        // The scheduled exploration's terminal state is a SCHEDULED_RESULT (cancelled here: no worker runs in ITs).
+        dispatcher.ingest(project); // the first ingestion only places the project's cursor
+        Resp cancelled = call(
+            HttpMethod.POST,
+            base(project) +
+                "/jobs/" +
+                view.path("lastRunId").asText() +
+                "/cancel",
+            null
+        );
+        assertThat(cancelled.status()).as(cancelled.raw()).isEqualTo(200);
+        dispatcher.ingest(project);
+        assertThat(
+            count(
+                "SELECT COUNT(*) FROM project_notifications WHERE project_id = ? AND topic = 'SCHEDULED_RESULT' " +
+                    "AND title = 'Scheduled exploration finished (cancelled)'",
+                project
+            )
+        ).isEqualTo(1);
         assertThat(Instant.parse(view.path("nextRunAt").asText())).isAfter(
             Instant.now()
         );
@@ -704,6 +732,7 @@ class ProductionReadinessIT {
         );
         assertThat(r.status()).as(r.raw()).isEqualTo(200);
         JsonNode body = r.body();
+        assertContract("analytics.schema.json", "Insights", body);
         assertThat(body.path("windowDays").asInt()).isEqualTo(7);
         for (String section : List.of(
             "runs",
@@ -821,6 +850,13 @@ class ProductionReadinessIT {
             }
         }
         return null;
+    }
+
+    /** The response matches its shared contract (packages/contracts), not just the fields asserted here. */
+    private static void assertContract(String file, String def, JsonNode body) {
+        assertThat(ContractSchemas.validate(ContractSchemas.schema(file, def), body))
+            .as(def + " " + body)
+            .isEmpty();
     }
 
     private long count(String sql, Object arg) {

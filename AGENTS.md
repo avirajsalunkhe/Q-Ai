@@ -53,3 +53,16 @@ Current state and next steps: [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATIO
 Build, typecheck, unit, contract, architecture and integration tests pass; the smoke test passes against a running
 stack; docs touched by the change are updated (`IMPLEMENTATION_STATUS.md` at minimum); no secrets or generated
 files are staged.
+
+## Lessons from the Phase 10 audit
+
+* **A requirement is done when a real flow proves it.** A test that appends a hand-made event proves the mapping,
+  not the feature. Trigger the real source (a refused budget reservation, a schedule tick) at least once.
+* **Validate real responses against the contracts.** Every new endpoint's IT checks its response with
+  `ContractSchemas.validate(...)`; sample objects in `packages/contracts/test` are not enough.
+* **Registries and logs need retention.** Any table that grows per restart, run or event gets an expiry rule.
+* **No hardcoded compose names in scripts.** Derive volume and container names from the compose project
+  (`COMPOSE_PROJECT_NAME`, default `qai`).
+* **Configuration that was never run is unverified.** Build the images and run `--profile app` (smoke from the
+  compose network, see `docs/OPERATIONS.md`) before calling compose work done.
+* The editor format hook may reflow whole Java test files; re-check `git diff --stat` and keep diffs surgical.

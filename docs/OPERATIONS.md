@@ -55,6 +55,20 @@ docker compose --profile app up -d --build --wait   # or scripts\start.ps1 -Cont
 - **First start after upgrading this compose file.** Adding networks, limits and log rotation changes the MySQL and
   Redis container definitions, so the next `docker compose up -d` recreates them once. Data stays in the volumes.
 
+### Smoke test against the container stack
+
+Nginx hides `/internal/**`, which the smoke test needs, so run it from the compose `app` network:
+
+```powershell
+docker run --rm --network qai_app -e QAI_BACKEND_URL=http://backend:8080 -v "${PWD}:/work" `
+  -v "${PWD}\packages\contracts:/work/node_modules/@qai/contracts" -w /work node:26-alpine `
+  node --preserve-symlinks --env-file=.env scripts/smoke-test.mjs
+```
+
+The OpenAPI export step fails there by design (`prod` disables API docs); everything else must pass.
+
+Worker registrations that stay STALE longer than `qai.jobs.worker-retention` (default 7 days) are deleted.
+
 ### Scaling workers
 
 ```powershell
@@ -195,6 +209,12 @@ docker compose --profile app up -d
    Flyway version and the per-table row counts against the manifest.
 5. Restores the archives (`-Files none` restores the database only). Host folders are first moved to
    `<folder>.pre-restore-<stamp>`. Container volumes are emptied and refilled.
+
+Volume names follow the compose project (`COMPOSE_PROJECT_NAME`, default `qai`). To rehearse a restore without
+touching the live data, run it against a throwaway project: set `COMPOSE_PROJECT_NAME=qai-restorecheck` and
+`QAI_DB_HOST_PORT=3317`, `docker compose up -d --wait mysql`, then `scripts\restore.ps1 -Path <backup> -Files container
+-Force -NoSafetyDump`; remove it afterwards with `docker compose down -v` and `docker volume rm` of its two data
+volumes.
 
 The backend must run the same or a newer application version than the backup's Flyway version. Flyway then applies
 only the newer migrations on start. Restoring a backup newer than the deployed application is not supported. Upgrade

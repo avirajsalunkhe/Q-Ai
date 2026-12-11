@@ -97,7 +97,7 @@ if [ "$FILES" != none ]; then
       volume=$(container_volumes | awk -F'\t' -v k="$kind" '$1 == k { print $2 }')
       if [ -z "$volume" ]; then warn "Archive '$kind' is not a container volume; use --files host."; continue; fi
       if ! volume_exists "$volume"; then
-        docker volume create --label com.docker.compose.project=qai --label "com.docker.compose.volume=$kind" "$volume" >/dev/null
+        docker volume create --label "com.docker.compose.project=$(compose_project)" --label "com.docker.compose.volume=$kind" "$volume" >/dev/null
       fi
       docker run --rm --entrypoint sh -v "$volume:/dst" -v "$(dirname "$file"):/backup:ro" "$(helper_image "$CONTAINER")" \
         -c "find /dst -mindepth 1 -delete && tar -xzf /backup/$(basename "$file") --numeric-owner -C /dst"

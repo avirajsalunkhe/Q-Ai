@@ -131,9 +131,12 @@ host_data_folders() {
 }
 
 # container_volumes: "kind<TAB>volume" for the container-run data volumes (compose project "qai").
+# Compose project name: COMPOSE_PROJECT_NAME overrides the file's "name: qai", as it does for docker compose itself.
+compose_project() { echo "${COMPOSE_PROJECT_NAME:-qai}"; }
+
 container_volumes() {
-  printf 'storage-data\tqai_storage-data\n'
-  printf 'workspace-data\tqai_workspace-data\n'
+  printf 'storage-data\t%s_storage-data\n' "$(compose_project)"
+  printf 'workspace-data\t%s_workspace-data\n' "$(compose_project)"
 }
 
 volume_exists() { docker volume ls -q | grep -qx "$1"; }

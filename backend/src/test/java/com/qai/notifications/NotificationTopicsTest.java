@@ -34,7 +34,26 @@ class NotificationTopicsTest {
         assertThat(match("job.state_changed", Map.of("to", "FAILED")).topics()).containsExactly("JOB_FAILED");
         assertThat(
             match("job.state_changed", Map.of("to", "FAILED", "errorCode", "AI_BUDGET_EXHAUSTED")).topics()
-        ).containsExactly("BUDGET_EXHAUSTED", "JOB_FAILED");
+        ).containsExactly("JOB_FAILED");
+        assertThat(match("budget.exhausted", Map.of("limit", "JOB_TOKENS")).topics()).containsExactly(
+            "BUDGET_EXHAUSTED"
+        );
+    }
+
+    @Test
+    void scheduledExplorationResultsAreScheduledResults() {
+        Map<String, Object> ok = Map.of("to", "SUCCEEDED", "type", "exploration.discover", "trigger", "SCHEDULE");
+        NotificationTopics.Match done = match("job.state_changed", ok);
+        assertThat(done.topics()).containsExactly("SCHEDULED_RESULT");
+        assertThat(done.title()).isEqualTo("Scheduled exploration finished (succeeded)");
+        Map<String, Object> failed = Map.of("to", "FAILED", "type", "exploration.discover", "trigger", "SCHEDULE");
+        assertThat(match("job.state_changed", failed).topics()).containsExactly("JOB_FAILED", "SCHEDULED_RESULT");
+        // Not terminal, not scheduled, or a scheduled test run (reported by execution.finished): nothing extra.
+        Map<String, Object> running = Map.of("to", "RUNNING", "type", "exploration.discover", "trigger", "SCHEDULE");
+        assertThat(match("job.state_changed", running)).isNull();
+        assertThat(match("job.state_changed", Map.of("to", "SUCCEEDED", "type", "exploration.discover"))).isNull();
+        Map<String, Object> run = Map.of("to", "SUCCEEDED", "type", "execution.run", "trigger", "SCHEDULE");
+        assertThat(match("job.state_changed", run)).isNull();
     }
 
     @Test

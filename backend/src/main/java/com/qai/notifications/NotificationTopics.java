@@ -34,6 +34,13 @@ public final class NotificationTopics {
     /** Topics (ordered, primary first) and the in-app title. */
     public record Match(List<String> topics, String title) {}
 
+    private static final Set<Object> TERMINAL = Set.of(
+        "SUCCEEDED",
+        "PARTIALLY_SUCCEEDED",
+        "FAILED",
+        "CANCELLED"
+    );
+
     private NotificationTopics() {}
 
     public static Match match(Event e) {
@@ -63,12 +70,29 @@ public final class NotificationTopics {
             }
             case "job.state_changed" -> {
                 Object to = m.get("to");
-                if (!"FAILED".equals(to)) return null;
-                if ("AI_BUDGET_EXHAUSTED".equals(m.get("errorCode"))) {
-                    topics.add("BUDGET_EXHAUSTED");
-                    title = "AI budget exhausted";
-                } else title = "Job failed";
-                topics.add("JOB_FAILED");
+                // Scheduled test runs report through execution.finished; a scheduled exploration's result is its
+                // job's terminal state (failed explorations have no change report).
+                boolean scheduledExploration =
+                    "SCHEDULE".equals(m.get("trigger")) &&
+                    "exploration.discover".equals(m.get("type")) &&
+                    TERMINAL.contains(to);
+                if ("FAILED".equals(to)) {
+                    // Budget exhaustion is announced once per job by budget.exhausted (also when the job carries on
+                    // without AI), so a job that then fails is only JOB_FAILED here.
+                    title = "AI_BUDGET_EXHAUSTED".equals(m.get("errorCode"))
+                        ? "Job failed: AI budget exhausted"
+                        : "Job failed";
+                    topics.add("JOB_FAILED");
+                } else if (scheduledExploration) {
+                    title = "Scheduled exploration finished (" +
+                        String.valueOf(to).toLowerCase(java.util.Locale.ROOT).replace('_', ' ') +
+                        ")";
+                } else return null;
+                if (scheduledExploration) topics.add("SCHEDULED_RESULT");
+            }
+            case "budget.exhausted" -> {
+                topics.add("BUDGET_EXHAUSTED");
+                title = "AI budget exhausted";
             }
             case "maintenance.changes_detected" -> {
                 if (!"CHANGES".equals(m.get("state"))) return null;

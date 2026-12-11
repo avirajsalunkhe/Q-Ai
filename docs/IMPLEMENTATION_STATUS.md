@@ -1,6 +1,36 @@
 # Implementation status
 
-Last updated: 2026-12-11 (end of Phase 10; all ten phases implemented).
+Last updated: 2026-12-11 (Phase 10 audit; all ten phases implemented and verified, see below).
+
+## Phase 10 audit (2026-12-11)
+
+A requirement-by-requirement audit of Phase 10 (and the approved e-mail, Prometheus/Grafana and S3 follow-ups),
+run against real systems rather than files or UI. The requirement source is the Phase 10 list in
+`PHASE_HANDOFF.md` ("Required next (Phase 10)"); the original prompt is not stored in the repository.
+
+| Finding | Kind | Fix | Evidence |
+|---|---|---|---|
+| BUDGET_EXHAUSTED only fired when a job *failed* with AI_BUDGET_EXHAUSTED. Generation and script authoring continue without AI when the budget runs out, so they never notified. The IT only covered it with a hand-made event | Partially implemented (test used a synthetic event) | The budget service records `budget.exhausted` on the first refused reservation of a job (once per job, under the project lock it already holds; the refusal commits that event). It maps to BUDGET_EXHAUSTED; a failed job is JOB_FAILED only (no double notice) | `AiOrchestrationIT` (8 concurrent reservations, 6 refused, exactly 1 event), `NotificationTopicsTest`, `ProductionReadinessIT` |
+| "Scheduled results" covered only scheduled *test runs*. A scheduled re-exploration produced no SCHEDULED_RESULT (nothing when it found no changes, or when it failed/was cancelled) | Missing | Jobs submitted by a schedule carry `trigger: SCHEDULE` in their lifecycle events; a scheduled `exploration.discover` reaching a terminal state is SCHEDULED_RESULT | `ProductionReadinessIT` (real schedule tick, job cancelled, in-app SCHEDULED_RESULT), `NotificationTopicsTest` |
+| Phase 10 API responses (channels, deliveries, inbox, schedules, CI gate, insights) were never validated against their JSON Schemas (AGENTS.md rule 1); only sample objects were | Missing verification | Responses validated against `notification`, `execution` (ScheduleView, CiGateResult) and `analytics` schemas | `ProductionReadinessIT`, `ExecutionIT`, `IntegrationsIT` (all conform) |
+| STALE worker registrations were never removed: every worker restart adds a row forever (seen live: 16 / 15 STALE), inflating `qai_workers` and the insights worker counts | Missing retention | `qai.jobs.worker-retention` (P7D): job maintenance deletes STALE workers silent for longer | `JobLifecycleIT.staleWorkerRegistrationsAreDeletedAfterRetention` |
+| Backup/restore volume names were hardcoded `qai_*`: with `COMPOSE_PROJECT_NAME` set, backup archived the wrong volumes and restore wrote into the `qai` project's live volumes | Incorrect | Volume names (and the created volume's label) follow the compose project name in both script twins | Restore into an isolated `qai-restorecheck` project: database (89 tables, row counts) and both volumes restored, volume byte-identical to the source |
+| Production images had never been built and the `app` stack never run in containers ("config only") | Unverified | Built all four images and ran the stack | All six services healthy; smoke 20/21 from inside the compose network (the 21st, OpenAPI export, is disabled in the prod profile by design); Prometheus scrapes `backend:8080` with the token (target up, 7 rules OK); container-mode backup VERIFICATION PASSED |
+| A full restore had never been run (only the scratch-DB check) | Unverified | Run end to end in an isolated compose project (above) | `scripts\restore.ps1 -Files container`: RESTORE COMPLETE |
+| `JobLifecycleIT` expected 17 migrations | Stale test | Expects 18 (V18) | `JobLifecycleIT` |
+
+Verified and correct as found: schedule kinds, one-time runs, missed policy, pause/resume and duplicate prevention
+(`ProductionReadinessIT`, `ScheduleCronTest`); signed webhooks, retries, DEAD, replay, retention; EMAIL channels
+(real SMTP); CI gate, polling, JUnit and callbacks (`ExecutionIT`, smoke on a real run); MEASURED/ESTIMATED insights;
+Flyway V18 with `ddl-auto: validate`; Nginx blocks `/internal/**` and every actuator path except health; the metrics
+endpoint needs its token; secret scan clean. No mocks or placeholders found in production code.
+
+Not verified on this machine: the bash twins of backup/restore beyond `bash -n` (they need `jq`, which is not
+installed here; they target Linux hosts), AI behaviour against a live provider (no approved provider key), and a
+production-volume benchmark.
+
+Residual risk (accepted): a project's notification cursor is placed by the first sweep (every 10 s) after it is
+created, so events in those first seconds are not notified. No run can start that quickly.
 
 ## Done in Phase 10: production readiness
 
@@ -11,7 +41,7 @@ Last updated: 2026-12-11 (end of Phase 10; all ten phases implemented).
 | E-mail notifications (EMAIL channels through the outbox; activation and password-reset e-mails) | ✅ (approved follow-up) | `MailServiceTest`, `IntegrationsIT` (real SMTP via Mailpit), V18 (D75) |
 | CI/CD: project tokens (Phase 8), polling, JUnit, server-side regression gate (pass rate, failure budget, flaky policy, not-run policy), signed webhook callbacks, deployment-smoke and GitHub Actions / GitLab examples | ✅ | `CiGateTest`, `ExecutionIT`, `ProductionReadinessIT`, smoke test (gate on a real run), `docs/CI.md` (YAML parsed, not run in GitHub/GitLab) |
 | Analytics: pass/fail trend, run and test duration percentiles, flaky trend, browser compatibility, slowest tests, agent durations and tokens, AI tokens and estimated cost, queue latency, worker utilization; each section MEASURED or ESTIMATED; coverage/traceability from Phase 6 | ✅ | `InsightsPercentilesTest`, `ProductionReadinessIT`, benchmark |
-| Production compose: Nginx edge, backend, both workers, MySQL, Redis; segmented networks, health checks, restart policies, resource limits, log rotation, scaling, TLS example, secrets guidance | ✅ (config) | `docker compose --profile app config`, `nginx -t` (HTTP config); images not rebuilt, stack not started in containers this phase |
+| Production compose: Nginx edge, backend, both workers, MySQL, Redis; segmented networks, health checks, restart policies, resource limits, log rotation, scaling, TLS example, secrets guidance | ✅ | Images built, `--profile app` stack healthy, smoke 20/21 in-network (OpenAPI off in prod by design), container-mode backup verified (audit) |
 | Prometheus metrics (token-protected), Grafana dashboard, alert rules | ✅ (approved follow-up) | `IntegrationsIT` (401/200), live scrape of the dev backend, `promtool check rules`, Grafana API and screenshot (D76, OPERATIONS.md §4a) |
 | S3-compatible storage (hybrid) and off-host backup copy | ✅ (approved follow-up) | `S3StoragePropertiesTest`, `S3StorageIT`, smoke test with `QAI_STORAGE_BACKEND=s3`, backup copied to the bucket (D77, OPERATIONS.md §3, §7) |
 | Reliability: verified backup and restore (scratch-DB restore check, manifest hashes, retention), stale jobs and DLQ (Phase 1 leases), worker health (heartbeats), abandoned workspace cleanup, notification retention, DR and upgrade runbooks | ✅ | backup run with VERIFICATION PASSED (OPERATIONS.md), `workspace-cleanup.test.ts`, `ProductionReadinessIT` (retention) |

@@ -23,8 +23,8 @@ backend, MySQL and Redis.
 | Pause/resume, duplicate prevention, missed schedules | ✅ | `ProductionReadinessIT` (paused never starts; resume continues from the next future occurrence; a second tick starts nothing; SKIP counts the miss, RUN_ONCE runs once) |
 | Persistence and distributed locks | ✅ | Schedules in MySQL; `FOR UPDATE SKIP LOCKED` claims plus occurrence idempotency keys (D70) |
 | Notifications: protected webhooks | ✅ | `ProductionReadinessIT`: delivered to a real HTTP server, HMAC verified, loopback rejected, secret never listed, rotation, test delivery |
-| Notifications: e-mail | ⏸ | Needs `spring-boot-starter-mail` |
-| Events: generation/execution complete, failed tests/jobs, budget exhausted, app changes, repository inconsistencies, scheduled results | ✅ | `NotificationTopicsTest` (all eight topics), `ProductionReadinessIT` (TESTS_FAILED + SCHEDULED_RESULT, BUDGET_EXHAUSTED + JOB_FAILED) |
+| Notifications: e-mail | ✅ | Added after approval (D75): `IntegrationsIT` (real SMTP via Mailpit) |
+| Events: generation/execution complete, failed tests/jobs, budget exhausted, app changes, repository inconsistencies, scheduled results | ✅ | `NotificationTopicsTest` (all eight topics), `ProductionReadinessIT` (TESTS_FAILED + SCHEDULED_RESULT for runs and scheduled explorations), `AiOrchestrationIT` (real budget refusals record one `budget.exhausted`) — fixed in the audit, see IMPLEMENTATION_STATUS |
 | Delivery reliability (retry, DLQ, replay, retention) | ✅ | `ProductionReadinessIT` (RETRYING → DEAD → replay; retention purge) |
 | CI/CD: project tokens, pipeline polling, JUnit | ✅ | `ExecutionIT`, smoke test |
 | Regression gates, pass-rate thresholds | ✅ | `CiGateTest` (rate, budget, flaky, not-run, unfinished, empty), smoke test (gate on a finished real run, contract-validated) |
@@ -34,10 +34,10 @@ backend, MySQL and Redis.
 | Analytics: trends, pass/fail, flaky trends, browser compatibility, durations, agent durations, tokens and cost, queue/worker utilization | ✅ | `InsightsService`, `InsightsPercentilesTest`, `ProductionReadinessIT`, Analytics page |
 | Analytics: coverage and traceability | ✅ | Phase 6 coverage/traceability endpoints and the Coverage page |
 | Measured vs estimated distinguished | ✅ | Every section has a `basis`; AI cost is ESTIMATED (D71) |
-| Production Dockerfiles and compose: frontend/Nginx, backend, workers, MySQL, Redis | ✅ (config) | `docker compose --profile app config -q`, `nginx -t` (OPERATIONS.md) |
+| Production Dockerfiles and compose: frontend/Nginx, backend, workers, MySQL, Redis, Prometheus, Grafana | ✅ | Audit: images built, stack healthy in containers, smoke 20/21 in-network, Prometheus scrapes the container backend |
 | Health checks, volumes, restart policies, network segmentation, resource limits, scaling, HTTPS and secrets guidance | ✅ (config) | `docker-compose.yml`, OPERATIONS.md §1–2 |
 | Prometheus, Grafana, optional S3 | ⏸ | New dependencies (OPERATIONS.md §7) |
-| Verified backup/restore, retention | ✅ | `scripts/backup.ps1`: manifest hashes, scratch restore and row-count comparison PASSED; tampered backup rejected. A restore over the live DB was not run deliberately (it would replace it) |
+| Verified backup/restore, retention | ✅ | `scripts/backup.ps1`: manifest hashes, scratch restore and row-count comparison PASSED; tampered backup rejected. Audit: full `restore.ps1` into an isolated compose project, database and volumes verified identical |
 | Workspace and orphaned-browser cleanup | ✅ (partial) | Workspaces: `sweepStaleWorkspaces` removes those abandoned by a crashed worker (`workspace-cleanup.test.ts`). Browsers: the pool closes idle browsers and all browsers on shutdown; container-isolated runs end with their container. Browsers of a host worker killed with SIGKILL are not reaped by Q-AI (not verified; restart the host or rely on the container stack) |
 | Stale jobs, DLQ, worker health | ✅ | Phase 1 leases and dead-letter (`JobLifecycleIT`), worker heartbeats (STALE), execution reconciliation (Phase 8) |
 | Migrations and DR docs | ✅ | Flyway V1–V17 (expand-only), OPERATIONS.md §5–6 |

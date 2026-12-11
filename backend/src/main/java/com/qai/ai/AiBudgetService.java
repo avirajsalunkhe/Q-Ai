@@ -5,6 +5,11 @@ import com.qai.ai.AiPolicyService.PolicyView;
 import com.qai.common.error.ErrorCode;
 import com.qai.common.error.QaiException;
 import com.qai.common.ids.Ids;
+import com.qai.events.EventDraft;
+import com.qai.events.EventQueryService;
+import com.qai.events.EventSeverity;
+import com.qai.events.EventStage;
+import com.qai.events.ProjectEventLog;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Clock;
@@ -12,6 +17,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.YearMonth;
 import java.time.ZoneOffset;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -29,6 +35,10 @@ import org.springframework.transaction.annotation.Transactional;
  * <p>Concurrency: reservations of one project are serialized by locking the project row, so parallel agents
  * cannot jointly overshoot a limit. Unsettled reservations stop counting after {@link #RESERVATION_TTL} (a crashed
  * worker cannot block a project forever).
+ *
+ * <p>The first refused reservation of a job records the project event {@value #EXHAUSTED_EVENT} (once per job, under
+ * the same project lock), which notifications map to BUDGET_EXHAUSTED. It is recorded even when the worker carries on
+ * without AI (generation, script authoring), so the budget owner hears about it either way.
  */
 @Service
 public class AiBudgetService {
@@ -57,21 +67,35 @@ public class AiBudgetService {
     private final AiCatalogService catalog;
     private final AiPolicyService policies;
     private final Clock clock;
+    private final ProjectEventLog projectEvents;
+    private final EventQueryService eventQueries;
+
+    public static final String EXHAUSTED_EVENT = "budget.exhausted";
 
     public AiBudgetService(
         NamedParameterJdbcTemplate jdbc,
         AiCatalogService catalog,
         AiPolicyService policies,
-        Clock clock
+        Clock clock,
+        ProjectEventLog projectEvents,
+        EventQueryService eventQueries
     ) {
         this.jdbc = jdbc;
         this.catalog = catalog;
         this.policies = policies;
         this.clock = clock;
+        this.projectEvents = projectEvents;
+        this.eventQueries = eventQueries;
     }
 
-    /** Reserves the worst case of one request. Callers have verified that the worker holds the job's lease. */
-    @Transactional(isolation = Isolation.READ_COMMITTED)
+    /**
+     * Reserves the worst case of one request. Callers have verified that the worker holds the job's lease. A refusal
+     * commits (nothing but the budget event is written before it), so the event survives the 409.
+     */
+    @Transactional(
+        isolation = Isolation.READ_COMMITTED,
+        noRollbackFor = QaiException.class
+    )
     public Reservation reserve(
         UUID projectId,
         UUID jobId,
@@ -133,26 +157,26 @@ public class AiBudgetService {
             policy.monthlyTokenLimit() != null &&
             monthTokens + tokens > policy.monthlyTokenLimit()
         ) {
-            throw exhausted("monthly token limit of the project");
+            throw exhausted(projectId, jobId, "PROJECT_MONTH_TOKENS", "monthly token limit of the project");
         }
         if (
             policy.monthlyCostLimitUsd() != null &&
             monthCost + cost > micros(policy.monthlyCostLimitUsd())
         ) {
-            throw exhausted("monthly cost limit of the project");
+            throw exhausted(projectId, jobId, "PROJECT_MONTH_COST", "monthly cost limit of the project");
         }
         JobTotals job = jobCommitted(projectId, jobId, activeSince);
         if (
             policy.jobTokenBudget() != null &&
             job.tokens() + tokens > policy.jobTokenBudget()
         ) {
-            throw exhausted("token budget of the job");
+            throw exhausted(projectId, jobId, "JOB_TOKENS", "token budget of the job");
         }
         if (
             policy.jobCostBudgetMicros() != null &&
             job.costMicros() + cost > policy.jobCostBudgetMicros()
         ) {
-            throw exhausted("cost budget of the job");
+            throw exhausted(projectId, jobId, "JOB_COST", "cost budget of the job");
         }
         UUID id = Ids.newId();
         jdbc.update(
@@ -324,11 +348,32 @@ public class AiBudgetService {
             );
     }
 
-    private static QaiException exhausted(String what) {
-        return new QaiException(
-            ErrorCode.AI_BUDGET_EXHAUSTED,
-            "The request would exceed the " + what
-        );
+    private QaiException exhausted(
+        UUID projectId,
+        UUID jobId,
+        String limit,
+        String what
+    ) {
+        String message = "The request would exceed the " + what;
+        if (!eventQueries.systemJobHasEvent(projectId, jobId, EXHAUSTED_EVENT)) {
+            Map<String, Object> details = new LinkedHashMap<>();
+            details.put("limit", limit);
+            projectEvents.append(
+                EventDraft.of(
+                    EXHAUSTED_EVENT,
+                    projectId,
+                    EventStage.AI_REQUEST,
+                    EventSeverity.ERROR,
+                    "AI budget exhausted: " +
+                        message.substring(0, 1).toLowerCase(java.util.Locale.ROOT) +
+                        message.substring(1) +
+                        "; no further AI requests are accepted for this job"
+                )
+                    .withJob(jobId)
+                    .withMetadata(details)
+            );
+        }
+        return new QaiException(ErrorCode.AI_BUDGET_EXHAUSTED, message);
     }
 
     private static long micros(BigDecimal usd) {

@@ -16,6 +16,7 @@ import com.qai.execution.ExecutionService.Request;
 import com.qai.execution.ExecutionService.Starter;
 import com.qai.execution.ExecutionStore;
 import com.qai.execution.ExecutionStore.Config;
+import com.qai.orchestration.JobService;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.DateTimeException;
@@ -377,7 +378,11 @@ public class ScheduleService {
             String error = null;
             UUID runId = null;
             try {
-                String key = "schedule:" + d.id() + ":" + d.at().getEpochSecond();
+                String key =
+                    JobService.SCHEDULED_KEY_PREFIX +
+                    d.id() +
+                    ":" +
+                    d.at().getEpochSecond();
                 if ("EXPLORATION".equals(d.kind())) runId = discovery.submitScheduled(
                     d.projectId(),
                     store.read(d.selection(), DiscoveryInput.class),

@@ -188,6 +188,12 @@ class IntegrationsIT {
         );
         assertThat(created.status()).as(created.raw()).isEqualTo(201);
         assertThat(created.body().has("signingSecret")).isFalse();
+        assertThat(
+            com.qai.contracts.ContractSchemas.validate(
+                com.qai.contracts.ContractSchemas.schema("notification.schema.json", "NotificationChannelCreated"),
+                created.body()
+            )
+        ).isEmpty();
         JsonNode c = created.body().path("channel");
         assertThat(c.path("kind").asText()).isEqualTo("EMAIL");
         assertThat(

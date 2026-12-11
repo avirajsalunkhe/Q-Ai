@@ -39,6 +39,13 @@ public interface WorkerRepository extends JpaRepository<WorkerEntity, String> {
     )
     int markStale(@Param("cutoff") Instant cutoff);
 
+    /** Retention: removes STALE registrations silent since before the cutoff (every worker restart registers anew). */
+    @Modifying
+    @Query(
+        "DELETE FROM WorkerEntity w WHERE w.status = 'STALE' AND w.lastHeartbeatAt < :cutoff"
+    )
+    int deleteStale(@Param("cutoff") Instant cutoff);
+
     List<WorkerEntity> findByStatusOrderByLastHeartbeatAtDesc(String status);
 
     List<WorkerEntity> findTop100ByLastHeartbeatAtAfterOrderByLastHeartbeatAtDesc(Instant after);

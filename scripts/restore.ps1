@@ -124,7 +124,7 @@ foreach ($archive in @($manifest.archives)) {
         }
         $volume = $volumes[$archive.kind]
         if (-not (Test-DockerVolume $volume)) {
-            docker volume create --label com.docker.compose.project=qai --label "com.docker.compose.volume=$($archive.kind)" $volume | Out-Null
+            docker volume create --label "com.docker.compose.project=$(Get-ComposeProject)" --label "com.docker.compose.volume=$($archive.kind)" $volume | Out-Null
             Assert-Native "create volume $volume"
         }
         $image = Get-HelperImage $container

@@ -53,12 +53,14 @@ public class JobMaintenance {
                 batch
             );
             int stale = workerRegistry.markStaleWorkers();
-            if (reaped + dispatched + stale > 0) {
+            int purged = workerRegistry.purgeStaleWorkers();
+            if (reaped + dispatched + stale + purged > 0) {
                 log.info(
-                    "Job maintenance: reaped={} dispatched={} staleWorkers={}",
+                    "Job maintenance: reaped={} dispatched={} staleWorkers={} purgedWorkers={}",
                     reaped,
                     dispatched,
-                    stale
+                    stale,
+                    purged
                 );
             }
         } catch (RuntimeException e) {

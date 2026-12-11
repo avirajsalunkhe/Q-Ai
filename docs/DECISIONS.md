@@ -445,3 +445,11 @@ S3-compatible servers working. Off-host backups copy each verified backup with t
 `mail-dev` (Mailpit) and `s3-dev` (SeaweedFS, because the MinIO image is no longer published on Docker Hub) exist for
 local testing and the integration tests (`IntegrationsIT`, `S3StorageIT`, skipped when they are not running). They
 are opt-in profiles and documented as never for production.
+
+**D79. Budget exhaustion and scheduled explorations are notified from their own facts.**
+The budget service records `budget.exhausted` on a job's first refused reservation (once per job, checked under
+the project lock that already serializes reservations; the refusal commits that event). Workers that carry on
+without AI are therefore covered, and a job that also fails is only JOB_FAILED. Jobs submitted by a schedule
+(idempotency key prefix `schedule:`, `JobService.SCHEDULED_KEY_PREFIX`) carry `trigger: SCHEDULE` in their
+lifecycle events, so a scheduled exploration's terminal state is a SCHEDULED_RESULT even when it failed and has no
+change report.

@@ -171,8 +171,15 @@ function Get-HostDataFolders {
 }
 
 # Container-run named volumes to archive: kind -> volume name (compose project "qai").
+# Compose project name: COMPOSE_PROJECT_NAME overrides the file's "name: qai", as it does for docker compose itself.
+function Get-ComposeProject {
+    if ($env:COMPOSE_PROJECT_NAME) { return $env:COMPOSE_PROJECT_NAME }
+    return 'qai'
+}
+
 function Get-ContainerVolumes {
-    return [ordered]@{ 'storage-data' = 'qai_storage-data'; 'workspace-data' = 'qai_workspace-data' }
+    $p = Get-ComposeProject
+    return [ordered]@{ 'storage-data' = "${p}_storage-data"; 'workspace-data' = "${p}_workspace-data" }
 }
 
 function Test-DockerVolume([string]$name) {

@@ -58,6 +58,12 @@ public class JobService {
 
     private static final Logger log = LoggerFactory.getLogger(JobService.class);
     private static final String SOURCE = "orchestration";
+
+    /**
+     * Idempotency-key prefix of jobs submitted by a schedule ({@code schedule:<scheduleId>:<epochSecond>}). Their
+     * lifecycle events carry {@code trigger: SCHEDULE}, which notifications use for SCHEDULED_RESULT.
+     */
+    public static final String SCHEDULED_KEY_PREFIX = "schedule:";
     private static final int DEFAULT_PRIORITY = 5;
     private static final int DEFAULT_MAX_ATTEMPTS = 3;
 
@@ -652,6 +658,12 @@ public class JobService {
             Map<String, Object> details = new LinkedHashMap<>(payload);
             if (job.getError() != null) {
                 details.put("errorCode", job.getError().code());
+            }
+            if (
+                job.getIdempotencyKey() != null &&
+                job.getIdempotencyKey().startsWith(SCHEDULED_KEY_PREFIX)
+            ) {
+                details.put("trigger", "SCHEDULE");
             }
             projectEvents.append(lifecycleEvent(job, from, details));
         }

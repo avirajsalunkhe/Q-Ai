@@ -105,6 +105,20 @@ public class EventLogRepository {
     }
 
     /** Highest committed sequence of a project (0 = none). */
+    /** Whether the job already has an event of this type (uses ix_event_log_job). */
+    public boolean jobHasEvent(UUID projectId, UUID jobId, String eventType) {
+        return Boolean.TRUE.equals(
+            jdbc.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM event_log WHERE project_id = :p AND job_id = :j AND event_type = :t)",
+                new MapSqlParameterSource()
+                    .addValue("p", projectId.toString())
+                    .addValue("j", jobId.toString())
+                    .addValue("t", eventType),
+                Boolean.class
+            )
+        );
+    }
+
     public long latestSequence(UUID projectId) {
         Long v = jdbc.queryForObject(
             "SELECT COALESCE(MAX(sequence_number), 0) FROM event_log WHERE project_id = :p",

@@ -271,6 +271,15 @@ class AiOrchestrationIT {
         pool.shutdown();
         assertThat(granted).hasSize(2);
         assertThat(exhausted).isEqualTo(6);
+        // Six concurrent refusals record exactly one budget.exhausted event for the job (BUDGET_EXHAUSTED source).
+        assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM event_log WHERE project_id = ? AND job_id = ? AND event_type = 'budget.exhausted'",
+                Integer.class,
+                project.toString(),
+                job.toString()
+            )
+        ).isEqualTo(1);
 
         Map<String, Object> usage = Map.of(
             "provider",

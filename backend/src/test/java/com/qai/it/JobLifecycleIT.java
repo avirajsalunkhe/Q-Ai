@@ -11,6 +11,7 @@ import com.qai.common.error.QaiException;
 import com.qai.contracts.ContractSchemas;
 import com.qai.events.StreamNames;
 import com.qai.orchestration.JobService;
+import com.qai.orchestration.WorkerRegistry;
 import com.qai.orchestration.api.ErrorInfo;
 import com.qai.orchestration.api.JobOutcome;
 import com.qai.orchestration.api.JobState;
@@ -78,6 +79,9 @@ class JobLifecycleIT {
 
     @Autowired
     JdbcTemplate jdbc;
+
+    @Autowired
+    WorkerRegistry workerRegistry;
 
     @Autowired
     StringRedisTemplate redis;
@@ -513,6 +517,36 @@ class JobLifecycleIT {
                 key
             )
         ).isEqualTo(1);
+    }
+
+    @Test
+    void staleWorkerRegistrationsAreDeletedAfterRetention() {
+        String tag = UUID.randomUUID().toString().substring(0, 8);
+        Instant now = Instant.now();
+        insertWorker("it-old-stale-" + tag, "STALE", now.minus(Duration.ofDays(8)));
+        insertWorker("it-recent-stale-" + tag, "STALE", now.minus(Duration.ofDays(1)));
+        insertWorker("it-active-" + tag, "ACTIVE", now);
+        // Background maintenance may purge first (same rule); either way only the old STALE row goes.
+        workerRegistry.purgeStaleWorkers();
+        assertThat(
+            jdbc.queryForList(
+                "SELECT id FROM workers WHERE id LIKE ? ORDER BY id",
+                String.class,
+                "it-%-" + tag
+            )
+        ).containsExactly("it-active-" + tag, "it-recent-stale-" + tag);
+        jdbc.update("DELETE FROM workers WHERE id LIKE ?", "it-%-" + tag);
+    }
+
+    private void insertWorker(String id, String status, Instant heartbeat) {
+        jdbc.update(
+            "INSERT INTO workers (id, service, queues, concurrency, active_jobs, app_version, status, first_seen_at, " +
+                "last_heartbeat_at) VALUES (?, 'it', '[\"ai\"]', 1, 0, 'it', ?, ?, ?)",
+            id,
+            status,
+            java.sql.Timestamp.from(heartbeat),
+            java.sql.Timestamp.from(heartbeat)
+        );
     }
 
     @Test

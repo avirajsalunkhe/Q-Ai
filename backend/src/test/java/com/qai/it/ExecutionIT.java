@@ -769,6 +769,12 @@ class ExecutionIT {
             null
         );
         assertThat(gate.status()).as(gate.raw()).isEqualTo(200);
+        assertThat(
+            com.qai.contracts.ContractSchemas.validate(
+                com.qai.contracts.ContractSchemas.schema("execution.schema.json", "CiGateResult"),
+                gate.body()
+            )
+        ).isEmpty();
         assertThat(gate.body().path("finished").asBoolean()).isFalse();
         assertThat(gate.body().path("passed").asBoolean()).isFalse();
         // A callback URL the network policy rejects fails the request before any run starts.

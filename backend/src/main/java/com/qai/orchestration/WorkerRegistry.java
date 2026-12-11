@@ -8,9 +8,11 @@ import com.qai.orchestration.api.WorkerProtocol.WorkerHeartbeat;
 import com.qai.orchestration.domain.WorkerEntity;
 import com.qai.orchestration.domain.WorkerRepository;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,17 +24,20 @@ public class WorkerRegistry {
     private final OrchestrationProperties properties;
     private final ObjectMapper objectMapper;
     private final Clock clock;
+    private final Duration workerRetention;
 
     public WorkerRegistry(
         WorkerRepository workers,
         OrchestrationProperties properties,
         ObjectMapper objectMapper,
-        Clock clock
+        Clock clock,
+        @Value("${qai.jobs.worker-retention:P7D}") Duration workerRetention
     ) {
         this.workers = workers;
         this.properties = properties;
         this.objectMapper = objectMapper;
         this.clock = clock;
+        this.workerRetention = workerRetention;
     }
 
     @Transactional
@@ -68,6 +73,12 @@ public class WorkerRegistry {
     public int markStaleWorkers() {
         Instant cutoff = clock.instant().minus(properties.workerStaleAfter());
         return workers.markStale(cutoff);
+    }
+
+    /** Deletes STALE workers silent for longer than {@code qai.jobs.worker-retention} (default 7 days). */
+    @Transactional
+    public int purgeStaleWorkers() {
+        return workers.deleteStale(clock.instant().minus(workerRetention));
     }
 
     @Transactional(readOnly = true)

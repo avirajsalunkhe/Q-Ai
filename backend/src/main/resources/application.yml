@@ -152,6 +152,7 @@ qai:
     retry-max-delay: 10m
     redispatch-after: 2m
     worker-stale-after: 60s
+    worker-retention: P7D # STALE worker registrations older than this are deleted
     maintenance-enabled: true
     maintenance-batch-size: 100
     maintenance-interval: 5s

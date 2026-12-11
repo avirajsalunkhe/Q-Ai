@@ -78,8 +78,27 @@ public class EventQueryService {
      * check. Never expose this through a web endpoint.
      */
     @Transactional(readOnly = true)
-    public List<ProjectEvent> systemAfter(UUID projectId, long after, int limit) {
-        return repository.findAfter(projectId, after, EventLogRepository.Filter.none(), Math.max(1, Math.min(limit, MAX_PAGE)));
+    public List<ProjectEvent> systemAfter(
+        UUID projectId,
+        long after,
+        int limit
+    ) {
+        return repository.findAfter(
+            projectId,
+            after,
+            EventLogRepository.Filter.none(),
+            Math.max(1, Math.min(limit, MAX_PAGE))
+        );
+    }
+
+    /** Whether a job already recorded an event of this type; system use (no access check). */
+    @Transactional(readOnly = true)
+    public boolean systemJobHasEvent(
+        UUID projectId,
+        UUID jobId,
+        String eventType
+    ) {
+        return repository.jobHasEvent(projectId, jobId, eventType);
     }
 
     /** Latest sequence number of a project's log (0 when empty); system use. */
