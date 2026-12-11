@@ -142,6 +142,10 @@ elif [ "$FILES" = container ]; then
     [ "$kind" = workspace-data ] && exclude=(--exclude=./temporary)
     docker run --rm --entrypoint tar -v "$volume:/src:ro" -v "$DIR/files:/backup" "$IMAGE" \
       -czf "/backup/$kind.tar.gz" --numeric-owner "${exclude[@]}" -C /src .
+    # The helper container writes through a bind mount resolved by the Docker engine: if $DIR is not visible to the
+    # engine (backup.sh running inside another container), nothing arrives here. Never record an archive that is absent.
+    [ -s "$DIR/files/$kind.tar.gz" ] ||
+      die "Archive of volume $volume was not written to $DIR/files (run backup.sh on the Docker host, with --root on a host path)"
     ARCHIVES=$(jq -c --arg k "$kind" '. + [{kind: $k, path: ("files/" + $k + ".tar.gz")}]' <<< "$ARCHIVES")
     echo "Archived volume $volume"
   done < <(container_volumes)

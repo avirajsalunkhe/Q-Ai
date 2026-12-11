@@ -7,6 +7,8 @@
 //   contracts, secret masking, SSRF rejection, and export of the OpenAPI documents to docs/openapi/.
 //   Sign-in checks need QAI_BOOTSTRAP_ADMIN_EMAIL / QAI_BOOTSTRAP_ADMIN_PASSWORD (from .env).
 // Usage: node --env-file=.env scripts/smoke-test.mjs   (QAI_BACKEND_URL defaults to http://localhost:8080)
+//   QAI_SMOKE_RESULTS=<file>: also writes the per-check results as JSON (read by scripts/verification/collect.mjs).
+//   Missing sign-in credentials fail the run: the checks they cover are never skipped silently.
 import { mkdir, writeFile } from "node:fs/promises";
 import { randomBytes, randomUUID } from "node:crypto";
 import { networkInterfaces } from "node:os";
@@ -131,7 +133,8 @@ await step("public system info", async () => {
   assert(
     r.status === 200 &&
       r.json?.name === "Q-AI" &&
-      r.json?.contractVersion === "v1",
+      r.json?.contractVersion === "v1" &&
+      r.json?.phase === 10,
     JSON.stringify(r.json),
   );
   assert(
@@ -713,14 +716,14 @@ if (ADMIN_EMAIL && ADMIN_PASSWORD) {
           );
 
           // --- Phase 6: evidence-based test case generation (rules only, so no AI provider is needed) ----------
-          const generate = async () => {
+          const generate = async (useAi = false) => {
             const r = await http(
               "POST",
               `/api/v1/projects/${projectId}/generation/runs`,
               {
                 body: {
                   sources: { exploration: true },
-                  useAi: false,
+                  useAi,
                   maxCases: 200,
                 },
                 headers: { ...bearer(), "Idempotency-Key": randomUUID() },
@@ -762,7 +765,8 @@ if (ADMIN_EMAIL && ADMIN_PASSWORD) {
             `first generation created nothing: ${JSON.stringify(g1)}`,
           );
           const casesAfterFirst = await caseTotal();
-          const g2 = await generate();
+          // The rerun asks for AI: this project has no provider, so only the rules may run and the run must say so.
+          const g2 = await generate(true);
           assert(
             g2.created === 0 && g2.updated === 0,
             `rerun on unchanged evidence changed cases: ${JSON.stringify(g2)}`,
@@ -770,6 +774,30 @@ if (ADMIN_EMAIL && ADMIN_PASSWORD) {
           assert(
             (await caseTotal()) === casesAfterFirst,
             "rerun on unchanged evidence added test cases",
+          );
+          const runList = await http(
+            "GET",
+            `/api/v1/projects/${projectId}/generation/runs?size=2`,
+            { headers: bearer() },
+          );
+          assert(
+            runList.status === 200,
+            `generation runs HTTP ${runList.status}`,
+          );
+          for (const run of runList.json.items)
+            validator.assert(
+              "test-generation.schema.json",
+              run,
+              "GenerationRun",
+            );
+          const [latest, earlier] = runList.json.items;
+          assert(
+            latest.input.useAi === true && latest.ai === "NO_PROVIDER",
+            `AI-requested run without a provider reported ai=${latest.ai}`,
+          );
+          assert(
+            earlier.ai === "NOT_REQUESTED",
+            `rules-only run reported ai=${earlier.ai}`,
           );
 
           const exported = await fetch(
@@ -943,9 +971,12 @@ if (ADMIN_EMAIL && ADMIN_PASSWORD) {
               })
             ).json;
             if (
-              ["COMPLETED", "PARTIALLY_COMPLETED", "FAILED", "CANCELLED"].includes(
-                run.state,
-              ) &&
+              [
+                "COMPLETED",
+                "PARTIALLY_COMPLETED",
+                "FAILED",
+                "CANCELLED",
+              ].includes(run.state) &&
               run.reportState !== "PENDING"
             )
               break;
@@ -996,7 +1027,9 @@ if (ADMIN_EMAIL && ADMIN_PASSWORD) {
           );
           validator.assert("execution.schema.json", gate.json, "CiGateResult");
           assert(
-            gate.json.finished && gate.json.passed && gate.json.passRate === 100,
+            gate.json.finished &&
+              gate.json.passed &&
+              gate.json.passRate === 100,
             `gate: ${JSON.stringify(gate.json)}`,
           );
           const strict = await http(
@@ -1034,8 +1067,15 @@ if (ADMIN_EMAIL && ADMIN_PASSWORD) {
       },
     );
   } else {
+    // Recorded as a failure, never a silent skip: discovery, generation, scripts and execution were not checked.
+    results.push({
+      name: "full lifecycle (discovery to execution)",
+      ok: false,
+      error:
+        "no private IPv4 address on this machine (loopback is never allowed by the network policy); not run",
+    });
     console.log(
-      "  skip discovery step: no private IPv4 address on this machine",
+      "  FAIL full lifecycle: no private IPv4 address on this machine (checks not run)",
     );
   }
   await step(
@@ -1063,8 +1103,14 @@ if (ADMIN_EMAIL && ADMIN_PASSWORD) {
     },
   );
 } else {
+  results.push({
+    name: "platform sign-in checks",
+    ok: false,
+    error:
+      "QAI_BOOTSTRAP_ADMIN_EMAIL/PASSWORD not set; the sign-in, project and workflow checks did not run",
+  });
   console.log(
-    "  skip platform sign-in checks: QAI_BOOTSTRAP_ADMIN_EMAIL/PASSWORD not set",
+    "  FAIL platform sign-in checks: QAI_BOOTSTRAP_ADMIN_EMAIL/PASSWORD not set (checks not run)",
   );
 }
 
@@ -1184,6 +1230,12 @@ await step("OpenAPI documents export (docs/openapi)", async () => {
 });
 
 const failed = results.filter((r) => !r.ok);
+if (process.env.QAI_SMOKE_RESULTS) {
+  await writeFile(
+    process.env.QAI_SMOKE_RESULTS,
+    `${JSON.stringify({ backend: BASE, finishedAt: new Date().toISOString(), results }, null, 2)}\n`,
+  );
+}
 console.log(
   `\n${results.length - failed.length}/${results.length} smoke checks passed`,
 );

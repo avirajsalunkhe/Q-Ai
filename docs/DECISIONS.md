@@ -453,3 +453,13 @@ without AI are therefore covered, and a job that also fails is only JOB_FAILED. 
 (idempotency key prefix `schedule:`, `JobService.SCHEDULED_KEY_PREFIX`) carry `trigger: SCHEDULE` in their
 lifecycle events, so a scheduled exploration's terminal state is a SCHEDULED_RESULT even when it failed and has no
 change report.
+
+**D80. Phase completion is decided by a fail-closed gate over traced requirements (2026-12-11).**
+The owner's mandatory protocol (AGENTS.md) replaces "implemented with listed evidence" as the completion criterion.
+Every requirement of the owner's phase prompts is a manifest entry (`docs/verification/manifest.json`) with files,
+endpoints, tables, tests, runtime records and a status. `scripts\verify.ps1 -Evidence` records one full run (JUnit
+from every suite, the smoke results, command gates and a fingerprint of the non-doc tree);
+`scripts/verification/gate.mjs` accepts a VERIFIED claim only if each cited test passed in that run and the code has
+not changed since. Skips need an owner-authorized entry, placeholders in production code fail the gate, and missing
+evidence fails it. The agent may change statuses only with new evidence and may not authorize skips itself.
+Phases 9 and 10 are traced from a reconstructed summary because their prompts were not stored verbatim.

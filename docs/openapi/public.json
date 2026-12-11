@@ -13870,6 +13870,9 @@
           "finishedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "ai": {
+            "type": "string"
           }
         }
       },

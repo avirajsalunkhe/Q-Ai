@@ -203,6 +203,22 @@ public final class ChangeClassifier {
                 );
                 continue;
             }
+            // A server error or rate limit says the page was unavailable during this exploration, not that it changed:
+            // its content is unknown, so nothing may be regenerated from it.
+            if ((status >= 500 || status == 429) && was < 400) {
+                out.add(
+                    change(
+                        "UNCERTAIN",
+                        a,
+                        b,
+                        "Page " + label(a, "route") + " was unavailable (HTTP " + status + "); not compared",
+                        "LOW",
+                        false,
+                        false
+                    )
+                );
+                continue;
+            }
             if ((status == 401 || status == 403) && was < 400) {
                 out.add(
                     change(

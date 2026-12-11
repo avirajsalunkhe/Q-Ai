@@ -102,9 +102,16 @@ export function executionReportHandler(): JobHandler {
         return { outcome: "PARTIALLY_SUCCEEDED", result: { files: 0 } };
       }
       let stored = 0;
+      // Everything left out is named in the event and the job result: a report is never presented as complete.
+      const omitted: string[] = [];
+      if (files.length > MAX_REPORT_FILES)
+        omitted.push(`${files.length - MAX_REPORT_FILES} HTML file(s) over the ${MAX_REPORT_FILES}-file limit`);
       for (const rel of files.slice(0, MAX_REPORT_FILES)) {
         const full = path.join(html, ...rel.split("/"));
-        if ((await stat(full)).size > 256 * 1024 * 1024) continue;
+        if ((await stat(full)).size > 256 * 1024 * 1024) {
+          omitted.push(`${rel} (over 256 MB)`);
+          continue;
+        }
         const safe = rel
           .split("/")
           .map((s) =>
@@ -123,24 +130,32 @@ export function executionReportHandler(): JobHandler {
         });
         stored++;
       }
-      for (const [file, kind, type] of [
-        ["report.json", "REPORT_JSON", "application/json"],
-        ["junit.xml", "REPORT_JUNIT", "application/xml"],
+      const built = [`HTML (${stored} files)`];
+      for (const [file, kind, type, label] of [
+        ["report.json", "REPORT_JSON", "application/json", "JSON"],
+        ["junit.xml", "REPORT_JUNIT", "application/xml", "JUnit"],
       ] as const) {
         const full = path.join(ws.out, file);
         const bytes = await readFile(full).catch(() => undefined);
-        if (bytes)
-          await client.upload({ kind, name: file, contentType: type, bytes });
+        if (!bytes) {
+          omitted.push(`${label} report (merge-reports exit ${res.code ?? "killed"} wrote no ${file})`);
+          continue;
+        }
+        await client.upload({ kind, name: file, contentType: type, bytes });
+        built.push(label);
       }
       await client.reportFinished(true);
       await ctx.emitEvent({
         eventType: "execution.report_built",
         stage: "EXECUTION",
-        severity: "INFO",
-        message: `Merged ${rc.blobs.length} shard report(s): HTML (${stored} files), JSON and JUnit`,
+        severity: omitted.length ? "WARN" : "INFO",
+        message:
+          `Merged ${rc.blobs.length} shard report(s): ${built.join(", ")}` +
+          (omitted.length ? `; missing: ${omitted.join("; ")}` : ""),
         runId: rc.runId,
       });
-      return { result: { files: stored, blobs: rc.blobs.length } };
+      const result = { files: stored, blobs: rc.blobs.length, omitted };
+      return omitted.length ? { outcome: "PARTIALLY_SUCCEEDED", result } : { result };
     } finally {
       await removeWorkspace(ws).catch(() => undefined);
     }

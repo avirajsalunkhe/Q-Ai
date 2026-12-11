@@ -1,0 +1,3153 @@
+{
+ "schema": 1,
+ "startedAt": "2026-12-11T07:22:17.513Z",
+ "finishedAt": "2026-12-11T07:35:50.893Z",
+ "commit": "2c50fce66e22f6a3b8b18e1e208d61d088949e1d",
+ "codeStateAtStart": {
+  "sha256": "496a2673954f650772fa8274a851279fce6a0c8a60d778cda6491211c3bf54f0",
+  "files": 622
+ },
+ "codeState": {
+  "sha256": "496a2673954f650772fa8274a851279fce6a0c8a60d778cda6491211c3bf54f0",
+  "files": 622
+ },
+ "codeChangedDuringRun": false,
+ "environment": {
+  "platform": "Windows_NT 10.0.26300",
+  "node": "26.13.1"
+ },
+ "commands": [
+  {
+   "name": "node: build",
+   "result": "PASS",
+   "seconds": 35
+  },
+  {
+   "name": "node: typecheck",
+   "result": "PASS",
+   "seconds": 39
+  },
+  {
+   "name": "node: tests",
+   "result": "PASS",
+   "seconds": 312
+  },
+  {
+   "name": "backend: verify (unit, contract, architecture, integration, lockfile)",
+   "result": "PASS",
+   "seconds": 270
+  },
+  {
+   "name": "smoke: end-to-end against running stack",
+   "result": "PASS",
+   "seconds": 155
+  }
+ ],
+ "problems": [],
+ "totals": {
+  "tests": 587,
+  "passed": 585,
+  "failed": 0,
+  "skipped": 2
+ },
+ "suites": {
+  "backend:AiOrchestrationIT": {
+   "kind": "integration",
+   "file": "backend/target/failsafe-reports/TEST-com.qai.it.AiOrchestrationIT.xml",
+   "tests": 6,
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "concurrentReservationsNeverExceedTheJobBudgetAndSettleExactlyOnce",
+     "status": "passed"
+    },
+    {
+     "name": "catalogueIsAdminOnlyAndPoliciesAreValidated",
+     "status": "passed"
+    },
+    {
+     "name": "onlyApprovedProvidersWithAProjectKeyReachTheEngineAndOnlyForTheLeaseHolder",
+     "status": "passed"
+    },
+    {
+     "name": "studioMaximumTokenBudgetCapsTheRunWithoutAPolicyBudget",
+     "status": "passed"
+    },
+    {
+     "name": "tasksArePersistedPerJobAndValidatedOutputsAreReusable",
+     "status": "passed"
+    },
+    {
+     "name": "allAgentsOfAJobShareTheProjectKeyRevealedOnlyToTheLeaseHolder",
+     "status": "passed"
+    }
+   ]
+  },
+  "backend:ChangeClassifierTest": {
+   "kind": "unit",
+   "file": "backend/target/surefire-reports/TEST-com.qai.discovery.ChangeClassifierTest.xml",
+   "tests": 8,
+   "passed": 8,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "unavailablePagesAreUncertainAndNeverRegenerated",
+     "status": "passed"
+    },
+    {
+     "name": "pageStatusDrivesRemovalAndPermission",
+     "status": "passed"
+    },
+    {
+     "name": "rulesContractsAndIntegrationsAreClassified",
+     "status": "passed"
+    },
+    {
+     "name": "dynamicValuesAreNormalizedAway",
+     "status": "passed"
+    },
+    {
+     "name": "identicalSnapshotsProduceNoChanges",
+     "status": "passed"
+    },
+    {
+     "name": "replacedElementWithSameSemanticsIsALocatorChange",
+     "status": "passed"
+    },
+    {
+     "name": "missingEvidenceIsNeverARemoval",
+     "status": "passed"
+    },
+    {
+     "name": "structureChangeIsModifiedAndScreenshotOnlyIsVisual",
+     "status": "passed"
+    }
+   ]
+  },
+  "backend:CiGateTest": {
+   "kind": "unit",
+   "file": "backend/target/surefire-reports/TEST-com.qai.execution.CiGateTest.xml",
+   "tests": 4,
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "failuresAreCheckedAgainstRateAndBudget",
+     "status": "passed"
+    },
+    {
+     "name": "allGreenPassesWithDefaults",
+     "status": "passed"
+    },
+    {
+     "name": "flakyCountsAsPassUnlessAskedOtherwise",
+     "status": "passed"
+    },
+    {
+     "name": "unfinishedNotRunAndEmptyRunsNeverPass",
+     "status": "passed"
+    }
+   ]
+  },
+  "backend:CredentialMaskingTest": {
+   "kind": "unit",
+   "file": "backend/target/surefire-reports/TEST-com.qai.credentials.CredentialMaskingTest.xml",
+   "tests": 3,
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "hintsOnlyForLongTokenLikeSecrets",
+     "status": "passed"
+    },
+    {
+     "name": "maskNeverRevealsMoreThanTheHint",
+     "status": "passed"
+    },
+    {
+     "name": "secureTokensAreRandomUrlSafeAndHashedDeterministically",
+     "status": "passed"
+    }
+   ]
+  },
+  "backend:CsvXlsxTest": {
+   "kind": "unit",
+   "file": "backend/target/surefire-reports/TEST-com.qai.common.io.CsvXlsxTest.xml",
+   "tests": 5,
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "xlsxRejectsNonWorkbooksAndExternalEntities",
+     "status": "passed"
+    },
+    {
+     "name": "csvRoundTripsQuotesNewlinesAndNeutralisesFormulas",
+     "status": "passed"
+    },
+    {
+     "name": "xlsxColumnReferences",
+     "status": "passed"
+    },
+    {
+     "name": "csvParsingIsBounded",
+     "status": "passed"
+    },
+    {
+     "name": "xlsxRoundTrips",
+     "status": "passed"
+    }
+   ]
+  },
+  "backend:DefaultRolesTest": {
+   "kind": "unit",
+   "file": "backend/target/surefire-reports/TEST-com.qai.authorization.DefaultRolesTest.xml",
+   "tests": 8,
+   "passed": 8,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "projectRolesNeverHoldGlobalPermissions",
+     "status": "passed"
+    },
+    {
+     "name": "superAdminHoldsEverything",
+     "status": "passed"
+    },
+    {
+     "name": "allFiveDefaultRolesExist",
+     "status": "passed"
+    },
+    {
+     "name": "projectAdminHoldsEveryProjectPermission",
+     "status": "passed"
+    },
+    {
+     "name": "viewerIsReadOnly",
+     "status": "passed"
+    },
+    {
+     "name": "permissionCodesAreUniqueAndWellFormed",
+     "status": "passed"
+    },
+    {
+     "name": "qaEngineerCannotAdministerTheProject",
+     "status": "passed"
+    },
+    {
+     "name": "executorRunsButCannotEditOrSeeCredentials",
+     "status": "passed"
+    }
+   ]
+  },
+  "backend:DiscoveryIT": {
+   "kind": "integration",
+   "file": "backend/target/failsafe-reports/TEST-com.qai.it.DiscoveryIT.xml",
+   "tests": 6,
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "graphRecordsElementsEndpointsLinksAndRoleAccess",
+     "status": "passed"
+    },
+    {
+     "name": "evidenceIsHashVerifiedRedactedAndDeduplicated",
+     "status": "passed"
+    },
+    {
+     "name": "directDiscoveryRequestsAreValidatedBeforeTheyAreQueued",
+     "status": "passed"
+    },
+    {
+     "name": "modulesKeepOneCanonicalIdentityAcrossOrderNestingAndReExploration",
+     "status": "passed"
+    },
+    {
+     "name": "contextIsLeaseBoundAndNeverApprovesUnapprovedMutation",
+     "status": "passed"
+    },
+    {
+     "name": "manualSignInIsCompletedByAPersonAndTheSessionIsStoredEncrypted",
+     "status": "passed"
+    }
+   ]
+  },
+  "backend:DraftEvidenceTest": {
+   "kind": "unit",
+   "file": "backend/target/surefire-reports/TEST-com.qai.generation.DraftEvidenceTest.xml",
+   "tests": 4,
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "documentedNeedsAnApprovedRequirement",
+     "status": "passed"
+    },
+    {
+     "name": "observedClaimWithAnExistingObservationStays",
+     "status": "passed"
+    },
+    {
+     "name": "inventedRefsAreRemovedAndClaimsDowngraded",
+     "status": "passed"
+    },
+    {
+     "name": "checkIsDeterministic",
+     "status": "passed"
+    }
+   ]
+  },
+  "backend:EnvelopeCipherTest": {
+   "kind": "unit",
+   "file": "backend/target/surefire-reports/TEST-com.qai.credentials.internal.EnvelopeCipherTest.xml",
+   "tests": 7,
+   "passed": 7,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "ciphertextIsBoundToItsProjectAndCredential",
+     "status": "passed"
+    },
+    {
+     "name": "tamperedCiphertextOrKeyFailsAuthentication",
+     "status": "passed"
+    },
+    {
+     "name": "wrongOrUnknownMasterKeyFails",
+     "status": "passed"
+    },
+    {
+     "name": "previousKeysStillDecryptAfterRotation",
+     "status": "passed"
+    },
+    {
+     "name": "roundTripAndCiphertextNeverContainsPlaintext",
+     "status": "passed"
+    },
+    {
+     "name": "rejectsKeysThatAreNot256Bit",
+     "status": "passed"
+    },
+    {
+     "name": "sameSecretEncryptsDifferentlyEachTime",
+     "status": "passed"
+    }
+   ]
+  },
+  "backend:EventSanitizerTest": {
+   "kind": "unit",
+   "file": "backend/target/surefire-reports/TEST-com.qai.events.EventSanitizerTest.xml",
+   "tests": 7,
+   "passed": 7,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "keepsTestCountsWhoseNamesStartWithPass",
+     "status": "passed"
+    },
+    {
+     "name": "keepsTokenCountsAndIdsThatAreNotSecrets",
+     "status": "passed"
+    },
+    {
+     "name": "mapsJobTypesToStages",
+     "status": "passed"
+    },
+    {
+     "name": "redactsValuesUnderSensitiveKeysAtAnyDepth",
+     "status": "passed"
+    },
+    {
+     "name": "scrubsSecretPatternsInsideFreeText",
+     "status": "passed"
+    },
+    {
+     "name": "boundsDepthKeysListsAndStrings",
+     "status": "passed"
+    },
+    {
+     "name": "handlesNullAndEmptyInput",
+     "status": "passed"
+    }
+   ]
+  },
+  "backend:EvidenceRedactorTest": {
+   "kind": "unit",
+   "file": "backend/target/surefire-reports/TEST-com.qai.discovery.EvidenceRedactorTest.xml",
+   "tests": 3,
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "keepsOrdinaryText",
+     "status": "passed"
+    },
+    {
+     "name": "redactsSecrets",
+     "status": "passed"
+    },
+    {
+     "name": "redactsPersonalData",
+     "status": "passed"
+    }
+   ]
+  },
+  "backend:ExecutionConfigTest": {
+   "kind": "unit",
+   "file": "backend/target/surefire-reports/TEST-com.qai.execution.ExecutionConfigTest.xml",
+   "tests": 4,
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "rejectsValuesBeyondTheAdministratorLimits",
+     "status": "passed"
+    },
+    {
+     "name": "honoursEngineAndVideoRestrictions",
+     "status": "passed"
+    },
+    {
+     "name": "appliesSafeDefaults",
+     "status": "passed"
+    },
+    {
+     "name": "deduplicatesTargetsAndStopsAfterOneFailureByDefault",
+     "status": "passed"
+    }
+   ]
+  },
+  "backend:ExecutionIT": {
+   "kind": "integration",
+   "file": "backend/target/failsafe-reports/TEST-com.qai.it.ExecutionIT.xml",
+   "tests": 2,
+   "passed": 2,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "shardedRunAggregatesRecoversFinalizesAndReports",
+     "status": "passed"
+    },
+    {
+     "name": "concurrencyMutationGateCiTokensAndSchedules",
+     "status": "passed"
+    }
+   ]
+  },
+  "backend:FailureClassifierTest": {
+   "kind": "unit",
+   "file": "backend/target/surefire-reports/TEST-com.qai.maintenance.FailureClassifierTest.xml",
+   "tests": 4,
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "assertionsDependOnHistory",
+     "status": "passed"
+    },
+    {
+     "name": "patternsAreInferences",
+     "status": "passed"
+    },
+    {
+     "name": "flakyOutcomeIsAnObservedSignal",
+     "status": "passed"
+    },
+    {
+     "name": "fallbacks",
+     "status": "passed"
+    }
+   ]
+  },
+  "backend:GenerationContractConformanceTest": {
+   "kind": "unit",
+   "file": "backend/target/surefire-reports/TEST-com.qai.contracts.GenerationContractConformanceTest.xml",
+   "tests": 3,
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "requirementAndTraceabilityViews",
+     "status": "passed"
+    },
+    {
+     "name": "generationViews",
+     "status": "passed"
+    },
+    {
+     "name": "testCaseViews",
+     "status": "passed"
+    }
+   ]
+  },
+  "backend:GenerationIT": {
+   "kind": "integration",
+   "file": "backend/target/failsafe-reports/TEST-com.qai.it.GenerationIT.xml",
+   "tests": 5,
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "manualCasesHaveStableIdsVersionsFiltersAndDuplicateChecks",
+     "status": "passed"
+    },
+    {
+     "name": "reviewedCasesAreNeverOverwrittenByGenerationAndPolicyIsConfigurable",
+     "status": "passed"
+    },
+    {
+     "name": "generationIsEvidenceValidatedAndRepeatableWithoutDuplicates",
+     "status": "passed"
+    },
+    {
+     "name": "requirementsAreIdempotentAndCoverageReportsGapsSeparately",
+     "status": "passed"
+    },
+    {
+     "name": "exportAndValidatedImportRoundTrip",
+     "status": "passed"
+    }
+   ]
+  },
+  "backend:IdsAndCorrelationTest": {
+   "kind": "unit",
+   "file": "backend/target/surefire-reports/TEST-com.qai.common.IdsAndCorrelationTest.xml",
+   "tests": 3,
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "newIdsAreCanonicalVersion7AndUnique",
+     "status": "passed"
+    },
+    {
+     "name": "correlationIdsAreSanitized",
+     "status": "passed"
+    },
+    {
+     "name": "canonicalCheckRejectsUpperCaseAndGarbage",
+     "status": "passed"
+    }
+   ]
+  },
+  "backend:InsightsPercentilesTest": {
+   "kind": "unit",
+   "file": "backend/target/surefire-reports/TEST-com.qai.analytics.InsightsPercentilesTest.xml",
+   "tests": 3,
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "ratesAreRoundedAndUndefinedWithoutData",
+     "status": "passed"
+    },
+    {
+     "name": "nearestRankPercentiles",
+     "status": "passed"
+    },
+    {
+     "name": "emptyNullsAndSampling",
+     "status": "passed"
+    }
+   ]
+  },
+  "backend:IntegrationsIT": {
+   "kind": "integration",
+   "file": "backend/target/failsafe-reports/TEST-com.qai.it.IntegrationsIT.xml",
+   "tests": 3,
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "accountEmailsCarryWorkingLinks",
+     "status": "passed"
+    },
+    {
+     "name": "emailChannelsDeliverThroughSmtp",
+     "status": "passed"
+    },
+    {
+     "name": "prometheusEndpointNeedsTheMetricsToken",
+     "status": "passed"
+    }
+   ]
+  },
+  "backend:InternalApiTokenFilterTest": {
+   "kind": "unit",
+   "file": "backend/target/surefire-reports/TEST-com.qai.authentication.InternalApiTokenFilterTest.xml",
+   "tests": 4,
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "neverPrintsTheTokenInToString",
+     "status": "passed"
+    },
+    {
+     "name": "rejectsMissingAndWrongTokensWithApiError",
+     "status": "passed"
+    },
+    {
+     "name": "ignoresNonInternalPaths",
+     "status": "passed"
+    },
+    {
+     "name": "acceptsTheConfiguredToken",
+     "status": "passed"
+    }
+   ]
+  },
+  "backend:JavaContractConformanceTest": {
+   "kind": "unit",
+   "file": "backend/target/surefire-reports/TEST-com.qai.contracts.JavaContractConformanceTest.xml",
+   "tests": 8,
+   "passed": 8,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "errorCodesMatchTheContractPattern",
+     "status": "passed"
+    },
+    {
+     "name": "workerRequestExamplesDeserializeIntoJavaRecords",
+     "status": "passed"
+    },
+    {
+     "name": "javaStreamNamesMatchStreamsJson",
+     "status": "passed"
+    },
+    {
+     "name": "heartbeatResponseMatchesWorkerProtocol",
+     "status": "passed"
+    },
+    {
+     "name": "jobViewMatchesJobSchema",
+     "status": "passed"
+    },
+    {
+     "name": "javaJobStateMachineMatchesJobStatesJson",
+     "status": "passed"
+    },
+    {
+     "name": "apiErrorMatchesApiErrorSchema",
+     "status": "passed"
+    },
+    {
+     "name": "jobSchemaRejectsAnInvalidState",
+     "status": "passed"
+    }
+   ]
+  },
+  "backend:JobEntityTest": {
+   "kind": "unit",
+   "file": "backend/target/surefire-reports/TEST-com.qai.orchestration.domain.JobEntityTest.xml",
+   "tests": 6,
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "terminalStatesAreFinal",
+     "status": "passed"
+    },
+    {
+     "name": "retryReleasesTheLeaseAndSchedulesTheNextAttempt",
+     "status": "passed"
+    },
+    {
+     "name": "queuedJobsCannotFinishWithoutRunning",
+     "status": "passed"
+    },
+    {
+     "name": "leaseStartsAnAttemptAndRecordsTheOwner",
+     "status": "passed"
+    },
+    {
+     "name": "pauseKeepsTheCheckpointAndResumeRequeues",
+     "status": "passed"
+    },
+    {
+     "name": "cancellationOfARunningJobGoesThroughCancelling",
+     "status": "passed"
+    }
+   ]
+  },
+  "backend:JobEnvelopeContractTest": {
+   "kind": "unit",
+   "file": "backend/target/surefire-reports/TEST-com.qai.orchestration.internal.JobEnvelopeContractTest.xml",
+   "tests": 1,
+   "passed": 1,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "dispatchEnvelopeMatchesJobEnvelopeSchema",
+     "status": "passed"
+    }
+   ]
+  },
+  "backend:JobLifecycleIT": {
+   "kind": "integration",
+   "file": "backend/target/failsafe-reports/TEST-com.qai.it.JobLifecycleIT.xml",
+   "tests": 10,
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "pauseAndResumeKeepTheCheckpoint",
+     "status": "passed"
+    },
+    {
+     "name": "fullLeaseHeartbeatCompleteCycleIsRecorded",
+     "status": "passed"
+    },
+    {
+     "name": "staleWorkerRegistrationsAreDeletedAfterRetention",
+     "status": "passed"
+    },
+    {
+     "name": "retryableFailuresRetryThenDeadLetter",
+     "status": "passed"
+    },
+    {
+     "name": "internalHttpApiEnforcesTokenAndIdempotencyStatusCodes",
+     "status": "passed"
+    },
+    {
+     "name": "cancellationOfARunningJobIsCooperative",
+     "status": "passed"
+    },
+    {
+     "name": "migrationsAppliedAndReadinessIsUp",
+     "status": "passed"
+    },
+    {
+     "name": "expiredLeasesAreReapedAndRedispatched",
+     "status": "passed"
+    },
+    {
+     "name": "submitDispatchesAContractValidEnvelopeThroughTheOutbox",
+     "status": "passed"
+    },
+    {
+     "name": "concurrentSubmissionsWithOneIdempotencyKeyCreateOneJob",
+     "status": "passed"
+    }
+   ]
+  },
+  "backend:LocalFileSystemStorageServiceTest": {
+   "kind": "unit",
+   "file": "backend/target/surefire-reports/TEST-com.qai.artifacts.storage.local.LocalFileSystemStorageServiceTest.xml",
+   "tests": 10,
+   "passed": 9,
+   "failed": 0,
+   "skipped": 1,
+   "cases": [
+    {
+     "name": "isolatesProjects",
+     "status": "passed"
+    },
+    {
+     "name": "refusesToOverwriteUnlessAsked",
+     "status": "passed"
+    },
+    {
+     "name": "abortsOversizedWritesWithoutPublishing",
+     "status": "passed"
+    },
+    {
+     "name": "discardsUnpublishedStagingOnClose",
+     "status": "passed"
+    },
+    {
+     "name": "quarantinesObjects",
+     "status": "passed"
+    },
+    {
+     "name": "writesReadsAndHashesAtomically",
+     "status": "passed"
+    },
+    {
+     "name": "probeSucceedsOnWritableRoot",
+     "status": "passed"
+    },
+    {
+     "name": "deleteRemovesFilesAndTrees",
+     "status": "passed"
+    },
+    {
+     "name": "rejectsSymbolicLinksInsideTheTree",
+     "status": "skipped"
+    },
+    {
+     "name": "publishesStagedTreesAtomicallyAndReplacesOnRequest",
+     "status": "passed"
+    }
+   ]
+  },
+  "backend:MailServiceTest": {
+   "kind": "unit",
+   "file": "backend/target/surefire-reports/TEST-com.qai.notifications.MailServiceTest.xml",
+   "tests": 6,
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "rejectsMalformedAndTooManyRecipients",
+     "status": "passed"
+    },
+    {
+     "name": "requiresASenderWhenEnabled",
+     "status": "passed"
+    },
+    {
+     "name": "enforcesTheDomainAllowlistIncludingSubdomains",
+     "status": "passed"
+    },
+    {
+     "name": "normalizesAndDeduplicatesRecipients",
+     "status": "passed"
+    },
+    {
+     "name": "isOffWithoutHostAndRefusesToSend",
+     "status": "passed"
+    },
+    {
+     "name": "mailTextSummarisesTheEvent",
+     "status": "passed"
+    }
+   ]
+  },
+  "backend:MaintenanceIT": {
+   "kind": "integration",
+   "file": "backend/target/failsafe-reports/TEST-com.qai.it.MaintenanceIT.xml",
+   "tests": 2,
+   "passed": 2,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "reExplorationDrivesSelectiveMaintenanceWithoutDeletingAnything",
+     "status": "passed"
+    },
+    {
+     "name": "moduleMovesKeepTestIdentityAndRunsFeedFlakyHistoryAndFailureAnalysis",
+     "status": "passed"
+    }
+   ]
+  },
+  "backend:ModuleBoundariesTest": {
+   "kind": "unit",
+   "file": "backend/target/surefire-reports/TEST-com.qai.architecture.ModuleBoundariesTest.xml",
+   "tests": 52,
+   "passed": 52,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "entitiesAndRepositoriesLiveInDomainPackages",
+     "status": "passed"
+    },
+    {
+     "name": "controllersLiveInWebPackages",
+     "status": "passed"
+    },
+    {
+     "name": "everyModuleHasAPackageInfo",
+     "status": "passed"
+    },
+    {
+     "name": "modulesAreFreeOfCycles",
+     "status": "passed"
+    },
+    {
+     "name": "allowedDependencyTableCoversEveryModule",
+     "status": "passed"
+    },
+    {
+     "name": "moduleOnlyDependsOnAllowedModules(String)[1]",
+     "status": "passed"
+    },
+    {
+     "name": "moduleOnlyDependsOnAllowedModules(String)[2]",
+     "status": "passed"
+    },
+    {
+     "name": "moduleOnlyDependsOnAllowedModules(String)[3]",
+     "status": "passed"
+    },
+    {
+     "name": "moduleOnlyDependsOnAllowedModules(String)[4]",
+     "status": "passed"
+    },
+    {
+     "name": "moduleOnlyDependsOnAllowedModules(String)[5]",
+     "status": "passed"
+    },
+    {
+     "name": "moduleOnlyDependsOnAllowedModules(String)[6]",
+     "status": "passed"
+    },
+    {
+     "name": "moduleOnlyDependsOnAllowedModules(String)[7]",
+     "status": "passed"
+    },
+    {
+     "name": "moduleOnlyDependsOnAllowedModules(String)[8]",
+     "status": "passed"
+    },
+    {
+     "name": "moduleOnlyDependsOnAllowedModules(String)[9]",
+     "status": "passed"
+    },
+    {
+     "name": "moduleOnlyDependsOnAllowedModules(String)[10]",
+     "status": "passed"
+    },
+    {
+     "name": "moduleOnlyDependsOnAllowedModules(String)[11]",
+     "status": "passed"
+    },
+    {
+     "name": "moduleOnlyDependsOnAllowedModules(String)[12]",
+     "status": "passed"
+    },
+    {
+     "name": "moduleOnlyDependsOnAllowedModules(String)[13]",
+     "status": "passed"
+    },
+    {
+     "name": "moduleOnlyDependsOnAllowedModules(String)[14]",
+     "status": "passed"
+    },
+    {
+     "name": "moduleOnlyDependsOnAllowedModules(String)[15]",
+     "status": "passed"
+    },
+    {
+     "name": "moduleOnlyDependsOnAllowedModules(String)[16]",
+     "status": "passed"
+    },
+    {
+     "name": "moduleOnlyDependsOnAllowedModules(String)[17]",
+     "status": "passed"
+    },
+    {
+     "name": "moduleOnlyDependsOnAllowedModules(String)[18]",
+     "status": "passed"
+    },
+    {
+     "name": "moduleOnlyDependsOnAllowedModules(String)[19]",
+     "status": "passed"
+    },
+    {
+     "name": "moduleOnlyDependsOnAllowedModules(String)[20]",
+     "status": "passed"
+    },
+    {
+     "name": "moduleOnlyDependsOnAllowedModules(String)[21]",
+     "status": "passed"
+    },
+    {
+     "name": "moduleOnlyDependsOnAllowedModules(String)[22]",
+     "status": "passed"
+    },
+    {
+     "name": "moduleOnlyDependsOnAllowedModules(String)[23]",
+     "status": "passed"
+    },
+    {
+     "name": "moduleOnlyDependsOnAllowedModules(String)[24]",
+     "status": "passed"
+    },
+    {
+     "name": "privateSubpackagesAreNotUsedByOtherModules(String)[1]",
+     "status": "passed"
+    },
+    {
+     "name": "privateSubpackagesAreNotUsedByOtherModules(String)[2]",
+     "status": "passed"
+    },
+    {
+     "name": "privateSubpackagesAreNotUsedByOtherModules(String)[3]",
+     "status": "passed"
+    },
+    {
+     "name": "privateSubpackagesAreNotUsedByOtherModules(String)[4]",
+     "status": "passed"
+    },
+    {
+     "name": "privateSubpackagesAreNotUsedByOtherModules(String)[5]",
+     "status": "passed"
+    },
+    {
+     "name": "privateSubpackagesAreNotUsedByOtherModules(String)[6]",
+     "status": "passed"
+    },
+    {
+     "name": "privateSubpackagesAreNotUsedByOtherModules(String)[7]",
+     "status": "passed"
+    },
+    {
+     "name": "privateSubpackagesAreNotUsedByOtherModules(String)[8]",
+     "status": "passed"
+    },
+    {
+     "name": "privateSubpackagesAreNotUsedByOtherModules(String)[9]",
+     "status": "passed"
+    },
+    {
+     "name": "privateSubpackagesAreNotUsedByOtherModules(String)[10]",
+     "status": "passed"
+    },
+    {
+     "name": "privateSubpackagesAreNotUsedByOtherModules(String)[11]",
+     "status": "passed"
+    },
+    {
+     "name": "privateSubpackagesAreNotUsedByOtherModules(String)[12]",
+     "status": "passed"
+    },
+    {
+     "name": "privateSubpackagesAreNotUsedByOtherModules(String)[13]",
+     "status": "passed"
+    },
+    {
+     "name": "privateSubpackagesAreNotUsedByOtherModules(String)[14]",
+     "status": "passed"
+    },
+    {
+     "name": "privateSubpackagesAreNotUsedByOtherModules(String)[15]",
+     "status": "passed"
+    },
+    {
+     "name": "privateSubpackagesAreNotUsedByOtherModules(String)[16]",
+     "status": "passed"
+    },
+    {
+     "name": "privateSubpackagesAreNotUsedByOtherModules(String)[17]",
+     "status": "passed"
+    },
+    {
+     "name": "privateSubpackagesAreNotUsedByOtherModules(String)[18]",
+     "status": "passed"
+    },
+    {
+     "name": "privateSubpackagesAreNotUsedByOtherModules(String)[19]",
+     "status": "passed"
+    },
+    {
+     "name": "privateSubpackagesAreNotUsedByOtherModules(String)[20]",
+     "status": "passed"
+    },
+    {
+     "name": "privateSubpackagesAreNotUsedByOtherModules(String)[21]",
+     "status": "passed"
+    },
+    {
+     "name": "privateSubpackagesAreNotUsedByOtherModules(String)[22]",
+     "status": "passed"
+    },
+    {
+     "name": "privateSubpackagesAreNotUsedByOtherModules(String)[23]",
+     "status": "passed"
+    }
+   ]
+  },
+  "backend:NotificationTopicsTest": {
+   "kind": "unit",
+   "file": "backend/target/surefire-reports/TEST-com.qai.notifications.NotificationTopicsTest.xml",
+   "tests": 7,
+   "passed": 7,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "scheduledExplorationResultsAreScheduledResults",
+     "status": "passed"
+    },
+    {
+     "name": "jobFailuresAndBudgetExhaustion",
+     "status": "passed"
+    },
+    {
+     "name": "backoffDoublesAndIsCapped",
+     "status": "passed"
+    },
+    {
+     "name": "topicsAreValidatedAndDeduplicated",
+     "status": "passed"
+    },
+    {
+     "name": "signatureIsHmacSha256OverTimestampAndBody",
+     "status": "passed"
+    },
+    {
+     "name": "maintenanceAndRepositoryEventsOnlyWhenNotable",
+     "status": "passed"
+    },
+    {
+     "name": "executionResultsMapToCompletionFailureAndScheduleTopics",
+     "status": "passed"
+    }
+   ]
+  },
+  "backend:ObservabilityIT": {
+   "kind": "integration",
+   "file": "backend/target/failsafe-reports/TEST-com.qai.it.ObservabilityIT.xml",
+   "tests": 8,
+   "passed": 8,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "emptyProjectShowsZerosNotFabricatedNumbers",
+     "status": "passed"
+    },
+    {
+     "name": "streamDeliversEventsInOrderAndResumesFromLastEventId",
+     "status": "passed"
+    },
+    {
+     "name": "workerEventsAreSanitizedAndOnlyAcceptedFromTheLeaseHolder",
+     "status": "passed"
+    },
+    {
+     "name": "sequenceNumbersAreGapFreeAndUniqueUnderConcurrentAppends",
+     "status": "passed"
+    },
+    {
+     "name": "projectsAreIsolatedAndAnonymousCallsRejected",
+     "status": "passed"
+    },
+    {
+     "name": "studioRecordsAQueuedJobThatWaitsForACapableWorker",
+     "status": "passed"
+    },
+    {
+     "name": "streamEndsWhenMembershipIsRevoked",
+     "status": "passed"
+    },
+    {
+     "name": "historyPagesAreOrderedAndMatchTheContract",
+     "status": "passed"
+    }
+   ]
+  },
+  "backend:ProductionReadinessIT": {
+   "kind": "integration",
+   "file": "backend/target/failsafe-reports/TEST-com.qai.it.ProductionReadinessIT.xml",
+   "tests": 3,
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "notableEventsBecomeSignedWebhooksAndInAppNotifications",
+     "status": "passed"
+    },
+    {
+     "name": "schedulesCoverKindsOneTimeRunsMissedOccurrencesAndPause",
+     "status": "passed"
+    },
+    {
+     "name": "insightsLabelMeasuredAndEstimatedSections",
+     "status": "passed"
+    }
+   ]
+  },
+  "backend:RequirementParsersTest": {
+   "kind": "unit",
+   "file": "backend/target/surefire-reports/TEST-com.qai.generation.RequirementParsersTest.xml",
+   "tests": 5,
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "csvNeedsTitleAndMapsKinds",
+     "status": "passed"
+    },
+    {
+     "name": "businessRulesAndEmptyText",
+     "status": "passed"
+    },
+    {
+     "name": "openApiRejectsNonSpecsAndYamlBombs",
+     "status": "passed"
+    },
+    {
+     "name": "markdownStoriesWithGherkinCriteria",
+     "status": "passed"
+    },
+    {
+     "name": "openApiYamlAndJson",
+     "status": "passed"
+    }
+   ]
+  },
+  "backend:RetryPolicyTest": {
+   "kind": "unit",
+   "file": "backend/target/surefire-reports/TEST-com.qai.orchestration.RetryPolicyTest.xml",
+   "tests": 4,
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "isCappedAtMax",
+     "status": "passed"
+    },
+    {
+     "name": "treatsNonPositiveAttemptsAsFirst",
+     "status": "passed"
+    },
+    {
+     "name": "doublesPerAttemptWithinTheJitterBand",
+     "status": "passed"
+    },
+    {
+     "name": "rejectsInvalidConfiguration",
+     "status": "passed"
+    }
+   ]
+  },
+  "backend:RouteKeysTest": {
+   "kind": "unit",
+   "file": "backend/target/surefire-reports/TEST-com.qai.discovery.RouteKeysTest.xml",
+   "tests": 6,
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "urlsOfOneLogicalPageShareARouteKey",
+     "status": "passed"
+    },
+    {
+     "name": "detailRoutesAreRecognised",
+     "status": "passed"
+    },
+    {
+     "name": "readableSegmentsAreNotIds",
+     "status": "passed"
+    },
+    {
+     "name": "clientSideRoutesAreKept",
+     "status": "passed"
+    },
+    {
+     "name": "canonicalUrlDropsUserInfoDefaultPortAndAnchors",
+     "status": "passed"
+    },
+    {
+     "name": "slugsAreLowercaseUnderscoreNames",
+     "status": "passed"
+    }
+   ]
+  },
+  "backend:S3StorageIT": {
+   "kind": "integration",
+   "file": "backend/target/failsafe-reports/TEST-com.qai.it.S3StorageIT.xml",
+   "tests": 2,
+   "passed": 2,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "treeAreasStayOnTheLocalFilesystem",
+     "status": "passed"
+    },
+    {
+     "name": "objectAreasLiveInTheBucketWithLocalSemantics",
+     "status": "passed"
+    }
+   ]
+  },
+  "backend:S3StoragePropertiesTest": {
+   "kind": "unit",
+   "file": "backend/target/surefire-reports/TEST-com.qai.artifacts.storage.s3.S3StoragePropertiesTest.xml",
+   "tests": 3,
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "defaultsAndPrefixNormalization",
+     "status": "passed"
+    },
+    {
+     "name": "onlyImmutableObjectAreasGoToTheBucket",
+     "status": "passed"
+    },
+    {
+     "name": "rejectsUnsafePrefixes",
+     "status": "passed"
+    }
+   ]
+  },
+  "backend:ScheduleCronTest": {
+   "kind": "unit",
+   "file": "backend/target/surefire-reports/TEST-com.qai.scheduling.ScheduleCronTest.xml",
+   "tests": 4,
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "normalizesFiveFieldCron",
+     "status": "passed"
+    },
+    {
+     "name": "anOccurrenceIsMissedOnlyAfterTheGracePeriod",
+     "status": "passed"
+    },
+    {
+     "name": "rejectsInvalidCron",
+     "status": "passed"
+    },
+    {
+     "name": "computesNextOccurrenceInTheScheduleTimeZone",
+     "status": "passed"
+    }
+   ]
+  },
+  "backend:ScriptPathsTest": {
+   "kind": "unit",
+   "file": "backend/target/surefire-reports/TEST-com.qai.testrepository.ScriptPathsTest.xml",
+   "tests": 16,
+   "passed": 16,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "rejectsEverythingElse(String)[1]",
+     "status": "passed"
+    },
+    {
+     "name": "rejectsEverythingElse(String)[2]",
+     "status": "passed"
+    },
+    {
+     "name": "rejectsEverythingElse(String)[3]",
+     "status": "passed"
+    },
+    {
+     "name": "rejectsEverythingElse(String)[4]",
+     "status": "passed"
+    },
+    {
+     "name": "rejectsEverythingElse(String)[5]",
+     "status": "passed"
+    },
+    {
+     "name": "rejectsEverythingElse(String)[6]",
+     "status": "passed"
+    },
+    {
+     "name": "rejectsEverythingElse(String)[7]",
+     "status": "passed"
+    },
+    {
+     "name": "rejectsEverythingElse(String)[8]",
+     "status": "passed"
+    },
+    {
+     "name": "rejectsEverythingElse(String)[9]",
+     "status": "passed"
+    },
+    {
+     "name": "rejectsEverythingElse(String)[10]",
+     "status": "passed"
+    },
+    {
+     "name": "rejectsEverythingElse(String)[11]",
+     "status": "passed"
+    },
+    {
+     "name": "rejectsEverythingElse(String)[12]",
+     "status": "passed"
+    },
+    {
+     "name": "rejectsEverythingElse(String)[13]",
+     "status": "passed"
+    },
+    {
+     "name": "rejectsEverythingElse(String)[14]",
+     "status": "passed"
+    },
+    {
+     "name": "classifiesTheRepositoryLayout",
+     "status": "passed"
+    },
+    {
+     "name": "directoriesAreLowercaseUnderscoreAndNeverEmpty",
+     "status": "passed"
+    }
+   ]
+  },
+  "backend:ScriptRepositoryIT": {
+   "kind": "integration",
+   "file": "backend/target/failsafe-reports/TEST-com.qai.it.ScriptRepositoryIT.xml",
+   "tests": 2,
+   "passed": 2,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "failedBuildsAndRejectedEditsNeverChangeTheRepository",
+     "status": "passed"
+    },
+    {
+     "name": "generationPublishesAtomicallyAndRegenerationIsIdempotent",
+     "status": "passed"
+    }
+   ]
+  },
+  "backend:SecurityContractConformanceTest": {
+   "kind": "unit",
+   "file": "backend/target/surefire-reports/TEST-com.qai.contracts.SecurityContractConformanceTest.xml",
+   "tests": 7,
+   "passed": 7,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "rbacResponsesMatchSchemas",
+     "status": "passed"
+    },
+    {
+     "name": "authResponsesMatchSchemas",
+     "status": "passed"
+    },
+    {
+     "name": "environmentMatchesSchema",
+     "status": "passed"
+    },
+    {
+     "name": "credentialSchemaHasNoPlaceForSecrets",
+     "status": "passed"
+    },
+    {
+     "name": "projectWithSettingsMatchesSchema",
+     "status": "passed"
+    },
+    {
+     "name": "permissionCatalogMatchesTheContractEnum",
+     "status": "passed"
+    },
+    {
+     "name": "vaultResponsesMatchSchemas",
+     "status": "passed"
+    }
+   ]
+  },
+  "backend:SecurityIT": {
+   "kind": "integration",
+   "file": "backend/target/failsafe-reports/TEST-com.qai.it.SecurityIT.xml",
+   "tests": 17,
+   "passed": 17,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "deactivationRevokesSessionsAndBlocksLogin",
+     "status": "passed"
+    },
+    {
+     "name": "unauthenticatedAndForgedTokensAreRejected",
+     "status": "passed"
+    },
+    {
+     "name": "refreshRotatesAndReuseRevokesTheSession",
+     "status": "passed"
+    },
+    {
+     "name": "permissionsAreEnforcedByTheBackend",
+     "status": "passed"
+    },
+    {
+     "name": "secretsAreRevealedOnlyToTheLeaseHolderAndEveryAccessIsAudited",
+     "status": "passed"
+    },
+    {
+     "name": "secretsAreEncryptedAtRestAndNeverReturned",
+     "status": "passed"
+    },
+    {
+     "name": "secretLikeEnvironmentVariablesAreRefused",
+     "status": "passed"
+    },
+    {
+     "name": "productionMutationIsBlockedByDefaultAndNeedsExplicitApproval",
+     "status": "passed"
+    },
+    {
+     "name": "loginSetsHardenedCookiesAndNeverReturnsTheRefreshToken",
+     "status": "passed"
+    },
+    {
+     "name": "lastProjectAdminCannotBeRemoved",
+     "status": "passed"
+    },
+    {
+     "name": "loginRateLimiterUsesRedisWindows",
+     "status": "passed"
+    },
+    {
+     "name": "environmentUrlsAreCheckedAgainstDomainsAndNetworkPolicy",
+     "status": "passed"
+    },
+    {
+     "name": "failedLoginsAreGenericAndLockTheAccount",
+     "status": "passed"
+    },
+    {
+     "name": "archivedProjectsAreReadOnly",
+     "status": "passed"
+    },
+    {
+     "name": "projectsAreIsolatedFromNonMembers",
+     "status": "passed"
+    },
+    {
+     "name": "securityHeadersArePresent",
+     "status": "passed"
+    },
+    {
+     "name": "logoutEndsTheSessionImmediately",
+     "status": "passed"
+    }
+   ]
+  },
+  "backend:StorageKeyTest": {
+   "kind": "unit",
+   "file": "backend/target/surefire-reports/TEST-com.qai.artifacts.storage.StorageKeyTest.xml",
+   "tests": 28,
+   "passed": 28,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "acceptsSafeRelativeKeys(String)[1]",
+     "status": "passed"
+    },
+    {
+     "name": "acceptsSafeRelativeKeys(String)[2]",
+     "status": "passed"
+    },
+    {
+     "name": "acceptsSafeRelativeKeys(String)[3]",
+     "status": "passed"
+    },
+    {
+     "name": "acceptsSafeRelativeKeys(String)[4]",
+     "status": "passed"
+    },
+    {
+     "name": "acceptsSafeRelativeKeys(String)[5]",
+     "status": "passed"
+    },
+    {
+     "name": "rejectsUnsafeKeys(String)[1]",
+     "status": "passed"
+    },
+    {
+     "name": "rejectsUnsafeKeys(String)[2]",
+     "status": "passed"
+    },
+    {
+     "name": "rejectsUnsafeKeys(String)[3]",
+     "status": "passed"
+    },
+    {
+     "name": "rejectsUnsafeKeys(String)[4]",
+     "status": "passed"
+    },
+    {
+     "name": "rejectsUnsafeKeys(String)[5]",
+     "status": "passed"
+    },
+    {
+     "name": "rejectsUnsafeKeys(String)[6]",
+     "status": "passed"
+    },
+    {
+     "name": "rejectsUnsafeKeys(String)[7]",
+     "status": "passed"
+    },
+    {
+     "name": "rejectsUnsafeKeys(String)[8]",
+     "status": "passed"
+    },
+    {
+     "name": "rejectsUnsafeKeys(String)[9]",
+     "status": "passed"
+    },
+    {
+     "name": "rejectsUnsafeKeys(String)[10]",
+     "status": "passed"
+    },
+    {
+     "name": "rejectsUnsafeKeys(String)[11]",
+     "status": "passed"
+    },
+    {
+     "name": "rejectsUnsafeKeys(String)[12]",
+     "status": "passed"
+    },
+    {
+     "name": "rejectsUnsafeKeys(String)[13]",
+     "status": "passed"
+    },
+    {
+     "name": "rejectsUnsafeKeys(String)[14]",
+     "status": "passed"
+    },
+    {
+     "name": "rejectsUnsafeKeys(String)[15]",
+     "status": "passed"
+    },
+    {
+     "name": "rejectsUnsafeKeys(String)[16]",
+     "status": "passed"
+    },
+    {
+     "name": "rejectsUnsafeKeys(String)[17]",
+     "status": "passed"
+    },
+    {
+     "name": "rejectsUnsafeKeys(String)[18]",
+     "status": "passed"
+    },
+    {
+     "name": "rejectsUnsafeKeys(String)[19]",
+     "status": "passed"
+    },
+    {
+     "name": "rejectsUnsafeKeys(String)[20]",
+     "status": "passed"
+    },
+    {
+     "name": "rejectsKeysThatAreTooDeep(int)[1]",
+     "status": "passed"
+    },
+    {
+     "name": "rejectsKeysThatAreTooDeep(int)[2]",
+     "status": "passed"
+    },
+    {
+     "name": "rejectsNull",
+     "status": "passed"
+    }
+   ]
+  },
+  "backend:TestCaseRulesTest": {
+   "kind": "unit",
+   "file": "backend/target/surefire-reports/TEST-com.qai.testcases.TestCaseRulesTest.xml",
+   "tests": 8,
+   "passed": 8,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "normalizeTrimsRenumbersDedupesAndDerivesExecutable",
+     "status": "passed"
+    },
+    {
+     "name": "unverifiedExpectationsAreNeverExecutable",
+     "status": "passed"
+    },
+    {
+     "name": "refsKeepTheirKindAndId",
+     "status": "passed"
+    },
+    {
+     "name": "fingerprintIgnoresFormattingButNotIntent",
+     "status": "passed"
+    },
+    {
+     "name": "similarityIsJaccardOverContentTokens",
+     "status": "passed"
+    },
+    {
+     "name": "lifecycleGuardsNeverMarkIncompleteCasesAutomated",
+     "status": "passed"
+    },
+    {
+     "name": "validateRejectsUnknownEnumsAndMissingSteps",
+     "status": "passed"
+    },
+    {
+     "name": "contentHashIsStableAcrossCalls",
+     "status": "passed"
+    }
+   ]
+  },
+  "backend:UrlPolicyTest": {
+   "kind": "unit",
+   "file": "backend/target/surefire-reports/TEST-com.qai.common.net.UrlPolicyTest.xml",
+   "tests": 24,
+   "passed": 24,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "rejectsBadSchemesUserInfoAndGarbage(String)[1]",
+     "status": "passed"
+    },
+    {
+     "name": "rejectsBadSchemesUserInfoAndGarbage(String)[2]",
+     "status": "passed"
+    },
+    {
+     "name": "rejectsBadSchemesUserInfoAndGarbage(String)[3]",
+     "status": "passed"
+    },
+    {
+     "name": "rejectsBadSchemesUserInfoAndGarbage(String)[4]",
+     "status": "passed"
+    },
+    {
+     "name": "rejectsBadSchemesUserInfoAndGarbage(String)[5]",
+     "status": "passed"
+    },
+    {
+     "name": "rejectsBadSchemesUserInfoAndGarbage(String)[6]",
+     "status": "passed"
+    },
+    {
+     "name": "neverAllowsLoopbackLinkLocalOrMetadataEvenWhenAllowlisted(String)[1]",
+     "status": "passed"
+    },
+    {
+     "name": "neverAllowsLoopbackLinkLocalOrMetadataEvenWhenAllowlisted(String)[2]",
+     "status": "passed"
+    },
+    {
+     "name": "neverAllowsLoopbackLinkLocalOrMetadataEvenWhenAllowlisted(String)[3]",
+     "status": "passed"
+    },
+    {
+     "name": "neverAllowsLoopbackLinkLocalOrMetadataEvenWhenAllowlisted(String)[4]",
+     "status": "passed"
+    },
+    {
+     "name": "neverAllowsLoopbackLinkLocalOrMetadataEvenWhenAllowlisted(String)[5]",
+     "status": "passed"
+    },
+    {
+     "name": "neverAllowsLoopbackLinkLocalOrMetadataEvenWhenAllowlisted(String)[6]",
+     "status": "passed"
+    },
+    {
+     "name": "neverAllowsLoopbackLinkLocalOrMetadataEvenWhenAllowlisted(String)[7]",
+     "status": "passed"
+    },
+    {
+     "name": "neverAllowsLoopbackLinkLocalOrMetadataEvenWhenAllowlisted(String)[8]",
+     "status": "passed"
+    },
+    {
+     "name": "neverAllowsLoopbackLinkLocalOrMetadataEvenWhenAllowlisted(String)[9]",
+     "status": "passed"
+    },
+    {
+     "name": "neverAllowsLoopbackLinkLocalOrMetadataEvenWhenAllowlisted(String)[10]",
+     "status": "passed"
+    },
+    {
+     "name": "neverAllowsLoopbackLinkLocalOrMetadataEvenWhenAllowlisted(String)[11]",
+     "status": "passed"
+    },
+    {
+     "name": "acceptsPublicHostInAllowedDomains",
+     "status": "passed"
+    },
+    {
+     "name": "cidrParsingAndMatching",
+     "status": "passed"
+    },
+    {
+     "name": "domainPatternsAreNormalizedAndValidated",
+     "status": "passed"
+    },
+    {
+     "name": "rejectsHostOutsideAllowedDomains",
+     "status": "passed"
+    },
+    {
+     "name": "wildcardDoesNotMatchApexOrLookalike",
+     "status": "passed"
+    },
+    {
+     "name": "redirectsAreValidatedLikeUrls",
+     "status": "passed"
+    },
+    {
+     "name": "privateAddressNeedsAdministratorApproval",
+     "status": "passed"
+    }
+   ]
+  },
+  "node:ai-engine/test/adapters.test.ts": {
+   "kind": "node",
+   "file": "ai-engine/test/adapters.test.ts",
+   "tests": 6,
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "AnthropicAdapter > streams a structured answer and maps usage",
+     "status": "passed"
+    },
+    {
+     "name": "AnthropicAdapter > maps 429 with Retry-After to a retryable RATE_LIMITED error",
+     "status": "passed"
+    },
+    {
+     "name": "OpenAiAdapter > sends a strict JSON schema and maps cached tokens",
+     "status": "passed"
+    },
+    {
+     "name": "OpenAiAdapter > maps authentication failures to a non-retryable error",
+     "status": "passed"
+    },
+    {
+     "name": "GeminiAdapter > returns text without thought parts and counts thinking as output",
+     "status": "passed"
+    },
+    {
+     "name": "GeminiAdapter > maps 503 to OVERLOADED",
+     "status": "passed"
+    }
+   ]
+  },
+  "node:ai-engine/test/gateway.test.ts": {
+   "kind": "node",
+   "file": "ai-engine/test/gateway.test.ts",
+   "tests": 19,
+   "passed": 19,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "AiGateway > lets many agents share one provider key (revealed once per job)",
+     "status": "passed"
+    },
+    {
+     "name": "AiGateway > picks the model by tier from configuration (no hard-coded ids)",
+     "status": "passed"
+    },
+    {
+     "name": "AiGateway > respects rate limits: honours Retry-After with jittered backoff and reports the retry",
+     "status": "passed"
+    },
+    {
+     "name": "AiGateway > gives up after the bounded number of retries",
+     "status": "passed"
+    },
+    {
+     "name": "AiGateway > stops safely when the budget is exhausted: no provider request is sent",
+     "status": "passed"
+    },
+    {
+     "name": "AiGateway > rejects invalid outputs after one repair attempt",
+     "status": "passed"
+    },
+    {
+     "name": "AiGateway > accepts a repaired output and never accepts non-JSON",
+     "status": "passed"
+    },
+    {
+     "name": "AiGateway > falls back only when the project enabled it, in policy order",
+     "status": "passed"
+    },
+    {
+     "name": "AiGateway > does not fall back on errors caused by the request itself",
+     "status": "passed"
+    },
+    {
+     "name": "AiGateway > propagates cancellation to the active provider request and releases its reservation",
+     "status": "passed"
+    },
+    {
+     "name": "AiGateway > serves identical requests from the cache and de-duplicates concurrent ones",
+     "status": "passed"
+    },
+    {
+     "name": "AiGateway > enforces the provider concurrency limit across agents",
+     "status": "passed"
+    },
+    {
+     "name": "AiGateway > rejects tool calls the agent was not offered",
+     "status": "passed"
+    },
+    {
+     "name": "AiGateway > fails with NO_PROVIDER when nothing is configured",
+     "status": "passed"
+    },
+    {
+     "name": "resilience primitives > opens the circuit after consecutive provider faults and half-opens after the cooldown",
+     "status": "passed"
+    },
+    {
+     "name": "resilience primitives > bounds backoff and lets Retry-After win",
+     "status": "passed"
+    },
+    {
+     "name": "resilience primitives > semaphore waiters can be aborted",
+     "status": "passed"
+    },
+    {
+     "name": "schemas > strips size bounds for providers but keeps them in the local contract",
+     "status": "passed"
+    },
+    {
+     "name": "schemas > parses fenced JSON and rejects prose",
+     "status": "passed"
+    }
+   ]
+  },
+  "node:ai-engine/test/generation.test.ts": {
+   "kind": "node",
+   "file": "ai-engine/test/generation.test.ts",
+   "tests": 11,
+   "passed": 11,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "evidence rules > are deterministic: the same evidence yields identical drafts",
+     "status": "passed"
+    },
+    {
+     "name": "evidence rules > cite evidence and separate observed facts from inferred behaviour",
+     "status": "passed"
+    },
+    {
+     "name": "evidence rules > report a story without acceptance criteria as a gap",
+     "status": "passed"
+    },
+    {
+     "name": "evidence rules > read one-line Given/When/Then criteria without splitting prose",
+     "status": "passed"
+    },
+    {
+     "name": "evidence rules > are filtered by category, scenario type and the case limit",
+     "status": "passed"
+    },
+    {
+     "name": "design agents > are selected from the request or from the evidence",
+     "status": "passed"
+    },
+    {
+     "name": "design agents > outputs are mapped without inventing modules or references",
+     "status": "passed"
+    },
+    {
+     "name": "generation handler > submits evidence-rule drafts without AI when useAi is false",
+     "status": "passed"
+    },
+    {
+     "name": "generation handler > splits large runs into batches of at most 100 drafts",
+     "status": "passed"
+    },
+    {
+     "name": "generation handler > continues with evidence rules when no AI provider is usable",
+     "status": "passed"
+    },
+    {
+     "name": "generation handler > runs the selected design agents and submits their drafts",
+     "status": "passed"
+    }
+   ]
+  },
+  "node:ai-engine/test/handler.test.ts": {
+   "kind": "node",
+   "file": "ai-engine/test/handler.test.ts",
+   "tests": 6,
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "orchestration handler > crawls, runs the agent pipeline on one shared key and consolidates the result",
+     "status": "passed"
+    },
+    {
+     "name": "orchestration handler > runs application discovery for Studio explorations with the environment's options",
+     "status": "passed"
+    },
+    {
+     "name": "orchestration handler > recovers after a restart: finished tasks are not run again",
+     "status": "passed"
+    },
+    {
+     "name": "orchestration handler > stops sending AI requests once the budget is exhausted",
+     "status": "passed"
+    },
+    {
+     "name": "orchestration handler > propagates cancellation to the child crawl job",
+     "status": "passed"
+    },
+    {
+     "name": "orchestration handler > refuses to run without a usable provider",
+     "status": "passed"
+    }
+   ]
+  },
+  "node:ai-engine/test/live-provider.test.ts": {
+   "kind": "node",
+   "file": "ai-engine/test/live-provider.test.ts",
+   "tests": 1,
+   "passed": 0,
+   "failed": 0,
+   "skipped": 1,
+   "cases": [
+    {
+     "name": "live provider smoke > returns schema-shaped JSON with usage",
+     "status": "skipped"
+    }
+   ]
+  },
+  "node:ai-engine/test/orchestrator.test.ts": {
+   "kind": "node",
+   "file": "ai-engine/test/orchestrator.test.ts",
+   "tests": 14,
+   "passed": 14,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "planner > derives the agents from the requested categories, wired by declared upstream",
+     "status": "passed"
+    },
+    {
+     "name": "planner > accepts a valid AI plan and adds the missing discovery node",
+     "status": "passed"
+    },
+    {
+     "name": "planner > rejects cyclic, recursive or disallowed AI plans and falls back to the deterministic plan",
+     "status": "passed"
+    },
+    {
+     "name": "planner > never allows the orchestrator as a task and bounds the plan size",
+     "status": "passed"
+    },
+    {
+     "name": "planner > normalizes untrusted job payloads",
+     "status": "passed"
+    },
+    {
+     "name": "runGraph > runs independent tasks concurrently and makes dependent tasks wait",
+     "status": "passed"
+    },
+    {
+     "name": "runGraph > bounds parallelism",
+     "status": "passed"
+    },
+    {
+     "name": "runGraph > skips tasks whose required input failed but runs those with optional inputs",
+     "status": "passed"
+    },
+    {
+     "name": "runGraph > propagates cancellation to running tasks and cancels the rest",
+     "status": "passed"
+    },
+    {
+     "name": "runGraph > stops the job when a task requests it (budget exhausted)",
+     "status": "passed"
+    },
+    {
+     "name": "runGraph > does not rerun tasks recovered as finished",
+     "status": "passed"
+    },
+    {
+     "name": "prompt-injection hygiene > redacts secrets and neutralizes the data delimiter",
+     "status": "passed"
+    },
+    {
+     "name": "prompt-injection hygiene > bounds every data block and only includes the agent's declared context",
+     "status": "passed"
+    },
+    {
+     "name": "prompt-injection hygiene > compacts crawl endpoints into routes without query strings",
+     "status": "passed"
+    }
+   ]
+  },
+  "node:ai-engine/test/scripts.test.ts": {
+   "kind": "node",
+   "file": "ai-engine/test/scripts.test.ts",
+   "tests": 5,
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "script-authoring agent > is a dedicated agent: never planned by orchestration jobs",
+     "status": "passed"
+    },
+    {
+     "name": "script-authoring agent > sends only the case fields the model needs, with the previous diagnostics",
+     "status": "passed"
+    },
+    {
+     "name": "script-authoring agent > accepts bodies only for asked cases, once each, within bounds",
+     "status": "passed"
+    },
+    {
+     "name": "script-authoring agent > posts no bodies with NO_PROVIDER when no AI provider is usable",
+     "status": "passed"
+    },
+    {
+     "name": "script-authoring agent > authors in bounded chunks and posts the bodies once",
+     "status": "passed"
+    }
+   ]
+  },
+  "node:automation-engine/test/browser-check.test.ts": {
+   "kind": "node",
+   "file": "automation-engine/test/browser-check.test.ts",
+   "tests": 1,
+   "passed": 1,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "browserCheckHandler (real Chromium) > renders a local page in headless Chromium",
+     "status": "passed"
+    }
+   ]
+  },
+  "node:automation-engine/test/crawl.test.ts": {
+   "kind": "node",
+   "file": "automation-engine/test/crawl.test.ts",
+   "tests": 3,
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "crawlHandler (real Chromium) > maps same-origin pages read-only within the depth limit and never leaks values",
+     "status": "passed"
+    },
+    {
+     "name": "crawlHandler (real Chromium) > refuses a start URL the network policy blocks",
+     "status": "passed"
+    },
+    {
+     "name": "crawlHandler (real Chromium) > stops at the page limit and reports truncation",
+     "status": "passed"
+    }
+   ]
+  },
+  "node:automation-engine/test/discovery-policy.test.ts": {
+   "kind": "node",
+   "file": "automation-engine/test/discovery-policy.test.ts",
+   "tests": 9,
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "link policy > follows plain same-origin links only",
+     "status": "passed"
+    },
+    {
+     "name": "link policy > does not trust GET: URLs and labels naming state changes are blocked",
+     "status": "passed"
+    },
+    {
+     "name": "link policy > applies environment deny patterns and skips downloads",
+     "status": "passed"
+    },
+    {
+     "name": "control policy (reveal-only clicks) > clicks tabs, disclosures, menus and dialog openers",
+     "status": "passed"
+    },
+    {
+     "name": "control policy (reveal-only clicks) > never clicks submits, action buttons or unknown controls",
+     "status": "passed"
+    },
+    {
+     "name": "routes > templates ids and keeps client routes",
+     "status": "passed"
+    },
+    {
+     "name": "redaction > removes secrets and personal data, keeps structure",
+     "status": "passed"
+    },
+    {
+     "name": "session handling > detects expired persistent cookies; session cookies count as live",
+     "status": "passed"
+    },
+    {
+     "name": "session handling > lets only sign-in endpoints write during automated sign-in",
+     "status": "passed"
+    }
+   ]
+  },
+  "node:automation-engine/test/discovery.test.ts": {
+   "kind": "node",
+   "file": "automation-engine/test/discovery.test.ts",
+   "tests": 12,
+   "passed": 12,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "discovery on Chromium (sample app) > signs in, maps nested modules from navigation and breadcrumbs, one page per route",
+     "status": "passed"
+    },
+    {
+     "name": "discovery on Chromium (sample app) > never follows or clicks state-changing actions and blocks writes",
+     "status": "passed"
+    },
+    {
+     "name": "discovery on Chromium (sample app) > records components, validation attributes and API shapes without values",
+     "status": "passed"
+    },
+    {
+     "name": "discovery on Chromium (sample app) > captures redacted, hash-verified evidence",
+     "status": "passed"
+    },
+    {
+     "name": "discovery on Chromium (sample app) > runs roles in isolated contexts: the viewer sees no administration and gets access denied",
+     "status": "passed"
+    },
+    {
+     "name": "discovery on Chromium (sample app) > stops at MFA instead of bypassing it",
+     "status": "passed"
+    },
+    {
+     "name": "discovery on Chromium (sample app) > reuses a valid stored session and rejects an expired one",
+     "status": "passed"
+    },
+    {
+     "name": "discovery on Chromium (sample app) > refuses a manual sign-in on a worker that cannot show a browser",
+     "status": "passed"
+    },
+    {
+     "name": "discovery on Chromium (sample app) > cancels promptly and releases the browser context",
+     "status": "passed"
+    },
+    {
+     "name": "discovery on Chromium (sample app) > emulates mobile devices and runs anonymously against a public start page",
+     "status": "passed"
+    },
+    {
+     "name": "discovery on FIREFOX > signs in and maps pages headless without writes",
+     "status": "passed"
+    },
+    {
+     "name": "discovery on WEBKIT > signs in and maps pages headless without writes",
+     "status": "passed"
+    }
+   ]
+  },
+  "node:automation-engine/test/execution-orphans.test.ts": {
+   "kind": "node",
+   "file": "automation-engine/test/execution-orphans.test.ts",
+   "tests": 1,
+   "passed": 1,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "process executor after a worker crash > ends the test runner and its test worker when the automation worker is SIGKILLed",
+     "status": "passed"
+    }
+   ]
+  },
+  "node:automation-engine/test/execution-plan.test.ts": {
+   "kind": "node",
+   "file": "automation-engine/test/execution-plan.test.ts",
+   "tests": 15,
+   "passed": 15,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "selection > matches case tags exactly (@TC-1 never selects @TC-12)",
+     "status": "passed"
+    },
+    {
+     "name": "selection > runs every test of the files without a grep and puts blocked and serial cases aside",
+     "status": "passed"
+    },
+    {
+     "name": "selection > re-runs exactly the failed keys",
+     "status": "passed"
+    },
+    {
+     "name": "selection > derives stable keys from project, path and title path",
+     "status": "passed"
+    },
+    {
+     "name": "shards and waves > assigns every file unit to exactly one shard, deterministically and balanced",
+     "status": "passed"
+    },
+    {
+     "name": "shards and waves > weights files by historical durations",
+     "status": "passed"
+    },
+    {
+     "name": "shards and waves > splits a shard into waves of whole files",
+     "status": "passed"
+    },
+    {
+     "name": "shards and waves > writes exact test-list lines and refuses titles containing the separator",
+     "status": "passed"
+    },
+    {
+     "name": "outcomes > keeps retries distinct: failed then passed is FLAKY",
+     "status": "passed"
+    },
+    {
+     "name": "run config > maps targets to engines, channels and device emulation",
+     "status": "passed"
+    },
+    {
+     "name": "safety helpers > forbids loopback, link-local, metadata and multicast addresses",
+     "status": "passed"
+    },
+    {
+     "name": "safety helpers > sanitizes errors: ANSI codes, workspace paths and secrets",
+     "status": "passed"
+    },
+    {
+     "name": "egress proxy > forwards allowed origins to the pinned address with the original Host",
+     "status": "passed"
+    },
+    {
+     "name": "egress proxy > blocks every other origin, including loopback and IP literals",
+     "status": "passed"
+    },
+    {
+     "name": "egress proxy > tunnels CONNECT only to allowed host:port",
+     "status": "passed"
+    }
+   ]
+  },
+  "node:automation-engine/test/execution.test.ts": {
+   "kind": "node",
+   "file": "automation-engine/test/execution.test.ts",
+   "tests": 5,
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "execution in local process isolation > runs generated specs on every installed engine and device, keeping retries apart from final outcomes",
+     "status": "passed"
+    },
+    {
+     "name": "execution in local process isolation > merges the shards' blob reports into HTML, JSON and JUnit",
+     "status": "passed"
+    },
+    {
+     "name": "execution in local process isolation > splits the work across shards without overlap and filters by case tag",
+     "status": "passed"
+    },
+    {
+     "name": "execution in local process isolation > cancels gracefully: no new waves start, running tests get the grace period, the rest are not run",
+     "status": "passed"
+    },
+    {
+     "name": "execution in container isolation > runs the same specs non-root in a read-only container whose only way out is the egress proxy",
+     "status": "passed"
+    }
+   ]
+  },
+  "node:automation-engine/test/scripts.test.ts": {
+   "kind": "node",
+   "file": "automation-engine/test/scripts.test.ts",
+   "tests": 15,
+   "passed": 15,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "repository paths > classifies the layout and rejects anything else",
+     "status": "passed"
+    },
+    {
+     "name": "repository paths > builds and resolves relative imports inside the repository only",
+     "status": "passed"
+    },
+    {
+     "name": "renderer > opens the dialog that hides a field before asserting it, and never asserts a hidden field blind",
+     "status": "passed"
+    },
+    {
+     "name": "renderer > prefers semantic targets and refuses positional CSS",
+     "status": "passed"
+    },
+    {
+     "name": "renderer > renders deterministically, groups by file and leaves scenarios without a renderer for authoring",
+     "status": "passed"
+    },
+    {
+     "name": "renderer > keeps manual files and the cases they automate",
+     "status": "passed"
+    },
+    {
+     "name": "renderer > accepts only bodies that stay inside one test function",
+     "status": "passed"
+    },
+    {
+     "name": "policy > rejects unsafe or flaky constructs",
+     "status": "passed"
+    },
+    {
+     "name": "policy > finds hard-coded secrets",
+     "status": "passed"
+    },
+    {
+     "name": "policy > requires exactly one known, unique test case per test",
+     "status": "passed"
+    },
+    {
+     "name": "policy > extracts authored bodies, not rendered ones",
+     "status": "passed"
+    },
+    {
+     "name": "attribution > maps errors to the test they are in, else to the whole generated file, else nothing",
+     "status": "passed"
+    },
+    {
+     "name": "build pipeline > generates a repository that compiles, lints and is discoverable",
+     "status": "passed"
+    },
+    {
+     "name": "build pipeline > rejects a bad authored body and still publishes the rest; carries a published body forward",
+     "status": "passed"
+    },
+    {
+     "name": "build pipeline > rejects an invalid edit as a whole and accepts a valid one",
+     "status": "passed"
+    }
+   ]
+  },
+  "node:automation-engine/test/workspace-cleanup.test.ts": {
+   "kind": "node",
+   "file": "automation-engine/test/workspace-cleanup.test.ts",
+   "tests": 2,
+   "passed": 2,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "stale workspace sweep > removes only workspaces older than the limit and leaves files and fresh ones",
+     "status": "passed"
+    },
+    {
+     "name": "stale workspace sweep > does nothing when the root does not exist",
+     "status": "passed"
+    }
+   ]
+  },
+  "node:contracts/test/contracts.test.ts": {
+   "kind": "node",
+   "file": "packages/contracts/test/contracts.test.ts",
+   "tests": 16,
+   "passed": 16,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "schema catalogue > contains every Phase 1 contract",
+     "status": "passed"
+    },
+    {
+     "name": "schema catalogue > gives every schema a v1 $id matching its file name",
+     "status": "passed"
+    },
+    {
+     "name": "ContractValidator > accepts a valid job envelope",
+     "status": "passed"
+    },
+    {
+     "name": "ContractValidator > rejects non-UTC timestamps",
+     "status": "passed"
+    },
+    {
+     "name": "ContractValidator > rejects unknown properties and unknown queues",
+     "status": "passed"
+    },
+    {
+     "name": "ContractValidator > rejects path traversal in artifact storage keys and script paths",
+     "status": "passed"
+    },
+    {
+     "name": "ContractValidator > validates $defs of the worker protocol",
+     "status": "passed"
+    },
+    {
+     "name": "ContractValidator > validates Phase 10 schedules, notifications and CI gates",
+     "status": "passed"
+    },
+    {
+     "name": "ContractValidator > assert throws a ContractValidationError with issue paths",
+     "status": "passed"
+    },
+    {
+     "name": "ContractValidator > fails loudly for unknown schemas",
+     "status": "passed"
+    },
+    {
+     "name": "job state machine > covers all eight states",
+     "status": "passed"
+    },
+    {
+     "name": "job state machine > matches the JobState enum in common.schema.json",
+     "status": "passed"
+    },
+    {
+     "name": "job state machine > has no transitions out of terminal states",
+     "status": "passed"
+    },
+    {
+     "name": "job state machine > allows the normal lifecycle and rejects shortcuts",
+     "status": "passed"
+    },
+    {
+     "name": "job state machine > only references known states",
+     "status": "passed"
+    },
+    {
+     "name": "stream topology > defines a stream for every Queue enum value",
+     "status": "passed"
+    }
+   ]
+  },
+  "node:frontend/test/ai-config.test.ts": {
+   "kind": "node",
+   "file": "frontend/test/ai-config.test.ts",
+   "tests": 5,
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "AI configuration UI > shows the AI providers page only to provider managers",
+     "status": "passed"
+    },
+    {
+     "name": "AI configuration UI > shows the AI policy tab to members who can read AI usage",
+     "status": "passed"
+    },
+    {
+     "name": "AI configuration UI > treats a provider as usable only when enabled, approved and with an enabled model",
+     "status": "passed"
+    },
+    {
+     "name": "AI configuration UI > builds the policy body: empty budgets clear, USD becomes micros, defaults are dropped",
+     "status": "passed"
+    },
+    {
+     "name": "AI configuration UI > lists all fourteen agents",
+     "status": "passed"
+    }
+   ]
+  },
+  "node:frontend/test/dashboard.test.ts": {
+   "kind": "node",
+   "file": "frontend/test/dashboard.test.ts",
+   "tests": 11,
+   "passed": 11,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "format helpers > returns null instead of a fake percentage when there is nothing to measure",
+     "status": "passed"
+    },
+    {
+     "name": "format helpers > formats durations, compact numbers, relative times and codes",
+     "status": "passed"
+    },
+    {
+     "name": "theme > resolves the system choice from the OS preference",
+     "status": "passed"
+    },
+    {
+     "name": "theme > treats unknown stored values as system",
+     "status": "passed"
+    },
+    {
+     "name": "query > skips empty values and encodes the rest",
+     "status": "passed"
+    },
+    {
+     "name": "job controls > offers only the transitions the backend accepts",
+     "status": "passed"
+    },
+    {
+     "name": "log filter > filters by minimum severity, stage, agent and text",
+     "status": "passed"
+    },
+    {
+     "name": "studio request > omits blank optional fields and trims text",
+     "status": "passed"
+    },
+    {
+     "name": "explorer tree > flattens only expanded branches, with depth",
+     "status": "passed"
+    },
+    {
+     "name": "charts and reports > reports error and timed-out results together and keeps zero segments",
+     "status": "passed"
+    },
+    {
+     "name": "charts and reports > detects an empty window and exports the days unchanged as CSV",
+     "status": "passed"
+    }
+   ]
+  },
+  "node:frontend/test/events.test.ts": {
+   "kind": "node",
+   "file": "frontend/test/events.test.ts",
+   "tests": 12,
+   "passed": 12,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "SseParser > parses events split across chunks, CRLF line ends and multi-line data",
+     "status": "passed"
+    },
+    {
+     "name": "SseParser > ignores heartbeat comments and defaults the event name",
+     "status": "passed"
+    },
+    {
+     "name": "SseParser > strips exactly one leading space after the colon",
+     "status": "passed"
+    },
+    {
+     "name": "EventBuffer > orders by sequence number and drops duplicates",
+     "status": "passed"
+    },
+    {
+     "name": "EventBuffer > keeps only the newest events beyond its capacity",
+     "status": "passed"
+    },
+    {
+     "name": "EventBuffer > is empty after clear",
+     "status": "passed"
+    },
+    {
+     "name": "reconnectDelay > grows exponentially with jitter and is capped",
+     "status": "passed"
+    },
+    {
+     "name": "connectEventStream > builds a project-scoped stream path with optional job and run filters",
+     "status": "passed"
+    },
+    {
+     "name": "connectEventStream > reconnects after the stream ends and resumes with Last-Event-ID",
+     "status": "passed"
+    },
+    {
+     "name": "connectEventStream > stops for good when access is revoked",
+     "status": "passed"
+    },
+    {
+     "name": "connectEventStream > does not retry a rejected stream (401/403/404)",
+     "status": "passed"
+    },
+    {
+     "name": "connectEventStream > reports a gap the server could not replay",
+     "status": "passed"
+    }
+   ]
+  },
+  "node:frontend/test/executions.test.ts": {
+   "kind": "node",
+   "file": "frontend/test/executions.test.ts",
+   "tests": 4,
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "execution helpers > computes the pass rate over executed tests, flaky counting as passed and retries ignored",
+     "status": "passed"
+    },
+    {
+     "name": "execution helpers > maps counts to the result chart: not run with skipped, interrupted as error",
+     "status": "passed"
+    },
+    {
+     "name": "execution helpers > builds selections from free text",
+     "status": "passed"
+    },
+    {
+     "name": "execution helpers > knows which run states are still active",
+     "status": "passed"
+    }
+   ]
+  },
+  "node:frontend/test/health.test.ts": {
+   "kind": "node",
+   "file": "frontend/test/health.test.ts",
+   "tests": 4,
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "summarizeHealth > reads overall status and sorted components",
+     "status": "passed"
+    },
+    {
+     "name": "summarizeHealth > handles responses without details",
+     "status": "passed"
+    },
+    {
+     "name": "summarizeHealth > degrades unknown or malformed input to UNKNOWN",
+     "status": "passed"
+    },
+    {
+     "name": "toneFor > maps statuses to badge tones",
+     "status": "passed"
+    }
+   ]
+  },
+  "node:frontend/test/maintenance.test.ts": {
+   "kind": "node",
+   "file": "frontend/test/maintenance.test.ts",
+   "tests": 5,
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "maintenance helpers > summarizes change counts largest first and says when nothing changed",
+     "status": "passed"
+    },
+    {
+     "name": "maintenance helpers > never presents an inference as confirmed",
+     "status": "passed"
+    },
+    {
+     "name": "maintenance helpers > computes the flaky rate without dividing by zero",
+     "status": "passed"
+    },
+    {
+     "name": "maintenance helpers > offers only person decisions, never an automatic disable",
+     "status": "passed"
+    },
+    {
+     "name": "maintenance helpers > matches protected branches exactly or by prefix pattern",
+     "status": "passed"
+    }
+   ]
+  },
+  "node:frontend/test/navigation.test.ts": {
+   "kind": "node",
+   "file": "frontend/test/navigation.test.ts",
+   "tests": 7,
+   "passed": 7,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "permission-based navigation > defines all seventeen sections",
+     "status": "passed"
+    },
+    {
+     "name": "permission-based navigation > hides project sections until a project with the permission is selected",
+     "status": "passed"
+    },
+    {
+     "name": "permission-based navigation > shows administration only with an admin global permission",
+     "status": "passed"
+    },
+    {
+     "name": "permission-based navigation > filters project tabs by project permissions",
+     "status": "passed"
+    },
+    {
+     "name": "form parsing > parses de-duplicated lists from lines and commas",
+     "status": "passed"
+    },
+    {
+     "name": "form parsing > parses KEY=value variables and keeps '=' inside values",
+     "status": "passed"
+    },
+    {
+     "name": "form parsing > accepts only well-formed one-time tokens from the URL fragment",
+     "status": "passed"
+    }
+   ]
+  },
+  "node:frontend/test/notifications.test.ts": {
+   "kind": "node",
+   "file": "frontend/test/notifications.test.ts",
+   "tests": 7,
+   "passed": 7,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "notification helpers > labels every topic and passes unknown ones through",
+     "status": "passed"
+    },
+    {
+     "name": "notification helpers > maps delivery states to tones",
+     "status": "passed"
+    },
+    {
+     "name": "notification helpers > finds the newest sequence to mark read",
+     "status": "passed"
+    },
+    {
+     "name": "notification helpers > formats percentiles and says when data is missing or sampled",
+     "status": "passed"
+    },
+    {
+     "name": "notification helpers > round-trips one-time schedule instants through datetime-local values",
+     "status": "passed"
+    },
+    {
+     "name": "e-mail channels > splits recipients on commas, semicolons and whitespace and drops duplicates",
+     "status": "passed"
+    },
+    {
+     "name": "e-mail channels > shows the recipients of an e-mail channel and the URL of a webhook",
+     "status": "passed"
+    }
+   ]
+  },
+  "node:frontend/test/scripts.test.ts": {
+   "kind": "node",
+   "file": "frontend/test/scripts.test.ts",
+   "tests": 6,
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "repository tree > nests folders, lists folders before files and keeps every file",
+     "status": "passed"
+    },
+    {
+     "name": "highlighter > is lossless and classifies keywords, strings, comments and numbers",
+     "status": "passed"
+    },
+    {
+     "name": "highlighter > does not treat a URL inside a string as a comment",
+     "status": "passed"
+    },
+    {
+     "name": "line diff > keeps common lines and marks additions and removals with line numbers",
+     "status": "passed"
+    },
+    {
+     "name": "line diff > stays bounded on huge inputs",
+     "status": "passed"
+    },
+    {
+     "name": "diagnostics > filters by file and puts errors first, then by line",
+     "status": "passed"
+    }
+   ]
+  },
+  "node:frontend/test/session.test.ts": {
+   "kind": "node",
+   "file": "frontend/test/session.test.ts",
+   "tests": 9,
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "readCookie > finds a cookie among others and decodes it",
+     "status": "passed"
+    },
+    {
+     "name": "toApiError > prefers detail, keeps code and field errors",
+     "status": "passed"
+    },
+    {
+     "name": "toApiError > handles bodies that are not ApiErrors",
+     "status": "passed"
+    },
+    {
+     "name": "Session > sends the bearer token and keeps it out of logout, which uses the CSRF header",
+     "status": "passed"
+    },
+    {
+     "name": "Session > refreshes once after a 401 and retries the request with the new token",
+     "status": "passed"
+    },
+    {
+     "name": "Session > shares one refresh between concurrent callers (the cookie is single-use)",
+     "status": "passed"
+    },
+    {
+     "name": "Session > refreshes proactively when the access token is about to expire",
+     "status": "passed"
+    },
+    {
+     "name": "Session > signs out when refresh is rejected and surfaces the original 401",
+     "status": "passed"
+    },
+    {
+     "name": "Session > propagates login failures as ApiError without storing a token",
+     "status": "passed"
+    }
+   ]
+  },
+  "node:frontend/test/testcases.test.ts": {
+   "kind": "node",
+   "file": "frontend/test/testcases.test.ts",
+   "tests": 8,
+   "passed": 8,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "case form > round-trips content through the editing form",
+     "status": "passed"
+    },
+    {
+     "name": "case form > parses step and result bases, defaulting expectations to DOCUMENTED",
+     "status": "passed"
+    },
+    {
+     "name": "lifecycle > defines transitions for every status and never leaves ARCHIVED",
+     "status": "passed"
+    },
+    {
+     "name": "lifecycle > lists why a case cannot be marked automated",
+     "status": "passed"
+    },
+    {
+     "name": "display helpers > formats change values",
+     "status": "passed"
+    },
+    {
+     "name": "display helpers > never reports an empty set as covered",
+     "status": "passed"
+    },
+    {
+     "name": "generation source label > never labels rule output as AI output",
+     "status": "passed"
+    },
+    {
+     "name": "generation source label > does not guess before the job reports what ran",
+     "status": "passed"
+    }
+   ]
+  },
+  "node:worker-runtime/test/runtime.test.ts": {
+   "kind": "node",
+   "file": "packages/worker-runtime/test/runtime.test.ts",
+   "tests": 12,
+   "passed": 12,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "loadWorkerConfig > applies defaults and validates",
+     "status": "passed"
+    },
+    {
+     "name": "loadWorkerConfig > fails fast on missing or weak token, bad numbers and unknown queues",
+     "status": "passed"
+    },
+    {
+     "name": "backoffDelay > grows exponentially and is capped",
+     "status": "passed"
+    },
+    {
+     "name": "toErrorInfo > maps error classes to retryability",
+     "status": "passed"
+    },
+    {
+     "name": "parseXRead > parses replies and tolerates malformed entries",
+     "status": "passed"
+    },
+    {
+     "name": "BackendClient > returns the leased job after validating it",
+     "status": "passed"
+    },
+    {
+     "name": "BackendClient > returns null when the job is not leasable",
+     "status": "passed"
+    },
+    {
+     "name": "BackendClient > reports a lost lease on heartbeat 409",
+     "status": "passed"
+    },
+    {
+     "name": "BackendClient > retries 5xx and network errors, then succeeds",
+     "status": "passed"
+    },
+    {
+     "name": "BackendClient > does not retry 4xx and surfaces the error code",
+     "status": "passed"
+    },
+    {
+     "name": "BackendClient > gives up after maxRetries",
+     "status": "passed"
+    },
+    {
+     "name": "BackendClient > rejects backend responses that violate the contract",
+     "status": "passed"
+    }
+   ]
+  },
+  "node:worker-runtime/test/system-handlers.test.ts": {
+   "kind": "node",
+   "file": "packages/worker-runtime/test/system-handlers.test.ts",
+   "tests": 4,
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "systemEchoHandler > reports start and finish events for project jobs only",
+     "status": "passed"
+    },
+    {
+     "name": "systemEchoHandler > echoes the payload",
+     "status": "passed"
+    },
+    {
+     "name": "systemEchoHandler > rejects invalid delays permanently",
+     "status": "passed"
+    },
+    {
+     "name": "systemEchoHandler > stops waiting as soon as the job is aborted and returns a checkpoint",
+     "status": "passed"
+    }
+   ]
+  },
+  "smoke": {
+   "kind": "runtime",
+   "file": "scripts/smoke-test.mjs",
+   "tests": 21,
+   "passed": 21,
+   "failed": 0,
+   "skipped": 0,
+   "cases": [
+    {
+     "name": "liveness and readiness are UP",
+     "status": "passed"
+    },
+    {
+     "name": "public system info",
+     "status": "passed"
+    },
+    {
+     "name": "SSE stream delivers a heartbeat event",
+     "status": "passed"
+    },
+    {
+     "name": "internal API rejects missing token with an ApiError",
+     "status": "passed"
+    },
+    {
+     "name": "unknown job returns 404 ApiError",
+     "status": "passed"
+    },
+    {
+     "name": "invalid submission returns 400 VALIDATION_FAILED",
+     "status": "passed"
+    },
+    {
+     "name": "public API rejects anonymous calls with 401 ApiError",
+     "status": "passed"
+    },
+    {
+     "name": "bootstrap admin signs in (auth-token contract, hardened cookies)",
+     "status": "passed"
+    },
+    {
+     "name": "refresh token rotates (CSRF double-submit enforced)",
+     "status": "passed"
+    },
+    {
+     "name": "project, PROD environment and credential (contracts, masking, policies)",
+     "status": "passed"
+    },
+    {
+     "name": "SSRF guard rejects cloud metadata and loopback targets",
+     "status": "passed"
+    },
+    {
+     "name": "studio request runs on the AI engine: no approved provider -> orchestrator.no_provider, FAILED, streamed in order",
+     "status": "passed"
+    },
+    {
+     "name": "discovery maps the sample app read-only; generation from its evidence is repeatable without duplicates",
+     "status": "passed"
+    },
+    {
+     "name": "archive smoke project, then logout revokes the access token",
+     "status": "passed"
+    },
+    {
+     "name": "both workers are registered",
+     "status": "passed"
+    },
+    {
+     "name": "system.echo round-trip on queue 'ai'",
+     "status": "passed"
+    },
+    {
+     "name": "system.echo round-trip on queue 'automation'",
+     "status": "passed"
+    },
+    {
+     "name": "automation.browser-check runs real headless Chromium",
+     "status": "passed"
+    },
+    {
+     "name": "idempotent submission returns the original job",
+     "status": "passed"
+    },
+    {
+     "name": "cancelling a running job ends in CANCELLED",
+     "status": "passed"
+    },
+    {
+     "name": "OpenAPI documents export (docs/openapi)",
+     "status": "passed"
+    }
+   ]
+  }
+ }
+}

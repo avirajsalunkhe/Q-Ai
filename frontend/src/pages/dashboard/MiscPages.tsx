@@ -31,8 +31,6 @@ const NOT_AVAILABLE = [
     name: "Chat notifications (Slack, Teams)",
     detail: "Run summaries and failure alerts",
   },
-  { name: "CI/CD triggers", detail: "Start executions from a pipeline" },
-  { name: "E-mail", detail: "Activation links and report delivery" },
 ];
 
 function Integrations({ projectId }: { projectId: string }) {
@@ -106,6 +104,37 @@ function Integrations({ projectId }: { projectId: string }) {
               ]}
             />
           )}
+        </Section>
+        <Section title="Pipelines and notifications">
+          <ul className="divide-y divide-border text-sm">
+            <li className="flex items-center justify-between gap-2 py-2">
+              <span>
+                <span className="font-medium">CI/CD</span>
+                <span className="block text-xs text-muted">
+                  Pipelines start runs, poll results and apply the quality gate
+                  with a project CI token (docs/CI.md)
+                </span>
+              </span>
+              <Link
+                className="text-primary underline"
+                to={`/projects/${projectId}?tab=ci`}
+              >
+                CI tokens
+              </Link>
+            </li>
+            <li className="flex items-center justify-between gap-2 py-2">
+              <span>
+                <span className="font-medium">E-mail and webhooks</span>
+                <span className="block text-xs text-muted">
+                  Notification channels; e-mail needs an SMTP server configured
+                  by the administrator
+                </span>
+              </span>
+              <Link className="text-primary underline" to="/notifications">
+                Notifications
+              </Link>
+            </li>
+          </ul>
         </Section>
         <Section title="Other integrations">
           <ul className="divide-y divide-border text-sm">

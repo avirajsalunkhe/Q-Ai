@@ -1,8 +1,9 @@
 import { execFile, spawn, type ChildProcess } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { randomBytes } from "node:crypto";
 import type { ProxyRule } from "./proxy.js";
 
@@ -227,6 +228,35 @@ const PASS_ENV = [
   "XDG_RUNTIME_DIR",
 ];
 
+/** Environment marker that arms the parent watch in the process the executor starts (not in its descendants). */
+export const PARENT_WATCH_ENV = "QAI_PARENT_WATCH";
+
+/**
+ * Preloaded into every process-mode child. Its stdin is a pipe held by the automation worker; EOF means the worker is
+ * gone (crash, SIGKILL), so the child ends its own process group: the test runner and its test workers. Their
+ * browsers exit when their pipe to the test worker closes. Without this, a runner started detached on POSIX outlives
+ * a killed worker and keeps testing the target while the job is retried elsewhere. The marker is removed before
+ * Playwright forks test workers, so they load this module as a no-op.
+ */
+const PARENT_WATCH = `if (process.env.${PARENT_WATCH_ENV} === "1") {
+  delete process.env.${PARENT_WATCH_ENV};
+  const stop = () => {
+    if (process.platform !== "win32") {
+      try {
+        process.kill(-process.pid, "SIGKILL");
+      } catch (error) {
+        process.stderr.write("qai parent watch: process group kill failed: " + error + "\\n");
+      }
+    }
+    process.exit(137);
+  };
+  process.stdin.on("end", stop);
+  process.stdin.on("error", stop);
+  process.stdin.resume();
+  if (typeof process.stdin.unref === "function") process.stdin.unref();
+}
+`;
+
 /**
  * Runs tests as a local child process: no inherited environment (no service token, no secrets), the Node
  * permission model confines file access to the workspace (writes to out/ and tmp/ only), a hard timeout, and the
@@ -277,7 +307,10 @@ export class LocalProcessExecutor implements Executor {
       PLAYWRIGHT_BROWSERS_PATH: browsersPath(),
       ...proxyEnv(this.proxyUrl),
       ...req.env,
+      [PARENT_WATCH_ENV]: "1",
     });
+    const watch = path.join(this.ws.qai, "parent-watch.mjs");
+    if (!existsSync(watch)) writeFileSync(watch, PARENT_WATCH, "utf8");
     const permission = [
       "--permission",
       `--allow-fs-read=${this.ws.root}`,
@@ -291,11 +324,18 @@ export class LocalProcessExecutor implements Executor {
       // The permission model cannot limit sockets per host, so process mode stays defence in depth (see docs).
       "--allow-net",
     ];
-    const args = [...(this.confine ? permission : []), "--no-warnings", ...req.args];
+    const args = [
+      ...(this.confine ? permission : []),
+      "--no-warnings",
+      "--import",
+      pathToFileURL(watch).href,
+      ...req.args,
+    ];
+    // stdin stays open and unwritten for the child's lifetime: it closes only when this worker process ends.
     const child = spawn(process.execPath, args, {
       cwd: this.ws.repo,
       env,
-      stdio: ["ignore", "pipe", "pipe"],
+      stdio: ["pipe", "pipe", "pipe"],
       windowsHide: true,
       detached: process.platform !== "win32",
     });
@@ -448,7 +488,8 @@ export class DockerExecutor implements Executor {
     });
     if (this.proxyLogs.stdout)
       lines(this.proxyLogs.stdout, (l) => {
-        const m = parseJson(l) as { blocked?: { target: string; reason: string } } | undefined;
+        const m = parseJson(l) as
+          { blocked?: { target: string; reason: string } } | undefined;
         if (m?.blocked) onBlocked(m.blocked.target, m.blocked.reason);
       });
     return `http://${this.proxyName}:3128`;

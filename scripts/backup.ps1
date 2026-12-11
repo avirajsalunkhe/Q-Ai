@@ -167,6 +167,11 @@ try {
             docker run --rm --entrypoint tar -v "${volume}:/src:ro" -v "${filesDir}:/backup" $image `
                 -czf "/backup/$kind.tar.gz" --numeric-owner @exclude -C /src .
             Assert-Native "tar volume $volume"
+            # The helper writes through a bind mount resolved by the Docker engine; never record an absent archive.
+            $written = Join-Path $filesDir "$kind.tar.gz"
+            if (-not (Test-Path -LiteralPath $written) -or (Get-Item -LiteralPath $written).Length -eq 0) {
+                throw "Archive of volume $volume was not written to $filesDir (the backup root must be visible to the Docker engine)"
+            }
             $archives += [ordered]@{ kind = $kind; path = "files/$kind.tar.gz" }
             Write-Host "Archived volume $volume"
         }

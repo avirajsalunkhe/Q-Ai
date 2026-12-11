@@ -383,7 +383,12 @@
         "input": { "$ref": "#/$defs/GenerationRequest" },
         "totals": { "$ref": "#/$defs/GenerationTotals" },
         "createdAt": { "$ref": "common.schema.json#/$defs/Timestamp" },
-        "finishedAt": { "$ref": "common.schema.json#/$defs/Timestamp" }
+        "finishedAt": { "$ref": "common.schema.json#/$defs/Timestamp" },
+        "ai": {
+          "type": "string",
+          "enum": ["USED", "NOT_REQUESTED", "NO_AGENTS", "NO_PROVIDER", "BUDGET_EXHAUSTED", "FAILED"],
+          "description": "What the AI design agents actually did, from the finished job (not what was requested): USED (agents ran), NOT_REQUESTED, NO_AGENTS (none selected), NO_PROVIDER (no usable provider; only the evidence rules ran), BUDGET_EXHAUSTED, FAILED. Absent until the job reports it."
+        }
       }
     },
     "GenerationPolicy": {

@@ -120,7 +120,9 @@ public class GenerationService {
         Map<String, Object> input,
         Totals totals,
         Instant createdAt,
-        Instant finishedAt
+        Instant finishedAt,
+        /** What the AI design agents actually did (job result "ai"); null until the worker reports it. */
+        String ai
     ) {}
 
     /** contract: GenerationResult */
@@ -367,7 +369,8 @@ public class GenerationService {
             Long.class
         );
         List<Run> items = jdbc.query(
-            "SELECT g.id, j.state, CAST(g.input AS CHAR) input, CAST(g.summary AS CHAR) summary, g.created_at, j.finished_at " +
+            "SELECT g.id, j.state, CAST(g.input AS CHAR) input, CAST(g.summary AS CHAR) summary, g.created_at, j.finished_at, " +
+                "JSON_UNQUOTE(JSON_EXTRACT(j.result, '$.ai')) ai " +
                 "FROM generation_jobs g JOIN jobs j ON j.id = g.id WHERE g.project_id = :p AND g.kind = 'TEST_CASES' " +
                 "ORDER BY g.created_at DESC LIMIT :limit OFFSET :offset",
             p(projectId)
@@ -384,7 +387,8 @@ public class GenerationService {
                     rs.getTimestamp("created_at").toInstant(),
                     rs.getTimestamp("finished_at") == null
                         ? null
-                        : rs.getTimestamp("finished_at").toInstant()
+                        : rs.getTimestamp("finished_at").toInstant(),
+                    rs.getString("ai")
                 )
         );
         return new PageResponse<>(items, pg, s, total == null ? 0 : total);

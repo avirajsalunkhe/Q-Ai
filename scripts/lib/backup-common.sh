@@ -93,6 +93,10 @@ check_manifest_hashes() {
     [ "$actual" = "$expected" ] || die "SHA-256 mismatch for $path (backup is corrupt or was modified)"
     n=$((n + 1))
   done < <(jq -r '.files[] | [.path, .sha256] | @tsv' "$dir/manifest.json")
+  # Every archive must be one of the hashed files: an archive without a hash (or without a file) is never trusted.
+  while IFS= read -r path; do
+    die "Archive $path is listed in the manifest but has no file entry with a SHA-256 (incomplete backup)"
+  done < <(jq -r '(.files | map(.path)) as $hashed | .archives[]?.path | select(. as $p | ($hashed | any(. == $p)) | not)' "$dir/manifest.json")
   echo "Manifest OK: $n file(s), SHA-256 verified."
 }
 

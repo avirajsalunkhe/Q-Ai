@@ -160,7 +160,12 @@ class GenerationContractConformanceTest {
         valid(
             "test-generation.schema.json",
             "GenerationRun",
-            new Run(ID, "RUNNING", input, totals, NOW, null)
+            new Run(ID, "RUNNING", input, totals, NOW, null, null)
+        );
+        valid(
+            "test-generation.schema.json",
+            "GenerationRun",
+            new Run(ID, "SUCCEEDED", input, totals, NOW, NOW, "NO_PROVIDER")
         );
         valid(
             "test-generation.schema.json",

@@ -124,6 +124,13 @@ function Test-ManifestHashes([string]$backupDir) {
         $actual = Get-FileSha256 $file
         if ($actual -ne $entry.sha256) { throw "SHA-256 mismatch for $($entry.path) (backup is corrupt or was modified)" }
     }
+    # Every archive must be one of the hashed files: an archive without a hash (or without a file) is never trusted.
+    $hashed = @($manifest.files | ForEach-Object { $_.path })
+    foreach ($archive in @($manifest.archives)) {
+        if ($archive -and $hashed -notcontains $archive.path) {
+            throw "Archive $($archive.path) is listed in the manifest but has no file entry with a SHA-256 (incomplete backup)"
+        }
+    }
     Write-Host "Manifest OK: $(@($manifest.files).Count) file(s), SHA-256 verified."
     return $manifest
 }

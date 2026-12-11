@@ -6,6 +6,7 @@ import {
   automationBlockers,
   changeText,
   fromForm,
+  generationSourceLabel,
   toForm,
   type TestCaseContent,
   type TestCaseDetail,
@@ -114,5 +115,27 @@ describe("display helpers", () => {
     expect(coverageText({ total: 0, covered: 0 })).toBe("none recorded");
     expect(coverageText({ total: 3, covered: 2 })).toBe("2 of 3 (66%)");
     expect(coverageText({ total: 3, covered: 3 })).toBe("3 of 3 (100%)");
+  });
+});
+
+describe("generation source label", () => {
+  it("never labels rule output as AI output", () => {
+    // Asked for AI, but no usable provider: only the evidence rules ran.
+    expect(generationSourceLabel({ ai: "NO_PROVIDER", input: { useAi: true } })).toBe(
+      "Evidence rules only (no usable AI provider)",
+    );
+    expect(generationSourceLabel({ ai: "FAILED", input: { useAi: true } })).toBe(
+      "Evidence rules only (AI agents failed)",
+    );
+    expect(generationSourceLabel({ ai: "NO_AGENTS", input: {} })).toBe(
+      "Evidence rules only (no AI agents selected)",
+    );
+    expect(generationSourceLabel({ ai: "USED", input: { useAi: true } })).toBe("Evidence rules + AI agents");
+    expect(generationSourceLabel({ ai: "NOT_REQUESTED", input: { useAi: false } })).toBe("Evidence rules only");
+  });
+
+  it("does not guess before the job reports what ran", () => {
+    expect(generationSourceLabel({ input: { useAi: true } })).toBe("Not reported yet");
+    expect(generationSourceLabel({ input: { useAi: false } })).toBe("Evidence rules only");
   });
 });

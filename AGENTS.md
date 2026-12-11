@@ -42,6 +42,8 @@ Current state and next steps: [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATIO
 | Task | Command |
 |---|---|
 | Everything | `scripts\verify.ps1 -Smoke` |
+| Evidence run for the phase gate (stack running) | `scripts\verify.ps1 -Evidence` |
+| Phase completion gate (fails closed) | `node scripts/verification/gate.mjs [--phase N] [--render]` |
 | Backend tests | `cd backend; .\mvnw.cmd verify` (JDK 21) |
 | Node build/test | `npm run build`, `npm test`, `npm run typecheck` |
 | Regenerate TS types | `npm run contracts:generate` |
@@ -52,7 +54,49 @@ Current state and next steps: [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATIO
 
 Build, typecheck, unit, contract, architecture and integration tests pass; the smoke test passes against a running
 stack; docs touched by the change are updated (`IMPLEMENTATION_STATUS.md` at minimum); no secrets or generated
-files are staged.
+files are staged. A phase is done only when the phase gate passes (below) and the owner approves it.
+
+## Mandatory implementation, testing and phase completion protocol (owner's rules, 2026-12-11)
+
+These override anything that allows incomplete work, skipped verification or workarounds.
+
+1. **No dummy functionality.** No placeholders, production mocks, hard-coded statistics, fake success responses,
+   simulated AI or browser work, rule output presented as AI output, artificial progress, non-functional controls,
+   empty services, silent fallbacks that hide failures, or TODO/FIXME for current-phase work. Mocks and fixtures only
+   in isolated tests. Unavailable or later-phase features are labelled unavailable, never shown as working.
+2. **Phase sequence.** Inspect the repo and earlier reports, verify earlier phases still work, extract every
+   requirement into `docs/verification/manifest.json`, implement backend, database, frontend and workers, integrate,
+   verify contracts, build, start the real infrastructure, then unit, integration, runtime, end-to-end, security and
+   regression testing; fix and retest; audit the checklist; update the docs; report with evidence; ask the owner
+   before starting the next phase. A non-applicable step needs a written justification.
+3. **Real runtime verification** (MySQL, Flyway, Redis, Docker, Spring Boot, React, AI provider, Playwright, events,
+   authentication and authorization), each once it is part of the phase. A mock test never replaces it.
+4. **Whole workflows.** Frontend action → API → authorization → backend → database/queue → worker → persistence →
+   event → frontend update, including invalid input, unauthorized access, failure, cancellation, retry and recovery.
+   A component, endpoint, table or class existing is not completion.
+5. **Test integrity.** Never disable or skip failing tests, remove assertions, ignore compile errors, swallow
+   exceptions, swap real integrations for mocks, hard-code expected results, raise timeouts without a cause, weaken
+   security checks, report unexecuted tests as passed or change requirements to fit the code.
+6. **Dependencies.** Before a phase starts, the previous phases' reports, services, migrations, contracts, APIs and
+   regression tests must be green. Do not rebuild or duplicate working modules.
+7. **Traceability.** Every requirement has an id, phase, text, files, endpoints, tables, tests, runtime evidence,
+   status (NOT_STARTED, IN_PROGRESS, IMPLEMENTED, VERIFIED, FAILED, BLOCKED), result and outstanding issues
+   (`docs/verification/manifest.json`, rendered to `docs/REQUIREMENT_TRACEABILITY.md`). IMPLEMENTED is not VERIFIED;
+   only VERIFIED counts.
+8. **Blockers.** Stop the affected workflow, name the blocker and its root cause, give exact resolution steps, ask the
+   owner, keep working features intact and resume verification afterwards. Never skip verification silently.
+9. **Performance and security claims** (concurrency, resources, browser cleanup, duplicates, races, recovery, rate
+   limits, secrets, project isolation, RBAC, network limits, code isolation, error handling) need evidence.
+10. **Regression.** All earlier phases' tests run after every phase; any regression blocks completion.
+11. **Reports.** Keep `docs/IMPLEMENTATION_STATUS.md`, `PHASE_HANDOFF.md`, `REQUIREMENT_TRACEABILITY.md`,
+    `VERIFICATION_REPORT.md`, `KNOWN_ISSUES.md`, `TEST_RESULTS.md`, `DECISIONS.md` and `docs/verification/phase-N/`
+    current. Never fabricate evidence.
+12. **Gate.** `node scripts/verification/gate.mjs` exits non-zero unless every mandatory requirement is VERIFIED by
+    evidence from the current code, all recorded tests passed with no unauthorized skips, no placeholder markers are
+    in production code and the required docs exist. It fails closed on missing or stale evidence. Never weaken it.
+13. **Approval.** Report `PHASE STATUS: VERIFIED — AWAITING USER APPROVAL` only when the gate passes; otherwise
+    `PHASE STATUS: BLOCKED — NOT READY FOR NEXT PHASE` with the outstanding requirements and how to resolve them.
+    Never start the next phase without the owner's explicit approval.
 
 ## Lessons from the Phase 10 audit
 

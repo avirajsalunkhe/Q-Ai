@@ -26,6 +26,9 @@ public class SystemController {
         Instant serverTime
     ) {}
 
+    /** Last development phase whose features this build contains (see docs/IMPLEMENTATION_STATUS.md). */
+    static final int IMPLEMENTED_PHASE = 10;
+
     private final String version;
     private final Clock clock;
     private final SystemStreamBroadcaster broadcaster;
@@ -44,7 +47,7 @@ public class SystemController {
     @GetMapping("/info")
     @Operation(summary = "Platform name, version and contract version")
     public SystemInfo info() {
-        return new SystemInfo("Q-AI", version, "v1", 5, clock.instant());
+        return new SystemInfo("Q-AI", version, "v1", IMPLEMENTED_PHASE, clock.instant());
     }
 
     @GetMapping(path = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)

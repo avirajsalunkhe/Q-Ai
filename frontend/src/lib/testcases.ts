@@ -196,6 +196,37 @@ export interface GenerationRun {
   totals?: GenerationTotals;
   createdAt: string;
   finishedAt?: string;
+  /** What the AI design agents actually did (from the finished job), not what was requested. */
+  ai?:
+    | "USED"
+    | "NOT_REQUESTED"
+    | "NO_AGENTS"
+    | "NO_PROVIDER"
+    | "BUDGET_EXHAUSTED"
+    | "FAILED";
+}
+
+/**
+ * How a run's cases were produced, from what actually ran. A run that asked for AI but had no usable provider shows
+ * "Evidence rules only": rule output is never labelled as AI output.
+ */
+export function generationSourceLabel(run: Pick<GenerationRun, "ai" | "input">): string {
+  switch (run.ai) {
+    case "USED":
+      return "Evidence rules + AI agents";
+    case "BUDGET_EXHAUSTED":
+      return "Evidence rules + AI agents (stopped: AI budget exhausted)";
+    case "NO_PROVIDER":
+      return "Evidence rules only (no usable AI provider)";
+    case "NO_AGENTS":
+      return "Evidence rules only (no AI agents selected)";
+    case "FAILED":
+      return "Evidence rules only (AI agents failed)";
+    case "NOT_REQUESTED":
+      return "Evidence rules only";
+    default:
+      return run.input["useAi"] === false ? "Evidence rules only" : "Not reported yet";
+  }
 }
 
 export interface GenerationResult {

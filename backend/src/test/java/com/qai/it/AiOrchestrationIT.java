@@ -364,6 +364,36 @@ class AiOrchestrationIT {
     }
 
     @Test
+    void studioMaximumTokenBudgetCapsTheRunWithoutAPolicyBudget() {
+        UUID project = createProject("runcap");
+        upsertProvider(true);
+        // No job or monthly budget in the policy: only the run's own maximum (Studio maxTokens) applies.
+        UUID job = leasedJob(project, Map.of("maxTokens", 1000));
+        Map<String, Object> reserve = Map.of(
+            "provider",
+            provider,
+            "model",
+            model,
+            "promptTokens",
+            100,
+            "maxOutputTokens",
+            300
+        );
+        assertThat(engine(HttpMethod.POST, job, "/budget/reserve", WORKER, reserve).status()).isEqualTo(200);
+        assertThat(engine(HttpMethod.POST, job, "/budget/reserve", WORKER, reserve).status()).isEqualTo(200);
+        Resp refused = engine(HttpMethod.POST, job, "/budget/reserve", WORKER, reserve);
+        assertThat(refused.status()).as(refused.raw()).isEqualTo(409);
+        assertThat(refused.body().path("code").asText()).isEqualTo("AI_BUDGET_EXHAUSTED");
+        assertThat(refused.body().path("detail").asText()).contains("maximum token budget of the run (1000 tokens)");
+
+        // A job without a cap is not limited by another job's cap.
+        UUID uncapped = leasedJob(project);
+        for (int i = 0; i < 3; i++) {
+            assertThat(engine(HttpMethod.POST, uncapped, "/budget/reserve", WORKER, reserve).status()).isEqualTo(200);
+        }
+    }
+
+    @Test
     void tasksArePersistedPerJobAndValidatedOutputsAreReusable() {
         UUID project = createProject("tasks");
         UUID job = leasedJob(project);
@@ -549,13 +579,17 @@ class AiOrchestrationIT {
     }
 
     private UUID leasedJob(UUID project) {
+        return leasedJob(project, Map.of());
+    }
+
+    private UUID leasedJob(UUID project, Map<String, Object> payload) {
         UUID id = jobs
             .submit(
                 new SubmitJobRequest(
                     project,
                     "ai.orchestrate",
                     "ai",
-                    Map.of(),
+                    payload,
                     null,
                     null,
                     null

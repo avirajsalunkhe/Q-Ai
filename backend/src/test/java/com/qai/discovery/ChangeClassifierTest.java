@@ -120,6 +120,19 @@ class ChangeClassifierTest {
     }
 
     @Test
+    void unavailablePagesAreUncertainAndNeverRegenerated() {
+        for (int status : new int[] { 500, 503, 429 }) {
+            List<Change> changes = ChangeClassifier.compare(
+                List.of(page("Inventory", "d1", 200)),
+                List.of(page("Service unavailable", "d9", status)),
+                true
+            );
+            assertThat(changes).extracting(Change::classification).containsExactly("UNCERTAIN");
+            assertThat(changes).extracting(Change::affectsScripts).containsExactly(false);
+        }
+    }
+
+    @Test
     void rulesContractsAndIntegrationsAreClassified() {
         List<Change> rules = ChangeClassifier.compare(
             List.of(page("Inventory", "d1", 200), element("k1", "el-1", "Quantity", "#qty", Map.of("max", "10"))),

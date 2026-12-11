@@ -36,20 +36,19 @@ backend, MySQL and Redis.
 | Measured vs estimated distinguished | ✅ | Every section has a `basis`; AI cost is ESTIMATED (D71) |
 | Production Dockerfiles and compose: frontend/Nginx, backend, workers, MySQL, Redis, Prometheus, Grafana | ✅ | Audit: images built, stack healthy in containers, smoke 20/21 in-network, Prometheus scrapes the container backend |
 | Health checks, volumes, restart policies, network segmentation, resource limits, scaling, HTTPS and secrets guidance | ✅ (config) | `docker-compose.yml`, OPERATIONS.md §1–2 |
-| Prometheus, Grafana, optional S3 | ⏸ | New dependencies (OPERATIONS.md §7) |
+| Prometheus, Grafana, optional S3 | ✅ | Approved follow-ups (D76, D77): `IntegrationsIT`, `S3StorageIT`, Prometheus scrape and alert rules (OPERATIONS.md §4a) |
 | Verified backup/restore, retention | ✅ | `scripts/backup.ps1`: manifest hashes, scratch restore and row-count comparison PASSED; tampered backup rejected. Audit: full `restore.ps1` into an isolated compose project, database and volumes verified identical |
-| Workspace and orphaned-browser cleanup | ✅ (partial) | Workspaces: `sweepStaleWorkspaces` removes those abandoned by a crashed worker (`workspace-cleanup.test.ts`). Browsers: the pool closes idle browsers and all browsers on shutdown; container-isolated runs end with their container. Browsers of a host worker killed with SIGKILL are not reaped by Q-AI (not verified; restart the host or rely on the container stack) |
+| Workspace and orphaned-browser cleanup | ✅ | Workspaces: `sweepStaleWorkspaces` (`workspace-cleanup.test.ts`). Browsers and test runners: a SIGKILLed worker leaves none behind on Windows or Linux after the 2026-12-11 fix (`execution-orphans.test.ts`, docs/verification/phase-10/runtime/orphan-cleanup.md); the pool closes idle browsers and all browsers on shutdown; container runs of a crashed shard are removed when the shard is retried |
 | Stale jobs, DLQ, worker health | ✅ | Phase 1 leases and dead-letter (`JobLifecycleIT`), worker heartbeats (STALE), execution reconciliation (Phase 8) |
-| Migrations and DR docs | ✅ | Flyway V1–V17 (expand-only), OPERATIONS.md §5–6 |
+| Migrations and DR docs | ✅ | Flyway V1–V18 (expand-only), OPERATIONS.md §5–6 |
 | Security hardening review | ✅ | SECURITY_MODEL.md "Phase 10 security review"; fixed: `passed` counts were redacted by the sanitizer (`EventSanitizerTest`) |
 | Comprehensive tests | ✅ | See the verification record in PHASE_HANDOFF.md |
 | Performance benchmarking, no fabricated results | ✅ | `scripts/benchmark.mjs`, `docs/BENCHMARKS.md` (measured; small dataset stated) |
-| Full documentation | ✅ | README, SETUP, OPERATIONS, CI, ARCHITECTURE, API/EVENT contracts, DATABASE_SCHEMA, SECURITY_MODEL, DECISIONS D67–D74 |
+| Full documentation | ✅ | README, SETUP, OPERATIONS, CI, ARCHITECTURE, API/EVENT contracts, DATABASE_SCHEMA, SECURITY_MODEL, DECISIONS D67–D79 |
 
 ## Residual risks
 
 - Webhook and discovery DNS is not pinned (time-of-check/time-of-use); mitigate with allowed domains.
-- The container stack was not rebuilt and started in Phase 10. Run it before the first production deployment
-  (PHASE_HANDOFF "Required next" 2).
+- The container stack was built and run in the Phase 10 audit (2026-12-11); rerun it after image changes.
 - Benchmarks cover small data only.
 - Schedules outlive their creator's access until someone pauses them.

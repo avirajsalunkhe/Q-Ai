@@ -16,6 +16,7 @@ import { formatDateTime, humanize, relativeTime } from "@/lib/format";
 import { api } from "@/lib/session";
 import {
   GENERATION_AGENTS,
+  generationSourceLabel,
   SCENARIO_TYPES,
   type GenerationPolicy,
   type GenerationResult,
@@ -154,10 +155,7 @@ function Generation({ projectId }: { projectId: string }) {
             {
               key: "ai",
               header: "AI",
-              render: (r) =>
-                r.input["useAi"] === false
-                  ? "Evidence rules only"
-                  : "Rules + agents",
+              render: (r) => generationSourceLabel(r),
             },
           ]}
           footer={

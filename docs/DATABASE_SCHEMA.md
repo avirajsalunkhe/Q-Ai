@@ -163,7 +163,7 @@ fingerprint, source, change note and generating job: every save is a new immutab
 
 **test_case_links** (PK case, target kind, target id): the traceability edges from a case to MODULE / PAGE /
 UI_ELEMENT / API_ENDPOINT / EVIDENCE / REQUIREMENT / TEST_CASE, rebuilt from the case's evidence refs on each version.
-**test_case_similarities** (PK ordered pair, `test_case_id < similar_case_id`): deterministic similarity score ≥ 0.9
+**test_case_similarities** (PK ordered pair, `test_case_id < similar_case_id`): deterministic similarity score ≥ 0.8
 with status OPEN / DISMISSED; pairs are flagged for review and never merged.
 
 **requirement_sources** (UNIQUE project, kind, content_sha256: re-uploading the same document is a no-op): kind

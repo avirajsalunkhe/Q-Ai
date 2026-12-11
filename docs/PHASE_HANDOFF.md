@@ -4,6 +4,16 @@ All ten phases are implemented. `docs/ACCEPTANCE_REPORT.md` maps every requireme
 `docs/IMPLEMENTATION_STATUS.md` lists what is not implemented. E-mail, Prometheus/Grafana and S3 were added after
 Phase 10 (D75–D78, V18).
 
+## Protocol audit (2026-12-11): PHASE STATUS BLOCKED
+
+The owner's mandatory protocol (AGENTS.md) now governs completion: a phase is complete only when
+`node scripts/verification/gate.mjs` passes and the owner approves. It does not pass for any phase yet. Read
+`docs/VERIFICATION_REPORT.md` (gate summary), `docs/KNOWN_ISSUES.md` (blockers B-01 to B-04, defects D-01 to D-24)
+and `docs/REQUIREMENT_TRACEABILITY.md` before any further work. Do not start new features before the gate passes.
+
+Working loop for the next session: fix or verify requirements → update `docs/verification/manifest.json` →
+`scripts\verify.ps1 -Evidence` (stack running) → `node scripts/verification/gate.mjs --render`.
+
 ## What the next release can rely on
 
 * **Notifications** (`notifications` module): a per-project event-log cursor, an in-app inbox, signed webhooks with a
@@ -32,9 +42,10 @@ restore and monitoring of the container backend were run for the first time.
 
 ## Required next
 
-1. Decide on committing and pushing the uncommitted follow-up and audit work (nothing after `35c470e` is committed).
-2. Run the bash backup/restore twins on a Linux host (they need `jq`), and AI flows against an approved live
-   provider.
+1. Superseded by the protocol audit of 2026-12-11: see `docs/VERIFICATION_REPORT.md` and `docs/KNOWN_ISSUES.md`
+   (the follow-up and Phase 10 audit work is committed as `a625cd8` and `2c50fce`; the bash backup/restore twins
+   were run on Linux in that audit).
+2. AI flows against an approved live provider (BLOCKED: needs the owner's provider key).
 3. A production-volume benchmark with a seeded dataset and a raised rate limit (`docs/BENCHMARKS.md`).
 4. Carried over: DNS pinning (discovery and webhooks), visual pixel baselines, remote browser providers, per-role
    comparison views, semantic similarity, PDF/DOCX requirements, MFA, KMS key wrapping, the Spring Boot 4 upgrade (D9).

@@ -18,6 +18,7 @@ import java.time.Instant;
 import java.time.YearMonth;
 import java.time.ZoneOffset;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -171,6 +172,12 @@ public class AiBudgetService {
             job.tokens() + tokens > policy.jobTokenBudget()
         ) {
             throw exhausted(projectId, jobId, "JOB_TOKENS", "token budget of the job");
+        }
+        // A Studio run carries the user's "maximum token budget" (payload maxTokens): enforced here like the policy
+        // budget, so the cap shown at preflight is real and not only a per-request output limit.
+        Long runCap = runTokenCap(p);
+        if (runCap != null && job.tokens() + tokens > runCap) {
+            throw exhausted(projectId, jobId, "JOB_TOKENS", "maximum token budget of the run (" + runCap + " tokens)");
         }
         if (
             policy.jobCostBudgetMicros() != null &&
@@ -378,6 +385,17 @@ public class AiBudgetService {
 
     private static long micros(BigDecimal usd) {
         return usd.movePointRight(6).longValue();
+    }
+
+    /** The run's own token cap (Studio maxTokens in the job payload), or null when the job has none. */
+    private Long runTokenCap(MapSqlParameterSource p) {
+        List<Long> caps = jdbc.queryForList(
+            "SELECT CAST(JSON_EXTRACT(payload, '$.maxTokens') AS UNSIGNED) FROM jobs " +
+                "WHERE id = :j AND JSON_TYPE(JSON_EXTRACT(payload, '$.maxTokens')) IN ('INTEGER', 'UNSIGNED INTEGER')",
+            p,
+            Long.class
+        );
+        return caps.isEmpty() ? null : caps.get(0);
     }
 
     private static long num(Object v) {

@@ -1,6 +1,27 @@
 # Implementation status
 
-Last updated: 2026-12-11 (Phase 10 audit; all ten phases implemented and verified, see below).
+Last updated: 2026-12-11 (protocol audit). **No phase is VERIFIED under the mandatory protocol (AGENTS.md):** the
+phase gate fails. Earlier ✅ marks in the tables below mean "implemented, with the evidence listed"; they are not
+gate verdicts. The authoritative per-requirement status is `docs/REQUIREMENT_TRACEABILITY.md`.
+
+## Protocol audit (2026-12-11)
+
+All 931 requirements extracted from the owner's phase prompts were traced to code, tests and runtime evidence
+(`docs/verification/manifest.json`), and the full suite ran against the real stack with JUnit evidence
+(`docs/TEST_RESULTS.md`: 587 test cases, 585 passed, 0 failed, 2 skipped; 21/21 smoke checks).
+
+| Status | Count | Meaning |
+|---|---|---|
+| VERIFIED | 576 | Cited tests ran and passed in the recorded run, or a runtime record proves it |
+| IMPLEMENTED | 296 | Code exists, nothing proves it yet (mostly UI without a browser-driven test, B-02) |
+| BLOCKED | 49 | Needs a live AI provider (B-01) |
+| FAILED | 9 | Implemented wrongly or partly (KNOWN_ISSUES.md) |
+| NOT_STARTED | 1 | Page objects (Phase 7) |
+
+Fixed in this audit: worker SIGKILL left the test runner and browsers running on Linux; backups listing archives
+that were never written still passed verification; rule-only generation runs labelled as AI; the Studio token cap
+was not enforced; 5xx/429 pages classified as changed; incomplete merged reports announced as complete; smoke checks
+skipped silently; stale documentation. Open defects, blockers and resolution steps: `docs/KNOWN_ISSUES.md`.
 
 ## Phase 10 audit (2026-12-11)
 
@@ -59,7 +80,7 @@ created, so events in those first seconds are not notified. No run can start tha
 | Selective regeneration through traceability: unchanged re-exploration → no run, no new file version; UI-only change → only the UI spec gets a new version | ✅ | `MaintenanceIT` |
 | Module ownership: parent discovered after child moves the module, regenerated file replaces the old path, case id/key and history kept | ✅ | `MaintenanceIT`, `DiscoveryIT` |
 | Locator repair from evidence (equivalence checks, new case version with only evidence changed, validated regeneration, policy-gated auto-apply, revert on failed validation) | ✅ | `MaintenanceIT` |
-| Failure analysis (rules for 9 categories, SIGNAL vs INFERENCE, review; optional AI via `failure-analysis` agent) | ✅ | `FailureClassifierTest`, `MaintenanceIT` (AI path: unit-level only) |
+| Failure analysis (rules for 9 categories, SIGNAL vs INFERENCE, review; optional AI via `failure-analysis` agent) | ✅ | `FailureClassifierTest`, `MaintenanceIT` (AI path: not tested at all; BLOCKED until a live provider is approved, and the AI agent can return only 5 of the 9 categories, see KNOWN_ISSUES.md) |
 | Flaky management: history, thresholds, quarantine with reason, investigation, restoration, controlled rerun; never auto-disabled | ✅ | `MaintenanceIT` |
 | Repository reconciliation: missing / modified / orphaned / manifest / blob checks; REPAIR quarantines and restores; audited | ✅ | `MaintenanceIT` |
 | Rollback restores a valid version (reconciliation consistent afterwards) | ✅ | `MaintenanceIT` |
@@ -106,7 +127,7 @@ created, so events in those first seconds are not notified. No run can start tha
 | Lifecycle DRAFT → VALIDATED → READY_FOR_AUTOMATION → AUTOMATED, BLOCKED (reason), DEPRECATED, ARCHIVED; AUTOMATED only with a script and evidence-backed expectations; edits return reviewed cases to DRAFT | ✅ | `GenerationIT`, frontend `testcases.test.ts` |
 | Evidence basis OBSERVED / DOCUMENTED / INFERRED / UNKNOWN, re-checked on the server (foreign or unapproved refs dropped, unbacked claims downgraded, assumptions never asserted) | ✅ | `DraftEvidenceTest`, `GenerationIT` |
 | Generation job `generation.test-cases` (queue `ai`): deterministic evidence rules (renders, required/boundary fields, revealed content, permissions, endpoints, acceptance criteria incl. one-line Given/When/Then, API operations) + 9 design agents (UI rendering, UI functionality, API, integration, security, accessibility, visual regression, performance, E2E) with budgets and reuse; runs without a provider (rules only) | ✅ | `generation.test.ts` (11), smoke test |
-| Dedup: scenario fingerprint, unchanged content hash → no version, same scenario → new version with the same id, same-run duplicates, deterministic near-duplicate flags (≥ 0.9) never merged | ✅ | `GenerationIT`, smoke test (rerun on unchanged evidence creates and updates nothing) |
+| Dedup: scenario fingerprint, unchanged content hash → no version, same scenario → new version with the same id, same-run duplicates, deterministic near-duplicate flags (token overlap ≥ 0.8, `TestCaseRules`) never merged | ✅ | `GenerationIT`, smoke test (rerun on unchanged evidence creates and updates nothing) |
 | Approval policy (auto-accept; hold high-risk, low-confidence, unverified; max per run); held drafts approved/rejected by script.edit | ✅ | `GenerationIT` |
 | Requirements: Markdown/text (stories, acceptance criteria, Gherkin), CSV, OpenAPI JSON/YAML (safe SnakeYAML); idempotent uploads, fingerprinted items, business rules need approval | ✅ | `RequirementParsersTest`, `GenerationIT` |
 | Management API + UI: filters (status, category, scenario, priority, severity, basis, source, automation, tag, module, search), module counts, create/edit, bulk actions, versions + field comparison, evidence viewer, near-duplicate dismissal | ✅ | `GenerationIT`, frontend typecheck/tests/build, Playwright check of every view against the running stack |
@@ -207,13 +228,13 @@ providers, DNS pinning for discovery and webhooks.
   (DNS can change between the check and the connect); prefer allowed domains you control.
 * A schedule keeps running after its creator loses access, until someone with `schedule.manage` pauses or deletes it.
 * Benchmarks were measured on a small development dataset (docs/BENCHMARKS.md); production-volume performance is not
-  measured. The container stack (`--profile app`) was validated by configuration only in Phase 10.
+  measured.
 * Webhook deliveries are sent sequentially by one sweep (at most 20 per 10 s cycle per instance); a slow receiver
   delays the others by up to its 10 s timeout.
 
 * Change detection compares observed structure; visual changes are detected only from screenshot hashes (no pixel
   baseline), and VISUAL changes are informational.
-* AI failure analysis was exercised at unit level (job submission and result mapping), not against a live provider.
+* AI failure analysis has no automated test (the earlier claim of unit-level coverage was wrong, corrected 2026-12-11).
 * Locator repair candidates come only from elements observed on the same page; a renamed control (different
   accessible name) is a removal + new element, proposed for review, not a repair.
 * Git export is local; pushing and pull requests are left to people (PR-ready branch and commit summaries).
@@ -235,7 +256,7 @@ providers, DNS pinning for discovery and webhooks.
   projects are generated per module (`truncated` is reported).
 * Design agents run only when the project has an approved AI provider; they were exercised with scripted adapters,
   not live providers, in this phase.
-* No e-mail channel: activation and reset links are shown once to the administrator who issues them.
+* Without an SMTP server (`QAI_MAIL_*`), activation and reset links are shown once to the administrator who issues them.
 * Rate limiting fails open when Redis is down (by design, D25); account lockout still applies.
 * The crawler checks every navigation, redirect and request origin with `/internal/v1/network/check` but does not
   pin the resolved address (Chromium resolves DNS itself), so DNS rebinding between check and connect is not
