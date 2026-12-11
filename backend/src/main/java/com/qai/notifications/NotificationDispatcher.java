@@ -1,5 +1,8 @@
 package com.qai.notifications;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.qai.common.error.QaiException;
 import com.qai.common.ids.Ids;
 import com.qai.common.security.SecureTokens;
@@ -29,8 +32,10 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.mail.MailException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -58,6 +63,9 @@ public class NotificationDispatcher {
     private final EventQueryService events;
     private final NetworkPolicyService network;
     private final SecretSealer sealer;
+    private final MailService mail;
+    private final ObjectMapper json;
+    private final String publicBaseUrl;
     private final Clock clock;
     private final TransactionTemplate tx;
     private final HttpClient http;
@@ -68,6 +76,9 @@ public class NotificationDispatcher {
         EventQueryService events,
         NetworkPolicyService network,
         SecretSealer sealer,
+        MailService mail,
+        ObjectMapper json,
+        @Value("${qai.users.public-base-url}") String publicBaseUrl,
         Clock clock,
         PlatformTransactionManager transactions
     ) {
@@ -76,6 +87,9 @@ public class NotificationDispatcher {
         this.events = events;
         this.network = network;
         this.sealer = sealer;
+        this.mail = mail;
+        this.json = json;
+        this.publicBaseUrl = publicBaseUrl.replaceAll("/+$", "");
         this.clock = clock;
         this.tx = new TransactionTemplate(transactions);
         this.http = HttpClient.newBuilder()
@@ -421,6 +435,7 @@ public class NotificationDispatcher {
     }
 
     private boolean send(Claimed c) {
+        if (c.url().startsWith(NotificationService.MAILTO)) return sendMail(c);
         Integer status = null;
         String error;
         try {
@@ -473,6 +488,50 @@ public class NotificationDispatcher {
             error
         );
         return false;
+    }
+
+    /** E-mail channel: plain text to the channel's recipients; SMTP failures are retried like HTTP failures. */
+    private boolean sendMail(Claimed c) {
+        String error;
+        try {
+            JsonNode payload = json.readTree(c.payload());
+            String title = payload.path("title").asText("TEST".equals(c.topic()) ? "Test notification" : c.topic());
+            mail.send(
+                NotificationService.recipients(c.url()),
+                "[Q-AI] " + title,
+                mailText(payload, title, publicBaseUrl)
+            );
+            settle(c, "DELIVERED", null, null);
+            return true;
+        } catch (MailException | QaiException e) {
+            error = e.getClass().getSimpleName() + (e.getMessage() == null ? "" : ": " + e.getMessage());
+        } catch (JsonProcessingException e) {
+            error = "Corrupt payload";
+        }
+        settle(c, c.attempts() >= c.maxAttempts() ? "DEAD" : "RETRYING", null, error);
+        return false;
+    }
+
+    static String mailText(JsonNode payload, String title, String baseUrl) {
+        JsonNode event = payload.path("event");
+        StringBuilder text = new StringBuilder(title).append("\n\n");
+        String message = event.path("message").asText("");
+        if (!message.isBlank()) text.append(message).append("\n\n");
+        text.append("Topic: ").append(payload.path("topic").asText()).append("\n");
+        if (event.hasNonNull("type")) text
+            .append("Event: ")
+            .append(event.path("type").asText())
+            .append(" at ")
+            .append(event.path("occurredAt").asText())
+            .append("\n");
+        text.append("Project: ").append(payload.path("project").path("id").asText()).append("\n");
+        if (event.hasNonNull("runId")) text.append("Run: ").append(event.path("runId").asText()).append("\n");
+        text
+            .append("\nOpen Q-AI: ")
+            .append(baseUrl)
+            .append("/notifications\n\n")
+            .append("You receive this because a Q-AI project administrator added this address to a notification channel.\n");
+        return text.toString();
     }
 
     private void settle(Claimed c, String state, Integer status, String error) {

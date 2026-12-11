@@ -145,3 +145,31 @@ backup_root() {
   local root=${1:-$(dotenv QAI_BACKUP_ROOT backups)}
   abs_path "$root" "$QAI_ROOT"
 }
+
+# Off-host copy of a verified backup to S3-compatible storage (QAI_BACKUP_S3_URI = s3://bucket/prefix), using the
+# official AWS CLI image so nothing is installed on the host. Credentials travel only as environment variables.
+AWS_CLI_IMAGE=amazon/aws-cli:2.43.7
+# Process environment first (cron, CI), then .env.
+setting() { if [ -n "${!1:-}" ]; then echo "${!1}"; else dotenv "$1" "$2"; fi; }
+copy_backup_offsite() {
+  local dir=$1 uri endpoint network target
+  uri=$(setting QAI_BACKUP_S3_URI "")
+  [ -n "$uri" ] || return 0
+  [[ $uri =~ ^s3://[a-z0-9][a-z0-9.-]{1,61}[a-z0-9](/[A-Za-z0-9._/-]*)?$ ]] || die "QAI_BACKUP_S3_URI must look like s3://bucket/prefix"
+  target="${uri%/}/$(basename "$dir")/"
+  endpoint=$(setting QAI_BACKUP_S3_ENDPOINT "$(setting QAI_S3_ENDPOINT "")")
+  network=$(setting QAI_BACKUP_S3_NETWORK "")
+  local -a args=(run --rm -v "$dir:/backup:ro")
+  [ -n "$network" ] && args+=(--network "$network")
+  local AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_DEFAULT_REGION
+  AWS_ACCESS_KEY_ID=$(setting QAI_BACKUP_S3_ACCESS_KEY_ID "$(setting QAI_S3_ACCESS_KEY_ID "")")
+  AWS_SECRET_ACCESS_KEY=$(setting QAI_BACKUP_S3_SECRET_ACCESS_KEY "$(setting QAI_S3_SECRET_ACCESS_KEY "")")
+  AWS_DEFAULT_REGION=$(setting QAI_S3_REGION us-east-1)
+  export AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_DEFAULT_REGION
+  [ -n "$AWS_ACCESS_KEY_ID" ] && args+=(-e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY)
+  args+=(-e AWS_DEFAULT_REGION -e AWS_REQUEST_CHECKSUM_CALCULATION=when_required -e AWS_RESPONSE_CHECKSUM_VALIDATION=when_required)
+  args+=("$AWS_CLI_IMAGE" s3 cp /backup "$target" --recursive --only-show-errors)
+  [ -n "$endpoint" ] && args+=(--endpoint-url "$endpoint")
+  docker "${args[@]}" || die "off-host copy to $target failed"
+  echo "Off-host copy: $target"
+}

@@ -6,18 +6,28 @@ import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/ui/data-table";
 import { Modal, useConfirm } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Checkbox, ErrorText, Field, Input } from "@/components/ui/form";
+import {
+  Checkbox,
+  ErrorText,
+  Field,
+  Input,
+  Select,
+  Textarea,
+} from "@/components/ui/form";
 import { useToast } from "@/components/ui/toast";
 import { formatDateTime, relativeTime } from "@/lib/format";
 import {
+  channelTarget,
   deliveryTone,
   newestSequence,
+  parseRecipients,
   topicLabel,
   TOPIC_LABEL,
   TOPICS,
   type NotificationChannel,
   type NotificationChannelCreated,
   type NotificationChannelInput,
+  type NotificationChannelKind,
   type NotificationDelivery,
   type NotificationInbox,
   type NotificationTopic,
@@ -128,11 +138,11 @@ function Notifications({ projectId }: { projectId: string }) {
     <>
       <PageTitle
         title="Notifications"
-        description="Notable project events in the app and as signed webhooks: finished runs and generations, failed tests and jobs, exhausted AI budgets, application changes and repository inconsistencies."
+        description="Notable project events in the app, as signed webhooks and by e-mail: finished runs and generations, failed tests and jobs, exhausted AI budgets, application changes and repository inconsistencies."
       >
         {canManage && (
           <Button onClick={() => setEditing("new")}>
-            <Plus className="size-4" aria-hidden /> New webhook
+            <Plus className="size-4" aria-hidden /> New channel
           </Button>
         )}
       </PageTitle>
@@ -191,26 +201,33 @@ function Notifications({ projectId }: { projectId: string }) {
           </ul>
         </Section>
 
-        <Section title="Webhook channels">
+        <Section title="Channels">
           <DataTable
-            caption="Webhook channels"
+            caption="Notification channels"
             rows={channels.data ?? null}
             loading={channels.loading}
             error={channels.error}
             rowKey={(c) => c.id}
             onRowClick={canManage ? (c) => setEditing(c) : undefined}
             empty={{
-              title: "No webhooks",
+              title: "No channels",
               description:
-                "A webhook receives signed JSON for the topics it subscribes to.",
+                "A webhook receives signed JSON, an e-mail channel a short message, for the topics it subscribes to.",
             }}
             columns={[
               { key: "name", header: "Name", render: (c) => c.name },
               {
-                key: "url",
-                header: "URL",
+                key: "target",
+                header: "Delivers to",
                 render: (c) => (
-                  <code className="text-xs break-all">{c.url}</code>
+                  <span className="flex flex-wrap items-center gap-2">
+                    <Badge tone="neutral">
+                      {c.kind === "EMAIL" ? "E-mail" : "Webhook"}
+                    </Badge>
+                    <code className="text-xs break-all">
+                      {channelTarget(c)}
+                    </code>
+                  </span>
                 ),
               },
               {
@@ -256,13 +273,15 @@ function Notifications({ projectId }: { projectId: string }) {
                       >
                         {c.enabled ? "Disable" : "Enable"}
                       </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => void rotate(c)}
-                      >
-                        Rotate secret
-                      </Button>
+                      {c.kind === "WEBHOOK" && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => void rotate(c)}
+                        >
+                          Rotate secret
+                        </Button>
+                      )}
                       <Button
                         size="sm"
                         variant="ghost"
@@ -344,7 +363,8 @@ function Notifications({ projectId }: { projectId: string }) {
         onClose={() => setEditing(null)}
         onCreated={(created) => {
           setEditing(null);
-          setSecret(created);
+          if (created.signingSecret) setSecret(created);
+          else notify("success", `Channel "${created.channel.name}" created`);
           reload();
         }}
         onSaved={() => {
@@ -410,7 +430,7 @@ function ChannelDialog({
   return (
     <Modal
       open={editing !== null}
-      title={current ? `Edit "${current.name}"` : "New webhook"}
+      title={current ? `Edit "${current.name}"` : "New notification channel"}
       onClose={onClose}
     >
       <ChannelForm
@@ -448,7 +468,15 @@ function ChannelForm({
   onSubmit: (body: NotificationChannelInput) => void;
 }) {
   const [name, setName] = useState(initial?.name ?? "");
-  const [url, setUrl] = useState(initial?.url ?? "");
+  const [kind, setKind] = useState<NotificationChannelKind>(
+    initial?.kind ?? "WEBHOOK",
+  );
+  const [url, setUrl] = useState(
+    initial?.kind === "WEBHOOK" ? initial.url : "",
+  );
+  const [recipients, setRecipients] = useState(
+    (initial?.recipients ?? []).join(", "),
+  );
   const [topics, setTopics] = useState<NotificationTopic[]>(
     initial?.topics ?? ["TESTS_FAILED", "JOB_FAILED"],
   );
@@ -459,7 +487,21 @@ function ChannelForm({
       className="space-y-4"
       onSubmit={(e) => {
         e.preventDefault();
-        onSubmit({ name: name.trim(), url: url.trim(), topics });
+        onSubmit(
+          kind === "EMAIL"
+            ? {
+                name: name.trim(),
+                ...(initial ? {} : { kind }),
+                recipients: parseRecipients(recipients),
+                topics,
+              }
+            : {
+                name: name.trim(),
+                ...(initial ? {} : { kind }),
+                url: url.trim(),
+                topics,
+              },
+        );
       }}
     >
       <Field label="Name">
@@ -470,18 +512,48 @@ function ChannelForm({
           maxLength={100}
         />
       </Field>
-      <Field
-        label="URL"
-        hint="http(s); must pass the project's network policy (checked again before each delivery)"
-      >
-        <Input
-          type="url"
-          value={url}
-          onChange={(e) => setUrl(e.target.value)}
-          required
-          maxLength={2048}
-        />
-      </Field>
+      {!initial && (
+        <Field
+          label="Kind"
+          hint="E-mail needs SMTP configured on the server (QAI_MAIL_HOST)"
+        >
+          <Select
+            value={kind}
+            onChange={(e) =>
+              setKind(e.target.value as NotificationChannelKind)
+            }
+          >
+            <option value="WEBHOOK">Webhook (signed JSON)</option>
+            <option value="EMAIL">E-mail</option>
+          </Select>
+        </Field>
+      )}
+      {kind === "EMAIL" ? (
+        <Field
+          label="Recipients"
+          hint="Up to 10 addresses, separated by commas or new lines"
+        >
+          <Textarea
+            value={recipients}
+            onChange={(e) => setRecipients(e.target.value)}
+            required
+            rows={3}
+          />
+        </Field>
+      ) : (
+        <Field
+          label="URL"
+          hint="http(s); must pass the project's network policy (checked again before each delivery)"
+        >
+          <Input
+            type="url"
+            value={url}
+            onChange={(e) => setUrl(e.target.value)}
+            required
+            maxLength={2048}
+          />
+        </Field>
+      )}
       <fieldset>
         <legend className="mb-1 text-sm font-medium">Topics</legend>
         <div className="grid gap-1 sm:grid-cols-2">

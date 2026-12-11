@@ -2,6 +2,8 @@
 #   Infrastructure only (default):  docker compose up -d            -> mysql, redis
 #   Full stack in containers:       docker compose --profile app up -d --build
 #   More automation workers:        docker compose --profile app up -d --scale automation-engine=2
+#   Monitoring (Prometheus+Grafana): docker compose --profile monitoring up -d   (with or without "app")
+#   Local SMTP / S3 for development: docker compose --profile mail-dev --profile s3-dev up -d
 # Secrets come from .env (see .env.example); compose refuses to start when a required one is missing.
 # Production notes (networks, limits, HTTPS, backups): docs/OPERATIONS.md.
 name: qai
@@ -21,10 +23,12 @@ x-logging: &logging
 # Network segmentation. Only "frontend" (Nginx) publishes a port in the app profile; mysql and redis keep their
 # loopback-only host ports for the host development workflow (remove them in production, see docs/OPERATIONS.md).
 #   edge: Nginx <-> backend          app: backend, workers, redis          data: backend <-> mysql
+#   monitoring: Prometheus <-> Grafana (Prometheus also joins app to scrape the backend)
 networks:
   edge:
   app:
   data:
+  monitoring:
 
 services:
   mysql:
@@ -127,6 +131,23 @@ services:
       QAI_PUBLIC_BASE_URL: ${QAI_COMPOSE_PUBLIC_BASE_URL:-http://localhost:${QAI_FRONTEND_HOST_PORT:-8088}}
       QAI_CORS_ALLOWED_ORIGINS: ${QAI_CORS_ALLOWED_ORIGINS:-}
       QAI_COOKIE_SECURE: ${QAI_COOKIE_SECURE:-true}
+      QAI_METRICS_TOKEN: ${QAI_METRICS_TOKEN:-} # secret-scan:allow (from .env)
+      QAI_MAIL_HOST: ${QAI_MAIL_HOST:-}
+      QAI_MAIL_PORT: ${QAI_MAIL_PORT:-587}
+      QAI_MAIL_USERNAME: ${QAI_MAIL_USERNAME:-}
+      QAI_MAIL_PASSWORD: ${QAI_MAIL_PASSWORD:-} # secret-scan:allow (from .env)
+      QAI_MAIL_FROM: ${QAI_MAIL_FROM:-}
+      QAI_MAIL_STARTTLS: ${QAI_MAIL_STARTTLS:-true}
+      QAI_MAIL_SSL: ${QAI_MAIL_SSL:-false}
+      QAI_MAIL_ALLOWED_DOMAINS: ${QAI_MAIL_ALLOWED_DOMAINS:-}
+      QAI_STORAGE_BACKEND: ${QAI_STORAGE_BACKEND:-local}
+      QAI_S3_BUCKET: ${QAI_S3_BUCKET:-}
+      QAI_S3_REGION: ${QAI_S3_REGION:-us-east-1}
+      QAI_S3_ENDPOINT: ${QAI_S3_ENDPOINT:-}
+      QAI_S3_PATH_STYLE: ${QAI_S3_PATH_STYLE:-false}
+      QAI_S3_PREFIX: ${QAI_S3_PREFIX:-}
+      QAI_S3_ACCESS_KEY_ID: ${QAI_S3_ACCESS_KEY_ID:-}
+      QAI_S3_SECRET_ACCESS_KEY: ${QAI_S3_SECRET_ACCESS_KEY:-} # secret-scan:allow (from .env)
     networks: [edge, app, data]
     volumes:
       - storage-data:/data/storage
@@ -260,8 +281,121 @@ services:
           memory: 128M
     logging: *logging
 
+  # --- Monitoring (profile "monitoring"). /actuator/prometheus needs QAI_METRICS_TOKEN; Nginx never routes it. ---
+  prometheus:
+    profiles: [monitoring]
+    image: prom/prometheus:v3.13.7
+    restart: unless-stopped
+    # The scrape target is set from QAI_PROMETHEUS_BACKEND_TARGET when the container starts.
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        sed "s#__BACKEND_TARGET__#$${QAI_PROMETHEUS_BACKEND_TARGET:-backend:8080}#"
+        /etc/prometheus/qai/prometheus.yml > /prometheus/prometheus.yml &&
+        exec /bin/prometheus --config.file=/prometheus/prometheus.yml --storage.tsdb.path=/prometheus
+        --storage.tsdb.retention.time=$${QAI_PROMETHEUS_RETENTION:-15d}
+    environment:
+      QAI_PROMETHEUS_BACKEND_TARGET: ${QAI_PROMETHEUS_BACKEND_TARGET:-}
+    secrets:
+      - qai_metrics_token
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./infrastructure/monitoring/prometheus:/etc/prometheus/qai:ro
+      - prometheus-data:/prometheus
+    networks: [app, monitoring]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9090/-/ready"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 512M
+    logging: *logging
+
+  grafana:
+    profiles: [monitoring]
+    image: grafana/grafana:13.4.0
+    restart: unless-stopped
+    # Never start with Grafana's default admin password.
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        if [ -z "$${GF_SECURITY_ADMIN_PASSWORD}" ]; then
+        echo "Set QAI_GRAFANA_ADMIN_PASSWORD in .env (scripts/setup adds it)" >&2; exit 1; fi;
+        exec /run.sh
+    depends_on:
+      prometheus: { condition: service_healthy }
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${QAI_GRAFANA_ADMIN_PASSWORD:-} # secret-scan:allow (from .env; refused when blank, see command)
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+    volumes:
+      - ./infrastructure/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infrastructure/monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "127.0.0.1:${QAI_GRAFANA_HOST_PORT:-3000}:3000"
+    networks: [monitoring]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/health"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256M
+    logging: *logging
+
+  # --- Development helpers: never deploy (local SMTP catcher, local S3-compatible server). ---
+  mailpit:
+    profiles: [mail-dev]
+    image: axllent/mailpit:v1.34.1
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+    networks: [app]
+    logging: *logging
+
+  s3-dev:
+    profiles: [s3-dev]
+    image: chrislusf/seaweedfs:4.57
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        printf '{"identities":[{"name":"qai","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Admin","Read","Write","List","Tagging"]}]}'
+        "$${S3_ACCESS_KEY}" "$${S3_SECRET_KEY}" > /tmp/s3.json &&
+        exec weed server -dir=/data -s3 -s3.port=8333 -s3.config=/tmp/s3.json -master.volumeSizeLimitMB=64 -volume.max=64
+    environment:
+      S3_ACCESS_KEY: ${QAI_S3_DEV_ACCESS_KEY:-qai-dev}
+      S3_SECRET_KEY: ${QAI_S3_DEV_SECRET_KEY:-} # secret-scan:allow (from .env)
+    ports:
+      - "127.0.0.1:8333:8333"
+    volumes:
+      - s3-dev-data:/data
+    networks: [app]
+    logging: *logging
+
+secrets:
+  qai_metrics_token:
+    environment: QAI_METRICS_TOKEN
+
 volumes:
   mysql-data:
   redis-data:
   storage-data:
   workspace-data:
+  prometheus-data:
+  grafana-data:
+  s3-dev-data:

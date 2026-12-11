@@ -56,6 +56,9 @@ $generated = [ordered]@{
     'QAI_JWT_SECRET'               = { New-Secret 48 }
     'QAI_MASTER_KEY'               = { New-AesKey }
     'QAI_BOOTSTRAP_ADMIN_PASSWORD' = { New-Secret 18 }
+    'QAI_METRICS_TOKEN'            = { New-Secret 48 }
+    'QAI_GRAFANA_ADMIN_PASSWORD'   = { New-Secret 18 }
+    'QAI_S3_DEV_SECRET_KEY'        = { New-Secret }
 }
 $envPath = Join-Path $root '.env'
 if (-not (Test-Path $envPath)) {

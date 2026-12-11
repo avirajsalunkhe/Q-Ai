@@ -19,9 +19,10 @@ aes_key() { head -c 32 /dev/urandom | base64 | tr -d '\n'; } # standard base64 o
 generate() {
   case "$1" in
     MYSQL_ROOT_PASSWORD|QAI_DB_PASSWORD|QAI_REDIS_PASSWORD) secret ;;
-    QAI_INTERNAL_TOKEN|QAI_JWT_SECRET) secret 48 ;;
+    QAI_INTERNAL_TOKEN|QAI_JWT_SECRET|QAI_METRICS_TOKEN) secret 48 ;;
     QAI_MASTER_KEY) aes_key ;;
-    QAI_BOOTSTRAP_ADMIN_PASSWORD) secret 18 ;;
+    QAI_BOOTSTRAP_ADMIN_PASSWORD|QAI_GRAFANA_ADMIN_PASSWORD) secret 18 ;;
+    QAI_S3_DEV_SECRET_KEY) secret ;;
     *) return 1 ;;
   esac
 }

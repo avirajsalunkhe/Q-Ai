@@ -37,11 +37,14 @@ export const TOPIC_LABEL: Record<NotificationTopic, string> = {
 
 export type DeliveryState = "PENDING" | "RETRYING" | "DELIVERED" | "DEAD";
 
+export type NotificationChannelKind = "WEBHOOK" | "EMAIL";
+
 export interface NotificationChannel {
   id: string;
   name: string;
-  kind: "WEBHOOK";
+  kind: NotificationChannelKind;
   url: string;
+  recipients?: string[];
   topics: NotificationTopic[];
   enabled: boolean;
   lastDeliveryAt?: string;
@@ -52,14 +55,34 @@ export interface NotificationChannel {
 
 export interface NotificationChannelInput {
   name?: string;
+  kind?: NotificationChannelKind;
   url?: string;
+  recipients?: string[];
   topics?: NotificationTopic[];
   enabled?: boolean;
 }
 
 export interface NotificationChannelCreated {
   channel: NotificationChannel;
-  signingSecret: string;
+  /** Webhooks only: shown once. */
+  signingSecret?: string;
+}
+
+/** Splits a recipients field (commas, semicolons, spaces or new lines) into distinct trimmed addresses. */
+export function parseRecipients(text: string): string[] {
+  return [
+    ...new Set(
+      text
+        .split(/[\s,;]+/)
+        .map((r) => r.trim())
+        .filter((r) => r.length > 0),
+    ),
+  ];
+}
+
+/** What a channel delivers to: the webhook URL or the e-mail recipients. */
+export function channelTarget(c: NotificationChannel): string {
+  return c.kind === "EMAIL" ? (c.recipients ?? []).join(", ") : c.url;
 }
 
 export interface NotificationDelivery {

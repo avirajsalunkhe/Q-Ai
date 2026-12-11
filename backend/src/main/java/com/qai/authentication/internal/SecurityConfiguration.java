@@ -2,6 +2,12 @@ package com.qai.authentication.internal;
 
 import jakarta.servlet.DispatcherType;
 import com.qai.authentication.HttpSecurityProperties;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.authorization.AuthorizationDecision;
+import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import java.util.List;
 import java.util.Map;
 import org.springframework.context.annotation.Bean;
@@ -59,6 +65,47 @@ public class SecurityConfiguration {
             "argon2",
             Map.of("argon2", argon2, "bcrypt", new BCryptPasswordEncoder())
         );
+    }
+
+    /**
+     * Prometheus scrape endpoint: only with {@code Authorization: Bearer <QAI_METRICS_TOKEN>} (compared in constant
+     * time). Without a configured token every request is refused. Nginx never routes {@code /actuator/*} except health.
+     */
+    @Bean
+    @Order(0)
+    SecurityFilterChain metricsChain(
+        HttpSecurity http,
+        @Value("${qai.metrics.token:}") String token
+    ) throws Exception {
+        byte[] expected = ("Bearer " + token).getBytes(StandardCharsets.UTF_8);
+        return http
+            .securityMatcher("/actuator/prometheus")
+            .csrf(AbstractHttpConfigurer::disable)
+            .sessionManagement(s ->
+                s.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
+            )
+            .requestCache(AbstractHttpConfigurer::disable)
+            .authorizeHttpRequests(a ->
+                a.anyRequest().access((authentication, context) -> {
+                    String header = context
+                        .getRequest()
+                        .getHeader("Authorization");
+                    return new AuthorizationDecision(
+                        !token.isBlank() &&
+                            header != null &&
+                            MessageDigest.isEqual(
+                                header.getBytes(StandardCharsets.UTF_8),
+                                expected
+                            )
+                    );
+                })
+            )
+            .exceptionHandling(e ->
+                e.authenticationEntryPoint(
+                    new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)
+                )
+            )
+            .build();
     }
 
     @Bean

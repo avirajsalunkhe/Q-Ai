@@ -1,13 +1,14 @@
 # Phase handoff: Phase 10 (final) → operations and the next release
 
 All ten phases are implemented. `docs/ACCEPTANCE_REPORT.md` maps every requirement to its evidence, and
-`docs/IMPLEMENTATION_STATUS.md` lists what is pending approval or not implemented.
+`docs/IMPLEMENTATION_STATUS.md` lists what is not implemented. E-mail, Prometheus/Grafana and S3 were added after
+Phase 10 (D75–D78, V18).
 
 ## What the next release can rely on
 
 * **Notifications** (`notifications` module): a per-project event-log cursor, an in-app inbox, signed webhooks with a
   durable outbox (retry, DEAD, replay) and retention. New channel kinds (e-mail) plug into the same topics and
-  outbox (D67, D68, D72).
+  outbox (D67, D68, D72); EMAIL channels use them (D75).
 * **Schedules**: EXECUTION and EXPLORATION kinds, recurring or one-time, missed policy, pause/resume (D70).
 * **CI**: tokens, polling, JUnit, the server-side `/gate` and signed callbacks (D69, `docs/CI.md`).
 * **Insights**: `GET /analytics/insights`, with every section MEASURED or ESTIMATED (D71).
@@ -75,7 +76,7 @@ All ten phases are implemented. `docs/ACCEPTANCE_REPORT.md` maps every requireme
 * **Sweeps**: `MaintenanceSweep` (30 s) shows the pattern for idempotent background processing (claim rows, retry on
   conflict, never hold a transaction across file or Git I/O).
 
-### Required next (Phase 10) — done in Phase 10 (e-mail, Prometheus/Grafana and S3 pending approval; carried items listed above)
+### Required next (Phase 10) — done in Phase 10 (e-mail, Prometheus/Grafana and S3 added afterwards; carried items listed above)
 
 1. Scheduling of re-exploration and regression (one-time and recurring, time zones, pause/resume, duplicate
    prevention, missed occurrences, distributed locks) on top of Phase 8 schedules.

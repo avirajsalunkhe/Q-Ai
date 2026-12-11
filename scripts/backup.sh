@@ -167,6 +167,7 @@ else
     exit 2
   fi
   echo "VERIFICATION PASSED"
+  copy_backup_offsite "$DIR"
 fi
 
 if [ "$KEEP" -gt 0 ]; then

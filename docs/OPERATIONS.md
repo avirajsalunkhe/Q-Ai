@@ -102,6 +102,11 @@ set yet. Add one only after testing it against the built SPA.
   - `QAI_REDIS_PASSWORD`: change it in `.env` and recreate `redis`, the backend and the workers together.
   - `QAI_MASTER_KEY` (credential vault): set a new key and a new `QAI_MASTER_KEY_ID`, keep the old key as
     `QAI_VAULT_PREVIOUSKEYS_<OLDID>` until every stored secret has been rotated, then remove it (see `.env.example`).
+  - `QAI_METRICS_TOKEN`: replace it and restart the backend and Prometheus together (scrapes fail with 401 between).
+  - `QAI_MAIL_PASSWORD`, `QAI_S3_SECRET_ACCESS_KEY`, `QAI_BACKUP_S3_SECRET_ACCESS_KEY`: rotate at the provider, then
+    update `.env` and restart the backend (the backup scripts read theirs on each run).
+  - `QAI_GRAFANA_ADMIN_PASSWORD`: only applies when the Grafana volume is first created; afterwards change it in
+    Grafana (or `grafana cli admin reset-admin-password` in the container).
 - **Back up `QAI_MASTER_KEY` separately from the database backups**, for example in a password manager or HSM, with
   restricted access. Database backups contain only vault ciphertext. Without the matching master key (and any
   previous keys still in use), every stored credential is lost for good. `scripts/backup` deliberately does **not**
@@ -153,8 +158,23 @@ After a successful, verified backup, only the newest `-Keep` / `--keep` backups 
 kept. `0` disables pruning. A failed verification never prunes. Folders other than `qai-*` with a manifest are never
 touched. These include `pre-restore-*` safety dumps, which you remove by hand once a restore is confirmed.
 Schedule daily backups with Windows Task Scheduler or cron (for example `0 2 * * * /opt/qai/scripts/backup.sh`), and
-copy the backup root off the host, for example with object storage sync or a backup agent. A backup on the same
-disk as the data does not protect against losing that disk.
+keep a copy off the host: a backup on the same disk as the data does not protect against losing that disk.
+
+### Off-host copy (S3-compatible)
+
+Set `QAI_BACKUP_S3_URI=s3://bucket/prefix` (environment or `.env`) and every **verified** backup is copied to
+`s3://bucket/prefix/qai-<timestamp>/` with the `amazon/aws-cli` image (no host install). Credentials default to
+`QAI_S3_ACCESS_KEY_ID` / `QAI_S3_SECRET_ACCESS_KEY` (or `QAI_BACKUP_S3_*`), the endpoint to `QAI_S3_ENDPOINT`. The
+endpoint must be reachable from a container: for the local dev server use `QAI_BACKUP_S3_NETWORK=qai_app` and
+`QAI_BACKUP_S3_ENDPOINT=http://s3-dev:8333`. A failed upload fails the run (exit code 1) after the local backup was
+written and verified. Give the backup bucket object versioning or an object lock, so an attacker with the backup
+credentials cannot erase the history. To restore from the bucket, copy the folder back
+(`aws s3 cp --recursive s3://bucket/prefix/qai-<timestamp>/ backups/qai-<timestamp>/`) and run `scripts/restore`; it
+verifies every file against the manifest first.
+
+With `QAI_STORAGE_BACKEND=s3`, evidence, execution artifacts, reports and manifests live in the bucket and are
+**not** in the file archives. Protect them with bucket versioning or replication. The database backup still holds
+their metadata, and repositories (local) are archived as before.
 
 ### Restore
 
@@ -192,6 +212,28 @@ the application first.
 
 `docker compose --profile app ps` shows the health of every container. `scripts\start.ps1 -Containers` waits for
 all of them (`--wait`).
+
+## 4a. Monitoring (Prometheus and Grafana)
+
+`docker compose --profile monitoring up -d` (alone or with `--profile app`) starts Prometheus v3.13 and Grafana 13.4.
+
+- **Scraping.** The backend exposes `/actuator/prometheus` only to `Authorization: Bearer <QAI_METRICS_TOKEN>`. With
+  the token blank, every scrape gets 401. Nginx never routes `/actuator/*` other than health. Prometheus reads the
+  token from a compose secret (`/run/secrets/qai_metrics_token`). The target is `backend:8080`; for a host-run
+  backend set `QAI_PROMETHEUS_BACKEND_TARGET=host.docker.internal:<SERVER_PORT>`. Prometheus publishes no port;
+  use Grafana, or `docker compose exec prometheus wget -qO- localhost:9090/api/v1/...`. Retention 15 days
+  (`QAI_PROMETHEUS_RETENTION`).
+- **Metrics.** JVM, HTTP server (with latency histograms), HikariCP and Spring defaults, plus platform gauges refreshed
+  from MySQL every 30 s: `qai_jobs_open{queue,state}`, `qai_notifications_deliveries{state}` (PENDING, RETRYING,
+  DEAD) and `qai_workers{service,status}`. The Node workers do not export Prometheus metrics (their health endpoints
+  and heartbeats are covered by `qai_workers`).
+- **Grafana** listens on `http://127.0.0.1:3000` (`QAI_GRAFANA_HOST_PORT`). User `admin`, password
+  `QAI_GRAFANA_ADMIN_PASSWORD`; Grafana refuses to start without it. Anonymous access and sign-up are off. The
+  provisioned dashboard "Q-AI platform" (folder Q-AI) is read-only; copy it to customise it.
+- **Alerts** (`infrastructure/monitoring/prometheus/alerts.yml`, checked with `promtool`): backend down or not
+  scrapeable, more than 5% 5xx, p95 above 2 s, a queue backlog, a worker service without an active worker,
+  dead-lettered notifications, heap pressure. No Alertmanager is bundled: add one (or Grafana alerting with a contact
+  point) to route them.
 
 ## 5. Disaster recovery runbook
 
@@ -236,13 +278,19 @@ Rollback:
 - **Data must go back too** (a bad migration or data corruption): stop the stack, run `scripts/restore` with the
   pre-upgrade backup, and deploy the previous release. Writes made since that backup are lost.
 
-## 7. Pending approval (not deployed yet)
+## 7. E-mail and object storage
 
-These need new backend dependencies, which must be approved before they are added. Nothing for them exists in
-the compose file yet.
-
-| Item | Needs | Notes |
-|---|---|---|
-| Prometheus metrics + Grafana dashboards | `io.micrometer:micrometer-registry-prometheus` (backend), Prometheus and Grafana services | Expose `/actuator/prometheus` on the internal network only, never through Nginx |
-| E-mail notifications (activation, reset, run reports) | `spring-boot-starter-mail` + SMTP settings in `.env` | Links use `QAI_PUBLIC_BASE_URL` / `QAI_COMPOSE_PUBLIC_BASE_URL` |
-| S3-compatible object storage for artifacts and backups | AWS SDK (or a compatible client) behind `StorageService` | Until then, copy the backup root off-host with external tooling |
+- **E-mail** (`QAI_MAIL_*`, off while `QAI_MAIL_HOST` is blank). It is used for EMAIL notification channels (through
+  the delivery outbox, with retries and dead letters), for new users' activation links and for self-service
+  password resets. Account e-mails are sent after the request commits, on a background thread, so response times do
+  not reveal whether an account exists. `QAI_MAIL_ALLOWED_DOMAINS` restricts channel recipients. Local testing:
+  `docker compose --profile mail-dev up -d mailpit` (SMTP `localhost:1025`, inbox at `http://localhost:8025`).
+  Never deploy Mailpit.
+- **S3-compatible storage** (`QAI_STORAGE_BACKEND=s3`, `QAI_S3_*`). Evidence, execution artifacts, reports and
+  manifests go to the bucket; repositories, generation trees and quarantine stay on the local volume, because they
+  rely on atomic directory renames. The bucket must exist, and the credentials need Get, Put, Delete and List on the
+  prefix. Writes use conditional puts (`If-None-Match: *`), which AWS S3 and current S3-compatible servers support.
+  Switching an existing installation from `local` to `s3` does not move old objects: copy
+  `<QAI_STORAGE_ROOT>/projects/<id>/<area>/` to `<prefix>projects/<id>/<area>/` in the bucket first. Local testing:
+  `docker compose --profile s3-dev up -d s3-dev` (SeaweedFS on `localhost:8333`, access key `QAI_S3_DEV_ACCESS_KEY`,
+  secret `QAI_S3_DEV_SECRET_KEY`). Never deploy it as production storage.

@@ -277,6 +277,20 @@ Reviewed the new attack surface. Findings and how each is handled:
 | Resource use | Floods | At most 20 channels per project, 20 deliveries per sweep, bounded retries, a 1000-row retention batch; schedules at most every 5 minutes, at most 100 per project |
 | Operations | Exposed services | Compose publishes only Nginx (127.0.0.1 by default). MySQL, Redis and workers sit on internal networks; secrets come only from `.env` (OPERATIONS.md §2) |
 
+## Post-Phase 10 integrations (e-mail, metrics, S3)
+
+| Area | Risk | Handling |
+|---|---|---|
+| Metrics endpoint | Disclosure of internals (queue sizes, request paths, heap) | `/actuator/prometheus` needs `Bearer QAI_METRICS_TOKEN` (constant-time compare, own security chain, 401 when blank); Nginx does not route it; Prometheus publishes no port and reads the token from a compose secret |
+| E-mail recipients | Spam relay, mail to arbitrary addresses | Channels need `project.update`; 1–10 addresses parsed strictly; optional `QAI_MAIL_ALLOWED_DOMAINS`; outbox bounds (20 per sweep, bounded retries) apply |
+| Header injection | Extra headers via subject or recipient | Subjects have line breaks removed; recipients are parsed as `InternetAddress` and validated; bodies are plain text |
+| Account enumeration | Timing of activation/reset mail | Sent after commit on a bounded background pool; responses are the same whether or not an account exists |
+| Account links | Token leakage | Links carry the one-time token only in the e-mail body, built from `QAI_PUBLIC_BASE_URL`; never logged |
+| SMTP / S3 credentials | Disclosure | Only from `.env`/environment, never logged or returned; S3 can also use the default AWS credential chain (instance role) instead of keys |
+| S3 objects | Overwrite or cross-project reads | Same `StorageKey` validation and `projects/<id>/<area>/` layout under a configurable prefix; conditional puts never overwrite; give the IAM principal only that prefix |
+| Grafana | Unauthenticated dashboards | Admin password required to start; anonymous access and sign-up off; bound to 127.0.0.1 |
+| Dev stand-ins | Weak defaults in production | Mailpit and SeaweedFS are opt-in compose profiles, documented as never for production |
+
 ## Observability data (Phase 3)
 
 * Every event, history, export and stream endpoint requires project membership and `project.read`; the overview

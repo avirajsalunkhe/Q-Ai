@@ -398,6 +398,7 @@ E-mail delivery, Prometheus/Grafana and S3 need new dependencies (`spring-boot-s
 `micrometer-registry-prometheus`, an S3 client), which need the owner's approval. They are documented as pending in
 `OPERATIONS.md` §7 and not stubbed. The topic model and delivery outbox are channel-neutral, so e-mail can be added
 as a channel kind without a schema break (`notification_channels.kind` check to be widened by a later migration).
+*Update:* all three were approved and added after Phase 10 (D75–D78, V18).
 
 **D73. The Phase 3 `notifications` table is left alone.**
 V3 created a per-recipient `notifications` table that no code uses. Following expand-only migrations, V17 adds
@@ -413,3 +414,34 @@ frontend (bound to 127.0.0.1 by default), and gives every service a health check
 and log rotation. Workers scale with `--scale`. Abandoned execution workspaces are removed by the automation engine
 after 25 h (longer than the longest allowed run). Notification rows expire after 30 days (finished deliveries,
 queued CI callbacks) or 90 days (in-app notifications).
+
+**D75. E-mail is one more outbox channel, plus account mail.**
+`spring-boot-starter-mail` (Angus Mail) with a `JavaMailSender` built only when `QAI_MAIL_HOST` is set, so an
+unconfigured server has no mail health check and every e-mail action answers 503. EMAIL channels store their
+recipients as a `mailto:` URI in `notification_channels.url` and have no signing secret (V18 makes the secret columns
+NULL-able, with a check that WEBHOOK rows still have one). They reuse the topics, outbox, retries, DEAD and replay of
+webhooks. Recipients: 1–10 addresses, optionally restricted to `QAI_MAIL_ALLOWED_DOMAINS`; the subject is stripped
+of line breaks. Activation links (new users) and password-reset links go through the `users` module's delivery
+interfaces, which `notifications` implements. They are sent after the transaction commits on a bounded background
+pool, so the response time does not reveal whether an account exists.
+
+**D76. Metrics: Prometheus with a bearer token, gauges from MySQL.**
+`micrometer-registry-prometheus` exposes `/actuator/prometheus` through its own security chain, which needs
+`Authorization: Bearer <QAI_METRICS_TOKEN>` (constant-time compare; blank token = always 401). Platform gauges (open
+jobs by queue and state, notification deliveries by state, workers by service and status) are refreshed from MySQL
+every 30 s instead of being computed per scrape. The compose `monitoring` profile adds Prometheus (token as a compose
+secret, alert rules, no published port) and Grafana (admin password required, anonymous access off, provisioned
+read-only dashboard). No Alertmanager is bundled.
+
+**D77. S3 storage is hybrid.**
+With `QAI_STORAGE_BACKEND=s3` (AWS SDK v2 with its default Apache HTTP client; the Netty async client is excluded), immutable areas (evidence,
+execution artifacts, reports, manifests) are stored in the bucket with conditional puts (`If-None-Match: *`) so a
+key is never overwritten. Repositories, generation trees and quarantine stay local, because publishing them relies
+on atomic directory renames that S3 does not have. Checksums are calculated only when required, which keeps
+S3-compatible servers working. Off-host backups copy each verified backup with the `amazon/aws-cli` image
+(`QAI_BACKUP_S3_URI`), so nothing is installed on the host.
+
+**D78. Development stand-ins are compose profiles, never defaults.**
+`mail-dev` (Mailpit) and `s3-dev` (SeaweedFS, because the MinIO image is no longer published on Docker Hub) exist for
+local testing and the integration tests (`IntegrationsIT`, `S3StorageIT`, skipped when they are not running). They
+are opt-in profiles and documented as never for production.

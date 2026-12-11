@@ -10,6 +10,7 @@
     manifest.json   SHA-256 of every file, Flyway schema version, verification result and per-table row counts
   Then (unless -SkipVerify) restores the dump into the scratch database qai_restore_check, compares per-table row
   counts with the live "qai" database, drops the scratch database, and keeps only the newest -Keep backups.
+  With QAI_BACKUP_S3_URI set, a verified backup is also copied off-host to S3-compatible storage (docs/OPERATIONS.md).
   Bash twin: scripts/backup.sh.
 .PARAMETER BackupRoot
   Folder holding the backups. Default: QAI_BACKUP_ROOT from .env, else .\backups (gitignored).
@@ -208,5 +209,6 @@ else {
     $ok = Invoke-Verification $dir
     if (-not $ok) { Write-Host 'VERIFICATION FAILED: backup kept, retention not applied.'; exit 2 }
     Write-Host 'VERIFICATION PASSED'
+    Copy-BackupOffsite $dir
 }
 Remove-OldBackups

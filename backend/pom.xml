@@ -27,9 +27,23 @@
         <maven-lockfile.version>5.19.2</maven-lockfile.version>
         <!-- Required by Spring Security's Argon2PasswordEncoder (Argon2id password hashing). -->
         <bouncycastle.version>1.87</bouncycastle.version>
+        <!-- Optional S3-compatible object storage (qai.storage.backend=s3) and off-host backup copies. -->
+        <awssdk.version>2.60.3</awssdk.version>
         <!-- Shared JSON Schemas (single source of truth for contracts) -->
         <contracts.dir>${project.basedir}/../packages/contracts/schemas</contracts.dir>
     </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>software.amazon.awssdk</groupId>
+                <artifactId>bom</artifactId>
+                <version>${awssdk.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
 
     <dependencies>
         <dependency>
@@ -51,6 +65,25 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-registry-prometheus</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-mail</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>s3</artifactId>
+            <exclusions>
+                <!-- Only the synchronous client is used. -->
+                <exclusion>
+                    <groupId>software.amazon.awssdk</groupId>
+                    <artifactId>netty-nio-client</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>

@@ -222,8 +222,9 @@ QUEUED ──lease──► RUNNING ──► SUCCEEDED | PARTIALLY_SUCCEEDED | 
 (`StorageKey`: no `..`, absolute paths, drive letters, reserved Windows names, hidden segments; ≤ 512 chars,
 ≤ 16 levels). Layout: `<root>/projects/<projectId>/<area>/<key>` — project isolation by construction. Writes go
 to `<root>/.staging`, are fsynced and atomically moved; whole trees are published atomically via
-`openStaging(...).publish(...)`. Symlinks inside the tree are rejected. The local backend is the only Phase 1
-implementation; the interface is shaped for an S3 implementation (keys, not paths, cross the boundary).
+`openStaging(...).publish(...)`. Symlinks inside the tree are rejected. The local backend was the only Phase 1
+implementation; the interface is shaped for an S3 implementation (keys, not paths, cross the boundary). Since D77,
+`QAI_STORAGE_BACKEND=s3` stores the immutable areas in an S3-compatible bucket and keeps tree publishing local.
 
 ## Observability
 

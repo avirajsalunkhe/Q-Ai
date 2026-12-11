@@ -243,3 +243,9 @@ table is unused and kept (D73). Rollback: redeploy the Phase 9 backend; V17 tabl
 `qai_it` (created by `infrastructure/mysql/init/01-test-database.sh`) is rebuilt by the integration tests with
 Flyway `clean` + `migrate`. The tests refuse to clean any database whose name does not end in `_it`;
 `spring.flyway.clean-disabled=true` everywhere else.
+
+## Key tables (V18, additive: e-mail channels)
+
+**notification_channels**: `kind` may be `EMAIL`; its recipients are a `mailto:` URI in `url`. The secret columns
+become NULL-able, and a new check keeps them required for WEBHOOK rows. Rollback: delete or disable EMAIL channels,
+then redeploy the previous backend (the widened check and NULL-able columns are harmless to it).

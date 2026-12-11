@@ -62,7 +62,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,prometheus # prometheus needs QAI_METRICS_TOKEN (SecurityConfiguration.metricsChain)
   endpoint:
     health:
       probes:
@@ -76,6 +76,12 @@ management:
   info:
     env:
       enabled: false
+  metrics:
+    tags:
+      application: qai-backend
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
 
 logging:
   structured:
@@ -125,11 +131,19 @@ qai:
     master-key: ${QAI_MASTER_KEY} # base64 of 32 random bytes, no default
     key-id: ${QAI_MASTER_KEY_ID:k1}
   storage:
-    backend: local
+    backend: ${QAI_STORAGE_BACKEND:local} # local | s3 (evidence, artifacts, reports, manifests in a bucket)
     root: ${QAI_STORAGE_ROOT:../workspace/storage}
     # Phase 7 workspace layout: published test repositories and generation runs' temporary trees.
     repositories-root: ${QAI_REPOSITORIES_ROOT:../workspace/projects}
     temporary-root: ${QAI_TEMPORARY_ROOT:../workspace/temporary}
+    s3:
+      bucket: ${QAI_S3_BUCKET:}
+      region: ${QAI_S3_REGION:us-east-1}
+      endpoint: ${QAI_S3_ENDPOINT:}
+      path-style: ${QAI_S3_PATH_STYLE:false}
+      prefix: ${QAI_S3_PREFIX:}
+      access-key-id: ${QAI_S3_ACCESS_KEY_ID:}
+      secret-access-key: ${QAI_S3_SECRET_ACCESS_KEY:}
   jobs:
     queues: [ai, automation]
     default-lease: 60s
@@ -155,6 +169,19 @@ qai:
     git-root: ${QAI_GIT_EXPORT_ROOT:../workspace/git}
     git-executable: ${QAI_GIT_EXECUTABLE:git}
   # Phase 10: in-app notifications and signed webhook deliveries (event-log cursor + delivery outbox).
+  mail: # outgoing e-mail; off while QAI_MAIL_HOST is blank
+    host: ${QAI_MAIL_HOST:}
+    port: ${QAI_MAIL_PORT:587}
+    username: ${QAI_MAIL_USERNAME:}
+    password: ${QAI_MAIL_PASSWORD:}
+    from: ${QAI_MAIL_FROM:}
+    start-tls: ${QAI_MAIL_STARTTLS:true}
+    ssl: ${QAI_MAIL_SSL:false}
+    allowed-domains: ${QAI_MAIL_ALLOWED_DOMAINS:}
+    timeout: 10s
+  metrics:
+    token: ${QAI_METRICS_TOKEN:} # bearer token for /actuator/prometheus; blank = scraping refused
+    refresh-interval: PT30S
   notifications:
     sweep-interval: PT10S
     delivery-retention-days: 30

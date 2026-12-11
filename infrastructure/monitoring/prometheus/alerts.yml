@@ -1,0 +1,60 @@
+# Alert rules, visible under Status > Alerts in Prometheus. No Alertmanager is bundled: route them by adding one
+# (or a Grafana contact point) in production.
+groups:
+  - name: qai
+    rules:
+      - alert: QaiBackendDown
+        expr: up{job="qai-backend"} == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: Prometheus cannot scrape the Q-AI backend (down, or QAI_METRICS_TOKEN mismatch).
+
+      - alert: QaiHighServerErrorRate
+        expr: >-
+          sum(rate(http_server_requests_seconds_count{job="qai-backend", status=~"5.."}[5m]))
+          / clamp_min(sum(rate(http_server_requests_seconds_count{job="qai-backend"}[5m])), 1e-9) > 0.05
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: More than 5% of backend requests fail with a 5xx status.
+
+      - alert: QaiSlowRequests
+        expr: >-
+          histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{job="qai-backend",
+          uri!~"/api/v1/(system/stream|projects/.*/events/stream)"}[5m]))) > 2
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: 95th percentile backend latency above 2 s (streams excluded).
+
+      - alert: QaiQueueBacklog
+        expr: sum by (queue) (qai_jobs_open{state="QUEUED"}) > 50
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: "More than 50 jobs waiting on queue {{ $labels.queue }} for 15 minutes; add workers or check them."
+
+      - alert: QaiNoActiveWorker
+        # A service with registered workers but no ACTIVE one (an absent ACTIVE series would never equal 0).
+        expr: sum by (service) (qai_workers) unless on (service) sum by (service) (qai_workers{status="ACTIVE"})
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: "No active {{ $labels.service }} worker heartbeats."
+
+      - alert: QaiDeadNotifications
+        expr: sum(qai_notifications_deliveries{state="DEAD"}) > 0
+        for: 5m
+        labels: { severity: info }
+        annotations:
+          summary: Notification deliveries are dead-lettered; review them on the Notifications page and replay.
+
+      - alert: QaiHeapPressure
+        expr: >-
+          sum(jvm_memory_used_bytes{job="qai-backend", area="heap"})
+          / sum(jvm_memory_max_bytes{job="qai-backend", area="heap"}) > 0.9
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: Backend heap above 90% for 10 minutes.

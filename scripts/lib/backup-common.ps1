@@ -207,3 +207,45 @@ function Export-Dump([string]$container, [string]$database, [string]$destFile) {
         docker exec $container rm -f $tmp "$tmp.gz" | Out-Null
     }
 }
+
+# Off-host copy of a verified backup to S3-compatible storage (QAI_BACKUP_S3_URI = s3://bucket/prefix), using the
+# official AWS CLI image so nothing is installed on the host. Credentials travel only as environment variables.
+$script:AwsCliImage = 'amazon/aws-cli:2.43.7'
+# Process environment first (cron, CI), then .env.
+function Get-Setting([string]$name, [string]$default) {
+    $value = [Environment]::GetEnvironmentVariable($name)
+    if ($value) { return $value }
+    return (Get-DotEnv $name $default)
+}
+function Copy-BackupOffsite([string]$dir) {
+    $uri = Get-Setting 'QAI_BACKUP_S3_URI' ''
+    if (-not $uri) { return }
+    if ($uri -notmatch '^s3://[a-z0-9][a-z0-9.\-]{1,61}[a-z0-9](/[A-Za-z0-9._/\-]*)?$') { throw "QAI_BACKUP_S3_URI must look like s3://bucket/prefix" }
+    $target = $uri.TrimEnd('/') + '/' + (Split-Path $dir -Leaf) + '/'
+    $endpoint = Get-Setting 'QAI_BACKUP_S3_ENDPOINT' (Get-Setting 'QAI_S3_ENDPOINT' '')
+    $network = Get-Setting 'QAI_BACKUP_S3_NETWORK' ''
+    $saved = @{}
+    $vars = [ordered]@{
+        AWS_ACCESS_KEY_ID                = Get-Setting 'QAI_BACKUP_S3_ACCESS_KEY_ID' (Get-Setting 'QAI_S3_ACCESS_KEY_ID' '')
+        AWS_SECRET_ACCESS_KEY            = Get-Setting 'QAI_BACKUP_S3_SECRET_ACCESS_KEY' (Get-Setting 'QAI_S3_SECRET_ACCESS_KEY' '')
+        AWS_DEFAULT_REGION               = Get-Setting 'QAI_S3_REGION' 'us-east-1'
+        AWS_REQUEST_CHECKSUM_CALCULATION = 'when_required'
+        AWS_RESPONSE_CHECKSUM_VALIDATION = 'when_required'
+    }
+    $dockerArgs = @('run', '--rm', '-v', "${dir}:/backup:ro")
+    if ($network) { $dockerArgs += @('--network', $network) }
+    foreach ($k in $vars.Keys) {
+        $saved[$k] = [Environment]::GetEnvironmentVariable($k)
+        if ($vars[$k]) { [Environment]::SetEnvironmentVariable($k, $vars[$k]); $dockerArgs += @('-e', $k) }
+    }
+    $dockerArgs += @($script:AwsCliImage, 's3', 'cp', '/backup', $target, '--recursive', '--only-show-errors')
+    if ($endpoint) { $dockerArgs += @('--endpoint-url', $endpoint) }
+    try {
+        & docker @dockerArgs
+        Assert-Native "off-host copy to $target"
+        Write-Host "Off-host copy: $target"
+    }
+    finally {
+        foreach ($k in $saved.Keys) { [Environment]::SetEnvironmentVariable($k, $saved[$k]) }
+    }
+}

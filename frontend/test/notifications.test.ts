@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
+  channelTarget,
   deliveryTone,
   newestSequence,
+  parseRecipients,
   percentileText,
   topicLabel,
   TOPICS,
   TOPIC_LABEL,
+  type NotificationChannel,
 } from "../src/lib/notifications";
 import {
   fromLocalInput,
@@ -66,5 +69,37 @@ describe("notification helpers", () => {
     const iso = "2026-12-24T18:30:00.000Z";
     expect(toLocalInput(iso)).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
     expect(fromLocalInput(toLocalInput(iso))).toBe(iso);
+  });
+});
+
+describe("e-mail channels", () => {
+  it("splits recipients on commas, semicolons and whitespace and drops duplicates", () => {
+    expect(parseRecipients(" a@x.io, b@x.io;\nc@x.io  a@x.io ,, ")).toEqual([
+      "a@x.io",
+      "b@x.io",
+      "c@x.io",
+    ]);
+    expect(parseRecipients("   ")).toEqual([]);
+  });
+
+  it("shows the recipients of an e-mail channel and the URL of a webhook", () => {
+    const base: Omit<NotificationChannel, "kind" | "url"> = {
+      id: "c",
+      name: "n",
+      topics: [],
+      enabled: true,
+      createdAt: "2026-12-11T00:00:00Z",
+    };
+    expect(
+      channelTarget({
+        ...base,
+        kind: "EMAIL",
+        url: "mailto:a@x.io,b@x.io",
+        recipients: ["a@x.io", "b@x.io"],
+      }),
+    ).toBe("a@x.io, b@x.io");
+    expect(
+      channelTarget({ ...base, kind: "WEBHOOK", url: "https://hooks.example/q" }),
+    ).toBe("https://hooks.example/q");
   });
 });

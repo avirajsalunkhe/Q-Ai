@@ -6,8 +6,9 @@ Status legend: ✅ met and verified · ✅ (config) met as configuration and val
 
 ## Summary
 
-All Phase 10 requirements are met except three integrations that need new dependencies: e-mail, Prometheus/Grafana
-and S3. They are designed in and documented, but not stubbed (D72). The platform runs end to end with no production
+All Phase 10 requirements are met. The three integrations that needed new dependencies (e-mail, Prometheus/Grafana
+and S3) were approved and added afterwards (D75–D78, Flyway V18), each verified against a real server: SMTP
+(Mailpit), Prometheus and Grafana, and an S3-compatible store (SeaweedFS). The platform runs end to end with no production
 mocks. The smoke test drives real workers, real Chromium, a real discovery of the demo application, a published
 repository, a real test run started by a CI token, JUnit, the regression gate and OpenAPI export against the real
 backend, MySQL and Redis.

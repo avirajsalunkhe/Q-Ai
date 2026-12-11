@@ -9810,8 +9810,17 @@
           "name": {
             "type": "string"
           },
+          "kind": {
+            "type": "string"
+          },
           "url": {
             "type": "string"
+          },
+          "recipients": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "topics": {
             "type": "array",
@@ -9839,6 +9848,12 @@
           },
           "url": {
             "type": "string"
+          },
+          "recipients": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "topics": {
             "type": "array",

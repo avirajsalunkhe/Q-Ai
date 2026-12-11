@@ -24,8 +24,8 @@ missed-occurrence handling, an in-app inbox and signed webhooks for notable even
 callbacks, measured-vs-estimated analytics, a segmented production compose file, and verified backup and restore. See
 [docs/ACCEPTANCE_REPORT.md](docs/ACCEPTANCE_REPORT.md), [docs/OPERATIONS.md](docs/OPERATIONS.md),
 [docs/BENCHMARKS.md](docs/BENCHMARKS.md), [docs/PHASE_HANDOFF.md](docs/PHASE_HANDOFF.md) and
-[docs/SECURITY_MODEL.md](docs/SECURITY_MODEL.md). E-mail, Prometheus/Grafana and S3 are pending approval of their
-dependencies.
+[docs/SECURITY_MODEL.md](docs/SECURITY_MODEL.md). Optional integrations: e-mail (SMTP), Prometheus/Grafana monitoring
+(compose profile `monitoring`) and S3-compatible storage; see [docs/OPERATIONS.md](docs/OPERATIONS.md).
 
 First sign-in: the backend creates a SUPER_ADMIN from `QAI_BOOTSTRAP_ADMIN_EMAIL` / `QAI_BOOTSTRAP_ADMIN_PASSWORD`
 in `.env` (setup generates the password). Change it after signing in.

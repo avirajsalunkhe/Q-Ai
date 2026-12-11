@@ -18,14 +18,22 @@
         "SCHEDULED_RESULT"
       ]
     },
+    "NotificationChannelKind": {
+      "title": "NotificationChannelKind",
+      "description": "WEBHOOK: signed HTTP POST. EMAIL: plain-text e-mail (needs SMTP on the server).",
+      "type": "string",
+      "enum": ["WEBHOOK", "EMAIL"]
+    },
     "NotificationChannelInput": {
       "title": "NotificationChannelInput",
-      "description": "Create: name, url and topics are required. Update: omitted fields keep their value.",
+      "description": "Create: name, topics and either url (WEBHOOK, the default kind) or recipients (EMAIL) are required. Update: omitted fields keep their value; kind cannot change.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
         "name": { "type": "string", "minLength": 1, "maxLength": 100 },
-        "url": { "type": "string", "maxLength": 2048, "pattern": "^https?://", "description": "Must pass the project's network policy (checked again before each delivery)." },
+        "kind": { "$ref": "#/$defs/NotificationChannelKind" },
+        "url": { "type": "string", "maxLength": 2048, "pattern": "^https?://", "description": "WEBHOOK: must pass the project's network policy (checked again before each delivery)." },
+        "recipients": { "type": "array", "minItems": 1, "maxItems": 10, "items": { "type": "string", "maxLength": 254 }, "description": "EMAIL: 1-10 addresses (in an allowed domain when the server restricts them)." },
         "topics": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/NotificationTopic" } },
         "enabled": { "type": "boolean" }
       }
@@ -38,8 +46,9 @@
       "properties": {
         "id": { "$ref": "common.schema.json#/$defs/Uuid" },
         "name": { "type": "string", "maxLength": 100 },
-        "kind": { "type": "string", "enum": ["WEBHOOK"] },
-        "url": { "type": "string", "maxLength": 2048 },
+        "kind": { "$ref": "#/$defs/NotificationChannelKind" },
+        "url": { "type": "string", "maxLength": 2048, "description": "Webhook URL, or a mailto: URI listing an EMAIL channel's recipients." },
+        "recipients": { "type": "array", "maxItems": 10, "items": { "type": "string", "maxLength": 254 }, "description": "EMAIL channels only." },
         "topics": { "type": "array", "items": { "$ref": "#/$defs/NotificationTopic" } },
         "enabled": { "type": "boolean" },
         "lastDeliveryAt": { "$ref": "common.schema.json#/$defs/Timestamp" },
@@ -50,10 +59,10 @@
     },
     "NotificationChannelCreated": {
       "title": "NotificationChannelCreated",
-      "description": "Create and rotate-secret response: the signing secret is shown only here and stored envelope-encrypted.",
+      "description": "Create and rotate-secret response: a webhook's signing secret is shown only here and stored envelope-encrypted; EMAIL channels have none.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["channel", "signingSecret"],
+      "required": ["channel"],
       "properties": {
         "channel": { "$ref": "#/$defs/NotificationChannel" },
         "signingSecret": { "type": "string", "minLength": 16 }

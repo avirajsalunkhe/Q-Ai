@@ -49,6 +49,7 @@ public class UserService {
     private final AuditService audit;
     private final ApplicationEventPublisher events;
     private final ObjectProvider<PasswordResetDelivery> resetDelivery;
+    private final ObjectProvider<ActivationLinkDelivery> activationDelivery;
     private final UsersProperties properties;
     private final Clock clock;
 
@@ -59,6 +60,7 @@ public class UserService {
         AuditService audit,
         ApplicationEventPublisher events,
         ObjectProvider<PasswordResetDelivery> resetDelivery,
+        ObjectProvider<ActivationLinkDelivery> activationDelivery,
         UsersProperties properties,
         Clock clock
     ) {
@@ -68,6 +70,7 @@ public class UserService {
         this.audit = audit;
         this.events = events;
         this.resetDelivery = resetDelivery;
+        this.activationDelivery = activationDelivery;
         this.properties = properties;
         this.clock = clock;
     }
@@ -111,6 +114,10 @@ public class UserService {
             Outcome.SUCCESS,
             Map.of()
         );
+        ActivationLinkDelivery delivery = activationDelivery.getIfAvailable();
+        if (delivery != null && delivery.available()) {
+            delivery.deliver(normalized, link.url());
+        }
         return new CreatedUser(view(user), link);
     }
 

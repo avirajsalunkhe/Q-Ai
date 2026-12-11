@@ -249,9 +249,10 @@ Under `/api/v1/projects/{projectId}/maintenance`.
 
 | Route | Permission | Purpose |
 |---|---|---|
-| `GET /projects/{p}/notifications/channels` | `project.read` | Webhook channels (never the secret) |
-| `POST /projects/{p}/notifications/channels` (201) · `PUT …/{id}` · `DELETE …/{id}` (204) | `project.update` | Create (`NotificationChannelCreated`: secret shown once), update (omitted fields kept), delete (with its deliveries). URL checked by the network policy; at most 20 channels |
-| `POST …/channels/{id}/rotate-secret` · `POST …/channels/{id}/test` (202) | `project.update` | New secret (shown once); queue a signed TEST delivery |
+| `GET /projects/{p}/notifications/channels` | `project.read` | Webhook and e-mail channels (never the secret; `kind`, and `recipients` for EMAIL) |
+| `POST /projects/{p}/notifications/channels` (201) · `PUT …/{id}` · `DELETE …/{id}` (204) | `project.update` | Create (`NotificationChannelCreated`: webhook secret shown once), update (omitted fields kept), delete (with its deliveries). `kind` WEBHOOK (default; URL checked by the network policy) or EMAIL (`recipients`, 1–10, allowed domains; 503 when SMTP is not configured); at most 20 channels |
+| `POST …/channels/{id}/rotate-secret` · `POST …/channels/{id}/test` (202) | `project.update` | New secret (shown once; webhooks only, 400 for EMAIL); queue a TEST delivery |
+| `GET /actuator/prometheus` | `Authorization: Bearer <QAI_METRICS_TOKEN>` | Prometheus metrics; 401 without the token or when it is blank. Not routed by Nginx |
 | `GET /projects/{p}/notifications/deliveries?channelId=&state=&limit=` · `POST …/deliveries/{id}/retry` | `project.read` · `project.update` | Delivery outbox; replay a DEAD delivery |
 | `GET /projects/{p}/notifications/inbox?limit=` · `POST …/inbox/read` `{upTo}` | `project.read` | In-app notifications with the caller's unread count; mark read up to a sequence number |
 | `POST /projects/{p}/schedules/{id}/pause` · `…/resume` | `schedule.manage` + `execution.run` or `exploration.run` (by kind) | Pause; resume from the next future occurrence (409 for a past one-time schedule) |
